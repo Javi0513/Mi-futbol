@@ -9982,7 +9982,7 @@
         "<b>🎯 Seguir la jugada (estilo Veo)</b>: en la cámara, toca <b>«🎯 Seguir la jugada»</b>. Pon el móvil <b>quieto en el trípode</b>, lo más alto posible y en el centro de la banda, viendo <b>todo el campo</b> (si tu móvil tiene la cámara <b>0,5x</b> o gran angular, la app intenta ponerla sola). La app mira en el propio móvil dónde se mueven los jugadores y el balón y <b>se acerca y mueve la imagen sola</b> hacia la jugada, suave, como si hubiera un cámara. Lo que ves en la pantalla es lo que se graba y lo que ve la familia en el directo. Si nadie se mueve, se queda quieta; si mueves el móvil, espera a que se quede quieto. <b>No se va detrás de la gente que pasa pegada a la cámara</b> (entrenador, público) y solo cambia de lado si la jugada se ha ido de verdad, así que tarda un segundo en girar: es a propósito, para no ir y venir. Ponlo algo separado del banquillo, viendo las dos porterías. Con <b>«🔍 Encuadre»</b> eliges cuánto se acerca: <b>Abierto</b> (el normal: se ve más campo y el balón), <b>Medio</b> o <b>Cerrado</b> (acerca más, pero se ve menos campo y algo menos nítido); la app lo recuerda. Cuando la jugada se va hacia un lado, la imagen llega hasta esa portería. Se quita tocando otra vez el botón. No hace falta internet ni soporte motorizado. En móviles o iPad antiguos mira menos veces por segundo y, si van muy justos, se quita sola y avisa. Plan gratuito: <b>2 partidos o entrenos al mes</b>; con Pro, ilimitado.",
         "<b>Cuántos te siguen</b>: en el Directo, debajo del marcador (y en la cámara), ves cuántas personas tienen abierto ahora el enlace del directo, por ejemplo «👁 12 personas están viendo el directo ahora». Cuenta a todos los que lo miran, con vídeo o solo el marcador, y se actualiza cada 15 segundos. Quien sigue el partido desde el enlace también ve cuántos son. Gratis para todos.",
         "<b>La familia en el enlace del directo</b>: mientras ven el vídeo, su pantalla tampoco se apaga. Si giran el móvil, el vídeo se pone en grande en toda la pantalla, con el marcador dentro. Si se les corta la conexión, el vídeo vuelve solo.",
-        "<b>Si te llaman mientras grabas o emites</b>: no se corta nada. La grabación y el vídeo en directo siguen; mientras dura la llamada la cámara o el sonido pueden quedarse en pausa y sale el aviso «Cámara o sonido en pausa», y la familia ve «Pausa» con el marcador al día. Tu conversación no se graba ni se oye en el directo. Al colgar, la cámara y el sonido vuelven solos (no cierres la cámara). Si contestas y sales de la app, vuelve a ella al colgar. Para que no te interrumpan, pon el móvil en modo «No molestar» o en modo avión con wifi durante el partido (en modo avión solo puedes emitir con wifi).",
+        "<b>Si te llaman mientras grabas o emites</b>: no se corta nada. La grabación y el vídeo en directo siguen; mientras dura la llamada la cámara o el sonido pueden quedarse en pausa y sale el aviso «Cámara o sonido en pausa», y la familia ve «Pausa» con el marcador al día. Tu conversación no se graba ni se oye en el directo. Al colgar, la cámara y el sonido vuelven solos (no cierres la cámara). Si contestas y sales de la app, vuelve a ella al colgar. <b>Avisos del móvil</b> (por ejemplo el de batería baja al 20 % en iPhone, o una alarma): cortan un momento el micrófono, pero la grabación sigue; ese momento queda en silencio y el sonido vuelve solo en el mismo vídeo. Para un partido entero, conecta el móvil a una batería externa. Para que no te interrumpan, pon el móvil en modo «No molestar» o en modo avión con wifi durante el partido (en modo avión solo puedes emitir con wifi).",
         "Grabar vídeo gasta mucha batería y calienta el móvil. Para un partido entero, conéctalo a una <b>batería externa</b> o al cargador, quita el <b>ahorro de batería</b>, baja el brillo y no lo dejes al sol: si se calienta demasiado o se queda sin batería, el móvil se puede apagar solo.",
         "<b>Enlaces antes del partido</b>: no hace falta esperar a estar en el campo. En «Partidos», debajo de un partido que aún no se ha jugado, pulsa <b>«Preparar enlaces del directo»</b> (o, al editar el partido, «Enlaces del directo»). Ahí mandas por WhatsApp el <b>enlace para la familia</b> y creas y mandas el <b>enlace del anotador</b>. Son los mismos enlaces del Directo: cuando pulses «Empezar partido» se ponen en marcha solos, sin mandar nada más. Si cambias el rival o los convocados, el anotador los ve al momento.",
         "Si prefieres mandarlo todo junto, en la <b>Convocatoria</b> (la tarjeta «Ver y enviar» de «Partidos» o «Editar partido › Convocatoria») marca <b>«Añadir el enlace del directo»</b> y el enlace va al final del mensaje. Sale cuando el partido ya está guardado con el mismo día (y rival) que la convocatoria.",
@@ -13657,6 +13657,7 @@
   }
   /* Para las pruebas: el análisis y cómo está el encuadre */
   window.__mfSg = sgAnaliza;
+  window.__mfCam = () => cam;
   window.__mfSgEst = () => (cam && cam.sg ? { x: cam.sg.x, y: cam.sg.y, z: cam.sg.z, w: cam.sg.w, h: cam.sg.h, cada: cam.sg.cada } : null);
   /* Pinta la imagen de la cámara (girada si hace falta) en un lienzo de w×h */
   function camDibuja(g, v, w, h, r, w0, h0) {
@@ -14377,11 +14378,14 @@
        toque ya no cuenta y el iPhone solo deja el vídeo de la luz en silencio, que no evita que se bloquee:
        con el móvil en el trípode esperando al anotador (sin tocar nada más) la pantalla se apagaba. */
     luzPon("cam");
+    /* v11.72: el mezclador del sonido se crea aquí, dentro del toque (si no, el iPhone lo deja mudo) */
+    let ac = camAC();
     let s;
     try {
       s = await navigator.mediaDevices.getUserMedia({ video: camVideo(frente), audio: true });
     } catch (e) {
       if (!cam) luzQuita("cam");
+      if (ac) ac.close().catch(() => {});
       return note(
         e && e.name === "NotAllowedError"
           ? "No hay permiso para usar la cámara. Actívalo en los ajustes del móvil (permisos de la app o de Chrome) y vuelve a intentarlo."
@@ -14400,10 +14404,11 @@
     cam = { id: tr ? trLiveKey() : id, tr: tr || null, s, v, video: v, box, canvas: box.querySelector("canvas"), frente: !!frente, rec: null, listo: null, pick: false, giro: camGiroGuardado(), rot: 0 };
     cam.ctx = cam.canvas.getContext("2d");
     cam.conAudio = s.getAudioTracks().length > 0;
+    cam.ac = ac;
     s.getTracks().forEach(camVigila);
     cam.vig = setInterval(camRevisa, 2000);
     cam.out = cam.canvas.captureStream(30);
-    s.getAudioTracks().forEach((t) => cam.out.addTrack(t));
+    camSyncOut();
     try {
       await v.play();
     } catch (e) {}
@@ -14455,6 +14460,7 @@
     clearInterval(cam.vig);
     clearTimeout(cam.recT);
     cam.s.getTracks().forEach((t) => t.stop());
+    if (cam.ac) cam.ac.close().catch(() => {});
     luzQuita("cam");
   }
   function camCierra() {
@@ -14481,6 +14487,7 @@
     let c = cam,
       tipo = camTipo(),
       r;
+    if (c.ac && c.ac.state !== "running") await c.ac.resume().catch(() => {});
     camSyncOut();
     let out = c.out;
     try {
@@ -14507,7 +14514,7 @@
       camBotones();
       if (c.cortada) {
         c.cortada = false;
-        note("La grabación se ha parado sola (el móvil cortó la cámara: una llamada, otra app o la pantalla apagada). Lo grabado hasta ese momento está listo: guárdalo y pulsa «Grabar otro trozo».");
+        note("La grabación se ha parado sola (el móvil cortó la cámara: una llamada, otra app, un aviso del móvil o la pantalla apagada). Lo grabado hasta ese momento está listo: guárdalo y pulsa «Grabar otro trozo».");
       }
     };
     r.start(2000);
@@ -14543,17 +14550,58 @@
     t.addEventListener("mute", camRevisa);
     t.addEventListener("unmute", camRevisa);
   }
-  /* El audio que se graba o se emite es siempre el micro que está funcionando */
+  /* v11.72: un entrenador perdía la grabación cuando el iPhone avisaba del 20 % de batería: el aviso corta un
+     momento el micro y, si el micro va directo a la grabación, el iPhone para la grabación entera. Ahora el
+     sonido pasa por un mezclador de la app (Web Audio) cuya pista no se corta nunca: si el micro se va, se graba
+     silencio y, cuando vuelve, se engancha otra vez al mezclador sin parar la grabación. Sin mezclador (iPad
+     muy antiguo o si el móvil no lo deja), como antes. */
+  function camAC() {
+    let AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      let ac = new AC();
+      if (typeof ac.createMediaStreamDestination !== "function") {
+        ac.close().catch(() => {});
+        return null;
+      }
+      if (ac.resume) ac.resume().catch(() => {});
+      return ac;
+    } catch (e) {
+      return null;
+    }
+  }
+  /* Engancha el micro que funciona al mezclador. Devuelve la pista del mezclador (o null si no hay) */
+  function camMezcla(c) {
+    if (!c.ac || !c.conAudio || c.ac.state === "closed") return null;
+    try {
+      if (!c.mixDst) c.mixDst = c.ac.createMediaStreamDestination();
+      let mic = c.s.getAudioTracks().find((t) => t.readyState === "live");
+      if (mic && c.mixMic !== mic) {
+        if (c.mixSrc) c.mixSrc.disconnect();
+        c.mixSrc = c.ac.createMediaStreamSource(new MediaStream([mic]));
+        c.mixSrc.connect(c.mixDst);
+        c.mixMic = mic;
+      }
+      return c.mixDst.stream.getAudioTracks()[0] || null;
+    } catch (e) {
+      return null;
+    }
+  }
+  /* El audio que se graba o se emite es siempre el micro que está funcionando (v11.72: a través del mezclador) */
   function camSyncOut() {
     let c = cam,
       o = c.out,
-      a = c.s.getAudioTracks();
+      m = c.ac && c.ac.state === "running" ? camMezcla(c) : null,
+      a = m ? [m] : c.s.getAudioTracks();
+    c.usaMezcla = !!m;
     o.getAudioTracks().forEach((t) => a.includes(t) || o.removeTrack(t));
     a.forEach((t) => o.getAudioTracks().includes(t) || o.addTrack(t));
   }
   function camRevisa() {
     let c = cam;
     if (!c) return;
+    /* v11.72: tras un aviso del sistema el mezclador puede quedarse en pausa: se reanuda */
+    if (c.ac && c.ac.state !== "running" && c.ac.state !== "closed" && !document.hidden) c.ac.resume().catch(() => {});
     let ahora = Date.now(),
       falta = false;
     c.s.getTracks().forEach((t) => {
@@ -14625,8 +14673,10 @@
     if (na) {
       let a = c.s.getAudioTracks()[0];
       if (c.aSnd && a) c.aSnd.replaceTrack(a).catch(() => {});
-      /* Una grabación en marcha no admite otro micro: el vídeo sigue sin sonido hasta el próximo trozo */
-      if (c.rec) c.sinSonido = true;
+      /* v11.72: con el mezclador, el micro nuevo se engancha sin parar la grabación. Sin él, una grabación en
+         marcha no admite otro micro: el vídeo sigue sin sonido hasta el próximo trozo */
+      if (c.rec && c.usaMezcla) camMezcla(c);
+      else if (c.rec) c.sinSonido = true;
       else camSyncOut();
     }
     camRevisa();

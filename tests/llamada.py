@@ -81,12 +81,17 @@ with sync_playwright() as p:
     check('al volver avisa de que ese rato puede no haberse grabado','puede no haberse grabado' in txt(pg))
     pg.wait_for_function(f"()=>window.__st.length>{n0}",timeout=12000);pg.wait_for_timeout(600)
     check('si la cámara sigue en pausa unos segundos, se vuelve a pedir sola',pg.locator('.cam-aviso').count()==0 and pg.locator('[data-cam=stop]').count()==1)
-    # 5) Se corta el micro: se pide otro; este vídeo sigue sin sonido y el siguiente trozo ya lo tiene
+    # 5) Se corta el micro (v11.72: como con el aviso del 20 % de batería del iPhone): se pide otro y vuelve
+    #    al mismo vídeo, porque el sonido pasa por el mezclador de la app y su pista no se corta nunca
     n0=pg.evaluate('window.__st.length')
+    MRA="(()=>{let s=window.__mr[window.__mr.length-1].getAudioTracks();return s.length===1?s[0].id+'|'+s[0].readyState:''})()"
+    a0=pg.evaluate(MRA)
     pg.evaluate(f"{AT}.dispatchEvent(new Event('ended'))");pg.wait_for_function(f"()=>window.__st.length>{n0}",timeout=6000);pg.wait_for_timeout(600)
     c=pg.evaluate('window.__st[window.__st.length-1].c')
     check('si se corta el micro, se pide solo el micro',c.get('audio') is True and not c.get('video'),c)
-    check('avisa de que el sonido vuelve en el siguiente trozo','sonido no vuelve hasta' in txt(pg))
+    check('v11.72: la grabación graba el sonido del mezclador (no el micro directo)',pg.evaluate("(()=>{let t=window.__mr[window.__mr.length-1].getAudioTracks()[0];return !!t&&!window.__mfCam().s.getAudioTracks().includes(t)})()"))
+    check('v11.72: la pista de sonido de la grabación sigue viva y es la misma',pg.evaluate(MRA)==a0 and a0.endswith('|live'),[a0,pg.evaluate(MRA)])
+    check('v11.72: y el micro nuevo se engancha al mismo vídeo (sin aviso de «sin sonido»)','sonido no vuelve hasta' not in txt(pg) and pg.evaluate("window.__mfCam().mixMic===window.__mfCam().s.getAudioTracks()[0]"))
     pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin')
     with pg.expect_download() as dl:pg.click('[data-cam=save]')
     check('todo lo grabado (antes, durante y después de la llamada) es un solo vídeo que se guarda',os.path.getsize(dl.value.path())>20000,os.path.getsize(dl.value.path()))
