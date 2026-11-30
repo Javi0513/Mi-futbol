@@ -59,6 +59,7 @@ with sync_playwright() as p:
     check('y las de la v11.45 (campo desde la federación)',all(tiene(body,x) for x in de('11.45')))
     check('y las de la v11.48 (si te llaman no se corta nada)',all(w in body for w in ('Si te llaman, no se corta nada','Cámara o sonido en pausa','No molestar')))
     check('y las de la v11.49 (mapa de calor después del partido)',all(w in body for w in ('Mapa de calor también después del partido','Dónde fue cada acción','2 partidos al mes')))
+    check('v11.73: aviso al llegar al tope y código JV32PLAY',all(w in body for w in ('Has usado 5/5 partidos','Probar Pro gratis 7 días','31 de diciembre de 2026')))
     check('v11.72: la grabación no se corta con el aviso de batería',all(w in body for w in ('no se corta con el aviso de batería baja','20 %','batería externa')))
     check('v11.71: lente 0,5x con su tutorial',all(w in body for w in ('Lente 0,5x o 1x','más campo','3 partidos o entrenos al mes','desde su enlace')) and pg.locator('#infoBody [data-ftut=lente]').count()>=1)
     check('v11.70: si no puedes entrar, la app dice por qué',all(w in body for w in ('Si no puedes entrar','Actualizar Chrome','Actualizar WebView','Reparar','tablet apaisada')))
