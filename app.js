@@ -3054,7 +3054,7 @@
   /* Con Pro no hay tope de pasos: este es solo de seguridad (la pizarra se guarda en el móvil) */
   const PASOS_MAX = 200;
   const esPro = () => plan === "pro";
-  /* v11.73: cuando llegas al tope gratis, la app te dice cuánto has usado («5/5 partidos»), con el pago del
+  /* v11.74: cuando llegas al tope gratis, la app te dice cuánto has usado («5/5 partidos»), con el pago del
      Pro a mano y el código JV32PLAY (7 días de Pro gratis, sin tarjeta) mientras no caduque. */
   const PROMO = { cod: "JV32PLAY", dias: 7, fin: Date.parse("2026-12-31T23:59:59+01:00"), finTxt: "31 de diciembre de 2026" };
   const promoKey = () => "mf_promo_usado:" + (curUser || "");
@@ -10972,7 +10972,7 @@
         por = proPor;
       proElegido = false;
       proPor = "";
-      /* v11.73: qué tope has alcanzado (jugadores o partidos), con su medidor */
+      /* v11.74: qué tope has alcanzado (jugadores o partidos), con su medidor */
       if (porLimite && !por) por = full("m") && !full("p") ? "m" : full("p") ? "p" : "";
       h = `${porLimite && por ? limUsoDe(por) : ""}${porLimite ? `<p>Has llegado al límite del plan gratuito en <b>${esc(MN())}</b>: hasta ${M.maxP} jugadores y ${M.maxM} partidos.${plan !== "pro" && roster().length > M.maxP ? " Tus " + roster().length + " jugadores se quedan guardados, pero con el plan gratuito no puedes añadir más." : ""}</p>` : `<p>Puedes pagarlo <b>al año</b> (lo que más ahorra) o <b>al mes</b>, sin permanencia.</p>`}<p>Con el <b>plan Pro</b> tienes <b>jugadores y partidos ilimitados</b> y <b>varios equipos</b> en Fútbol 7, Fútbol 11 y Fútbol sala, y todas las novedades.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`;
     } else if (k === "account") {
@@ -11062,7 +11062,7 @@
       if (msg) msg.textContent = "No se ha podido comprobar el código. Revisa tu conexión y vuelve a probar.";
       return;
     }
-    /* v11.73: el código de la promoción ya no se vuelve a ofrecer a quien lo ha usado */
+    /* v11.74: el código de la promoción ya no se vuelve a ofrecer a quien lo ha usado */
     if (cod === PROMO.cod && (d.r === "ok" || d.r === "ya_usado" || d.r === "caducado"))
       try {
         localStorage.setItem(promoKey(), "1");
