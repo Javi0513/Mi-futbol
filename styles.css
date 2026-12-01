@@ -7819,4 +7819,35 @@ body.tri-on {
 }
 .jgp-cta .ci-h3 {
   margin-top: 4px;
+
+/* v11.85: avisos al móvil */
+.push-box {
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  background: rgba(43, 227, 106, 0.06);
+}
+.push-box.on {
+  border-color: var(--lime);
+}
+.push-box > b {
+  display: block;
+  font-size: 1.02rem;
+  margin-bottom: 4px;
+}
+.push-box p {
+  margin: 4px 0 8px;
+}
+.push-box .primary.small {
+  width: auto;
+}
+.push-ios {
+  font-size: 0.92rem;
+}
+.push-n {
+  margin: 6px 0;
+}
+#pubPush {
+  margin-top: 10px;
 }
