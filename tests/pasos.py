@@ -1,4 +1,4 @@
-# Primeros pasos (v11.73): para qué sirve cada paso, tutorial, ocultar, aviso en el botón Inicio, ?pasos=1 del correo y «¡Tu equipo está listo!».
+# Primeros pasos (v11.83): para qué sirve cada paso, tutorial, ocultar, aviso en el botón Inicio, ?pasos=1 del correo y «¡Tu equipo está listo!».
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *
 import http.server,threading,functools,json,datetime
