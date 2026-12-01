@@ -1,4 +1,4 @@
--- Mi Fútbol JV32 · v11.73 · Correo «primeros pasos» a los 3 días
+-- Mi Fútbol JV32 · v11.83 · Correo «primeros pasos» a los 3 días
 -- A quien se registró hace 3 días o más y todavía no ha creado ningún partido le llega UN correo
 -- (una sola vez por persona) con los pasos que le faltan y un botón que abre la app en ellos (?pasos=1).
 -- Lo manda Supabase solo, cada día de 18:00 a 18:50 (hora de España), 2 correos cada 10 minutos.

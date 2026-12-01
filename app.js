@@ -126,6 +126,11 @@
     let t = new URLSearchParams(location.search).get("anotar") || "";
     return !PUB && !EQ && !PF && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t) ? t : null;
   })();
+  /* Jugada de la pizarra compartida con otros entrenadores: ?jugada=<código>. Se ve sin cuenta (v11.80). */
+  const JGP = (() => {
+    let t = new URLSearchParams(location.search).get("jugada") || "";
+    return !PUB && !EQ && !PF && !AN && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t) ? t : null;
+  })();
   const state = {
     mode: "7",
     tab: c.noInicio ? "plantilla" : "inicio",
@@ -574,6 +579,7 @@
     await Promise.all([espCarga(), jgCarga()]);
     await loadLive();
     render();
+    jlPendiente();
   }
   function totals(pid) {
     return games().reduce(
@@ -1224,7 +1230,7 @@
     return `<section class="panel ini-tr"><div class="bar"><div><div class="kicker">Entrenamientos</div><h2 class="h2s">${t ? "Próximo entreno · " + iniCuando(iniDias(t.fecha)) : "Sin entrenos a la vista"}</h2><p class="muted">${t ? esc(iniFecha(t.fecha)) + (t.hora ? " · " + esc(t.hora) + " h" : "") : "Crea el próximo y pasa lista en un momento."}${pa !== null ? ` · último: <b>${pa}%</b> de asistencia` : ""}</p></div><button type="button" class="${t ? "primary" : "secondary"} small" data-ini="tr" data-f="${t ? t.fecha : hoy}">${ic("check", 18)}${t ? "Pasar lista" : "Crear entreno"}</button></div>${cg}</section>`;
   }
   /* Primeros pasos para quien empieza (desaparece al completarlos).
-     v11.73: cada paso dice para qué sirve, «Ver el tutorial», «Ocultar», aviso en el botón Inicio
+     v11.83: cada paso dice para qué sirve, «Ver el tutorial», «Ocultar», aviso en el botón Inicio
      con los pasos que faltan, «¡Equipo listo!» al terminar y ?pasos=1 (el correo de los 3 días) lo resalta. */
   const pasosK = (k) => "mf_pasos_" + k + ":" + (curUser || "");
   function pasosLs(k, v) {
@@ -3104,7 +3110,7 @@
   });
   /* --- Límites del plan gratuito (v11.4) ---
      Lo nuevo tiene un tope en el plan gratuito y es ilimitado con el plan Pro. */
-  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3 };
+  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3 };
   /* Con Pro no hay tope de pasos: este es solo de seguridad (la pizarra se guarda en el móvil) */
   const PASOS_MAX = 200;
   const esPro = () => plan === "pro";
@@ -4277,7 +4283,7 @@
   }
   /* Se llama en cada render: si algo ha cambiado, sube el resumen (como mucho cada 1,5 s) */
   function espSync(ya) {
-    if (!espOk || viendo || PUB || EQ || PF || AN) return;
+    if (!espOk || viendo || PUB || EQ || PF || AN || JGP) return;
     let e = espDe();
     if (!e) return;
     clearTimeout(espT);
@@ -4704,8 +4710,195 @@
           : jeTactil()
           ? "Se abre la ventana de compartir del móvil: toca WhatsApp y elige el chat o el grupo. Al guardar, va a la galería (carpeta Descargas)."
           : "En el ordenador se descarga el archivo y se abre WhatsApp: adjúntalo en el chat con el clip 📎."
-      }</p>`,
+      }</p>${jlHtml(b)}`,
     );
+    if (!jlCargado) jlCarga().then(() => jeReabre());
+  }
+  const jeReabre = () => !$("info").classList.contains("hidden") && $("infoTitle").textContent === "Enviar la jugada" && jeAbre();
+
+  /* --- Enlace de la jugada para otros entrenadores (v11.80) ---
+     Desde «Enviar la jugada»: la app sube una copia de la jugada (sin nombres de los jugadores:
+     solo dorsal o inicial) y da un enlace ?jugada=<código>. Quien lo abre la ve moverse en el
+     navegador sin cuenta, con la explicación si es una estrategia/ABP, y puede «Usarla en mi
+     pizarra» (se registra gratis y la jugada aparece en su pizarra): así la app llega a otros
+     entrenadores. Plan gratuito: LIM.jl enlaces nuevos al mes (la misma jugada reutiliza su enlace
+     y no gasta); Pro ilimitado. Tabla jugadas_publicas (supabase-jugada-publica.sql). */
+  let jlOk = false,
+    jlCargado = false,
+    jlL = [],
+    jlCreando = false;
+  async function jlCarga() {
+    try {
+      let r = await db.from("jugadas_publicas").select("id,modalidad,nombre,firma,vistas,creado").order("creado", { ascending: false });
+      jlOk = !r.error;
+      jlL = (r && r.data) || [];
+    } catch (e) {
+      jlOk = false;
+    }
+    jlCargado = true;
+  }
+  const jlUrl = (id) => location.origin + location.pathname + "?jugada=" + id;
+  const jlMes = () => {
+    let m = ymd(new Date()).slice(0, 7);
+    return jlL.filter((x) => ymd(new Date(x.creado || Date.now())).slice(0, 7) === m).length;
+  };
+  const jlDe = (b) => {
+    let f = jeFirma(b);
+    return jlL.find((x) => x.firma === f && x.modalidad === state.mode);
+  };
+  /* Copia de la jugada que se publica: sin nombres de jugadores ni nada del equipo. */
+  function jlDatos(b) {
+    let e = b.est ? estDe(b.est) : null,
+      ok = e && e.s.length === b.steps;
+    return {
+      strokes: b.strokes,
+      items: b.items.map((it) => ({ id: it.id, k: it.k, n: String(itemLabel(it) || "").slice(0, 3), pid: "", r: it.r || 0, c: it.c || "", p: it.p })),
+      steps: b.steps,
+      ts: tszOk(b.ts),
+      clean: !!(b.clean && esPro()),
+      f: FASE[b.f] ? b.f : "",
+      s: ok ? e.s.slice() : [],
+      k: ok ? (e.k || []).slice(0, 8) : [],
+    };
+  }
+  function jlHtml(b) {
+    let h = `<h3 class="ci-h3">🔗 Enlace para otros entrenadores</h3><p class="muted">Un enlace para que otro entrenador vea la jugada <b>moviéndose</b> en su móvil, sin cuenta y sin descargar nada. Si le gusta, puede ponerla en su pizarra. No salen los nombres de tus jugadores, solo el dorsal.</p>`;
+    if (!jlCargado) return h + '<p class="muted">Cargando…</p>';
+    if (!jlOk) return h + '<p class="muted">Los enlaces de jugadas se están activando en el servidor. Vuelve a probar en un rato.</p>';
+    let x = jlDe(b);
+    if (x) {
+      let u = jlUrl(x.id);
+      return (
+        h +
+        `<div class="jl-box"><input type="text" class="jl-url" readonly value="${esc(u)}" aria-label="Enlace de la jugada" data-jl="sel"><p class="muted jl-vis">👁 Abierta ${x.vistas || 0} ${x.vistas === 1 ? "vez" : "veces"}</p></div><div class="stack"><button type="button" class="primary" data-jl="wa" data-id="${esc(x.id)}">${ic("share", 20)}Enviar el enlace por WhatsApp</button><button type="button" class="secondary" data-jl="copiar" data-id="${esc(x.id)}">${ic("link", 20)}Copiar el enlace</button><button type="button" class="linkbtn" data-jl="quitar" data-id="${esc(x.id)}">Quitar el enlace (deja de funcionar)</button></div><p class="muted">Si cambias la jugada en la pizarra, se crea otro enlace nuevo; este sigue enseñando la de ahora.</p>`
+      );
+    }
+    let q = esPro() ? "" : `<p class="muted lim-q">Plan gratuito: te quedan ${Math.max(0, LIM.jl - jlMes())} de ${LIM.jl} enlaces de jugadas este mes (volver a mandar el mismo no gasta). Con Pro, ilimitados.</p>`;
+    return h + q + `<div class="stack"><button type="button" class="primary" data-jl="crear"${jlCreando ? " disabled" : ""}>${ic("link", 20)}${jlCreando ? "Creando el enlace…" : "Crear el enlace de la jugada"}</button></div>`;
+  }
+  async function jlCrea() {
+    if (viendo) return note(SOLO_VER);
+    let b = bd();
+    if (!jeLisa(b)) return note("La pizarra está vacía.");
+    if (jlDe(b) || jlCreando) return jeAbre();
+    if (!esPro() && jlMes() >= LIM.jl)
+      return proLimite(`En el plan gratuito puedes crear <b>${LIM.jl} enlaces de jugadas al mes</b> para otros entrenadores (volver a mandar el mismo enlace no gasta) y este mes ya los has usado. Los enlaces que ya creaste siguen funcionando. El mes que viene vuelves a tener ${LIM.jl}.`);
+    let e = b.est ? estDe(b.est) : null,
+      row = {
+        id: crypto.randomUUID(),
+        modalidad: state.mode,
+        nombre: (jeNombre(b) || (e && e.n) || "Jugada de " + MN()).slice(0, 60),
+        firma: jeFirma(b),
+        datos: jlDatos(b),
+      };
+    jlCreando = true;
+    jeAbre();
+    let r;
+    try {
+      r = await db.from("jugadas_publicas").insert(row);
+    } catch (x) {
+      r = { error: x };
+    }
+    jlCreando = false;
+    if (r.error) {
+      jeReabre();
+      return note(/plan gratuito/.test(r.error.message || "") ? r.error.message : "No se pudo crear el enlace: " + (r.error.message || "revisa tu conexión"));
+    }
+    jlL.unshift({ id: row.id, modalidad: row.modalidad, nombre: row.nombre, firma: row.firma, vistas: 0, creado: new Date().toISOString() });
+    jeReabre();
+    note("Enlace creado. Ya puedes mandarlo por WhatsApp.", true);
+  }
+  function jlTexto(x) {
+    return `⚽ Mira esta jugada: «${x.nombre}». Se ve moviéndose, paso a paso, sin descargar nada:\n${jlUrl(x.id)}\n\nHecha con la pizarra de Mi Fútbol JV32.`;
+  }
+  $("info").addEventListener("click", async (e) => {
+    let t = e.target.closest("[data-jl]");
+    if (!t) return;
+    let k = t.dataset.jl,
+      x = jlL.find((y) => y.id === t.dataset.id);
+    try {
+      if (k === "sel") return t.select();
+      if (k === "crear") return await jlCrea();
+      if (!x) return;
+      if (k === "wa") {
+        let txt = jlTexto(x);
+        if (jeTactil() && navigator.share) {
+          try {
+            await navigator.share({ title: "Jugada «" + x.nombre + "»", text: txt });
+            return;
+          } catch (y) {
+            if (y && y.name === "AbortError") return;
+          }
+        }
+        window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
+        return;
+      }
+      if (k === "copiar") {
+        let u = jlUrl(x.id);
+        try {
+          await navigator.clipboard.writeText(u);
+          return note("Enlace copiado.", true);
+        } catch (y) {
+          let i = document.querySelector("#infoBody .jl-url");
+          if (i) i.select();
+          return note("Mantén pulsado el enlace para copiarlo.");
+        }
+      }
+      if (k === "quitar") {
+        if (!confirm("¿Quitar el enlace? Quien lo tenga ya no podrá ver la jugada.")) return;
+        let r = await db.from("jugadas_publicas").delete().eq("id", x.id);
+        if (r.error) return note(r.error.message);
+        jlL = jlL.filter((y) => y !== x);
+        jeReabre();
+        note("Enlace quitado.", true);
+      }
+    } catch (y) {
+      note(y.message || String(y));
+    }
+  });
+  /* Alguien abrió una jugada compartida y pulsó «Usarla en mi pizarra»: al entrar con su cuenta se le pone. */
+  const JL_PEND = "mf_jugada_pend";
+  async function jlPendiente() {
+    let cod = "";
+    try {
+      cod = localStorage.getItem(JL_PEND) || "";
+      if (cod) localStorage.removeItem(JL_PEND);
+    } catch (e) {}
+    if (!/^[0-9a-f-]{36}$/i.test(cod) || viendo) return;
+    let r;
+    try {
+      r = await db.rpc("ver_jugada", { codigo: cod, contar: false });
+    } catch (e) {
+      r = { error: e };
+    }
+    let d = r && !r.error && r.data;
+    if (!d || !MODES[d.modalidad]) return note("No se ha podido traer la jugada compartida: puede que la hayan quitado.");
+    let x = d.datos || {},
+      n = Math.min(PASOS_MAX, Math.max(1, parseInt(x.steps) || 1));
+    if (state.mode !== d.modalidad) {
+      if (!leaveDraft()) return;
+      state.mode = d.modalidad;
+      state.draft = null;
+      state.live = null;
+    }
+    let b = bd();
+    if ((b.strokes.length || b.items.length) && !confirm(`Te traemos la jugada «${d.nombre}» que abriste. Se cambia por lo que tienes ahora en la pizarra de ${MN()} (puedes pulsar «Deshacer»). ¿Ponerla?`)) return render();
+    stopAnim();
+    pushHist(b);
+    b.strokes = Array.isArray(x.strokes) ? x.strokes.filter((s) => s && Array.isArray(s.p)) : [];
+    b.items = cleanItems(x.items, n);
+    b.steps = n;
+    b.step = 0;
+    b.est = "";
+    b.f = FASE[x.f] ? x.f : "";
+    b.jn = String(d.nombre || "").slice(0, 60);
+    b.tool = "move";
+    if (x.ts) b.ts = tszOk(x.ts);
+    saveBoard();
+    state.tab = "pizarra";
+    render();
+    note(`Jugada «${b.jn}» en tu pizarra. Pulsa «Mis jugadas» para guardarla.`, true);
+    if (b.steps > 1) setTimeout(() => state.tab === "pizarra" && !boardAnim && playAnim(), 700);
   }
   async function jeArchivo(t) {
     let b = bd();
@@ -10141,6 +10334,8 @@
         "Con los iconos de <b>encima del campo</b> (a la izquierda en horizontal) dibujas con el lápiz o las flechas y eliges el color: la <b>flecha continua</b> es para el golpeo (pase o tiro) y la <b>flecha discontinua</b> para el movimiento del jugador (desmarque, carrera sin balón). La goma borra la línea o la ficha que toques. También tienes deshacer y la papelera para borrarlo todo.",
         "<b>Jugada en movimiento</b>: coloca las fichas, toca el <b>+</b> de la fila «Paso» y arrástralas a donde se mueven (verás una flecha desde el sitio anterior). Repite para cada paso. El botón verde ▶ las mueve solas de un paso a otro, y con las flechas ‹ › cambias de paso para retocarlo. La X roja quita el paso en el que estás.",
         "<b>Enviar</b> (abajo, junto a «Mis jugadas»): manda la jugada <b>por WhatsApp</b> o <b>guárdala en el móvil</b>, en <b>imagen</b> (cómo está ahora la pizarra) o en <b>vídeo</b> (la jugada moviéndose sola, si tiene varios pasos: primero «Crear el vídeo de la jugada» y luego enviar o guardar). Al enviar se abre la ventana de compartir del móvil: toca WhatsApp y elige el chat o el grupo. En iPhone y iPad, «Guardar en Fotos» abre esa ventana: elige «Guardar imagen» o «Guardar vídeo». En el ordenador se descarga el archivo y se abre WhatsApp para adjuntarlo con el clip. Guardar en el móvil es gratis siempre; enviar por WhatsApp, 3 jugadas al mes en el plan gratuito (volver a mandar la misma no gasta) e ilimitado con Pro.",
+        "<b>Enlace de la jugada para otros entrenadores</b>: en «Enviar», al final, pulsa <b>«Crear el enlace de la jugada»</b> y luego «Enviar el enlace por WhatsApp» o «Copiar el enlace». Quien lo abre ve la jugada <b>moviéndose paso a paso</b> en su móvil o en el ordenador, <b>sin cuenta</b> y sin descargar nada (si es una estrategia o ABP, también con la explicación de cada paso), y con «Usar esta jugada en mi pizarra» se la lleva a su app. Al compartir no salen los nombres de tus jugadores, solo el dorsal (o la inicial). Verás cuántas veces lo han abierto (👁). Si cambias la jugada, se crea otro enlace; con «Quitar el enlace» deja de funcionar. Plan gratuito: <b>3 enlaces nuevos al mes</b> (volver a mandar el mismo no gasta); con Pro, ilimitados.",
+        "<b>Te han pasado una jugada por enlace</b>: ábrela, pulsa «Usar esta jugada en mi pizarra» y entra con tu cuenta (o créala gratis). La jugada aparece en tu pizarra de la modalidad que sea, lista para verla, cambiarla y guardarla en «Mis jugadas».",
         "Con el icono de la cámara sacas también un <b>vídeo</b> de la jugada; con el de descargar, una <b>imagen</b>. El botón de pantalla completa la pone en grande para explicarla. La pizarra se guarda en tu móvil.",
         "<b>Limpia</b> (plan Pro): deja el campo liso, sin rayas ni escudo, para que se vean mejor las fichas y los movimientos. Vuelve a tocarlo para dejarlo como antes. La imagen y el vídeo salen también limpios. Junto con la pantalla completa tienes la pizarra grande y despejada.",
         "<b>Vídeos</b> (2 gratis por modalidad, ilimitados con Pro): sube desde el móvil el vídeo de una jugada (de un partido, de otro equipo…), ponle nombre y enséñalo cuando quieras, también a pantalla completa. Se guardan solo en ese dispositivo, cada modalidad con los suyos. Con «Compartir o guardar» lo mandas por WhatsApp y con «Compartir con el equipo» lo ven tus jugadores en el enlace del equipo.",
@@ -10177,8 +10372,8 @@
       t: "Plan gratuito y plan Pro",
       p: [
         "El plan gratuito tiene un límite de jugadores, partidos y entrenamientos en cada modalidad y un equipo por modalidad. En «Mi cuenta» ves cuánto llevas. Jugadores: <b>10 en fútbol 7</b>, <b>10 en fútbol sala</b> y <b>16 en fútbol 11</b>. Si ya tenías más antes de este cambio, no se borra ninguno: los sigues viendo y usando, pero para añadir otro necesitas el plan Pro.",
-        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
-        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores, partidos, entrenos, entrenos en directo con vídeo, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
+        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
+        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores, partidos, entrenos, entrenos en directo con vídeo, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
         { texto: "<b>Dónde se paga:</b> el Pro y los packs de club se contratan en la web, en «Mi cuenta». Una vez contratado, el Pro funciona en todos tus dispositivos, también en la app de Android.", soloWeb: true },
@@ -10495,6 +10690,41 @@
         {
           t: "¡Listo!",
           p: "Gratis: las 10 estrategias TOP de sala y las 5 ABP TOP. Con el plan Pro, las 34 y las 14.",
+        },
+      ],
+    },
+    jlink: {
+      t: "Enlace de la jugada para otros entrenadores",
+      v: "11.80",
+      p: "Manda un enlace para que otro entrenador vea tu jugada moviéndose, sin cuenta, y la ponga en su pizarra.",
+      pasos: [
+        {
+          t: "Enlace de la jugada",
+          p: "Te enseño a compartir una jugada con otro entrenador por enlace. No se crea ni se envía nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "pizarra";
+            render();
+          },
+        },
+        {
+          el: '#view [data-b="env"]',
+          t: "1. Toca «Enviar»",
+          p: "Debajo del campo, junto a «Mis jugadas». Antes pon las fichas o dibuja la jugada (o abre una de «Mis jugadas»).",
+        },
+        {
+          t: "2. «Crear el enlace de la jugada»",
+          p: "Al final de la ventana, en «🔗 Enlace para otros entrenadores». La app hace una copia de la jugada sin los nombres de tus jugadores: solo sale el dorsal.",
+        },
+        {
+          t: "3. Mándalo por WhatsApp",
+          p: "«Enviar el enlace por WhatsApp» o «Copiar el enlace». Quien lo abre ve la jugada moviéndose paso a paso en su móvil, sin descargar nada, y con «Usar esta jugada en mi pizarra» se la lleva a su app.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Verás cuántas veces lo han abierto (👁). Si cambias la jugada, se crea otro enlace; «Quitar el enlace» lo desactiva. Plan gratuito: 3 enlaces nuevos al mes (volver a mandar el mismo no gasta); con Pro, ilimitados.",
         },
       ],
     },
@@ -17757,7 +17987,7 @@
   });
   /* Al abrir la app con la sesión guardada se pide la cara o la huella (no en los enlaces sin cuenta ni al recuperar la contraseña) */
   (() => {
-    if (PUB || EQ || PF || AN || /type=recovery/.test(location.hash)) return;
+    if (PUB || EQ || PF || AN || JGP || /type=recovery/.test(location.hash)) return;
     let cfg = bioCfg(),
       cp = sesCopia();
     if (cfg && cp && cp.uid === cfg.uid) bioBloquear();
@@ -17854,7 +18084,7 @@
   function introPlay(despues) {
     if (introHecha) return false;
     introHecha = true;
-    if (c.noIntro || PUB || EQ || PF || AN || (navigator.webdriver && !window.__probarIntro)) return false;
+    if (c.noIntro || PUB || EQ || PF || AN || JGP || (navigator.webdriver && !window.__probarIntro)) return false;
     try {
       if (sessionStorage.getItem("mf_intro") === "1") return false;
       sessionStorage.setItem("mf_intro", "1");
@@ -17886,7 +18116,7 @@
     return true;
   }
   db.auth.onAuthStateChange((event, session) => {
-    if (PUB || EQ || PF || AN) return;
+    if (PUB || EQ || PF || AN || JGP) return;
     if (event === "PASSWORD_RECOVERY") recovering = true;
     if (session) sesGuarda(session);
     if (session && recovering) {
@@ -18009,6 +18239,171 @@
     }, 3600);
     d.addEventListener("click", () => d.remove());
   }
+  /* Página de una jugada compartida (?jugada=<código>, sin cuenta, v11.80): la jugada se mueve
+     sola en el campo de Mi Fútbol JV32 y, debajo, la invitación a probar la app con
+     «Usar esta jugada en mi pizarra». Va aquí al final para que la pizarra ya esté lista. */
+  let jgpB = null,
+    jgpD = null,
+    jgpCv = null,
+    jgpBase = null,
+    jgpRaf = 0,
+    jgpPlay = false;
+  function jgpFrame(pos, trails) {
+    if (!jgpCv || !jgpBase) return;
+    let g = jgpCv.getContext("2d"),
+      W = jgpCv.width,
+      H = jgpCv.height,
+      sc = W / jgpBase.width,
+      F = { x: 90 * sc, y: 300 * sc, w: 900 * sc, h: 1085 * sc };
+    g.drawImage(jgpBase, 0, 0, W, H);
+    g.save();
+    rr(g, F.x, F.y, F.w, F.h, 36 * sc);
+    g.clip();
+    paintStrokes(g, jgpB.strokes, F.x, F.y, F.w, F.h, 10 * sc);
+    paintScene(g, jgpB, F.x, F.y, F.w, F.h, pos, !!trails);
+    g.restore();
+  }
+  function jgpPaso(i) {
+    let el = $("jgpStep"),
+      n = $("jgpN"),
+      S = (jgpD && jgpD.s) || [];
+    if (n) n.textContent = `Paso ${i + 1} / ${jgpB.steps}`;
+    if (!el) return;
+    let t = S[i] ? `<b>Paso ${i + 1}:</b> ${esc(S[i])}` : "";
+    if (el.innerHTML !== t) el.innerHTML = t;
+  }
+  function jgpBotones() {
+    let p = $("jgpPlay");
+    if (p) p.innerHTML = jgpPlay ? `${ic("stop", 20)}Parar` : `${ic("play", 20)}Ver la jugada`;
+    document.querySelectorAll("[data-jgp=prev],[data-jgp=next]").forEach((x) => {
+      x.disabled = jgpPlay || (x.dataset.jgp === "prev" ? jgpB.step < 1 : jgpB.step >= jgpB.steps - 1);
+    });
+  }
+  function jgpPara() {
+    cancelAnimationFrame(jgpRaf);
+    jgpPlay = false;
+    jgpBotones();
+  }
+  function jgpAnima() {
+    let b = jgpB;
+    if (!b || b.steps < 2) return;
+    cancelAnimationFrame(jgpRaf);
+    jgpPlay = true;
+    jgpBotones();
+    const HOLD = 600,
+      t0 = performance.now();
+    const tick = (now) => {
+      if (!jgpPlay) return;
+      let t = Math.max(0, now - t0);
+      jgpFrame(t < HOLD ? (it) => it.p[0] : animPos(b, t - HOLD), false);
+      jgpPaso(t < HOLD ? 0 : animPaso(b, t - HOLD));
+      if (t >= HOLD + animTotal(b) + 300) {
+        b.step = b.steps - 1;
+        jgpFrame((it) => it.p[b.step], true);
+        jgpPaso(b.step);
+        return jgpPara();
+      }
+      jgpRaf = requestAnimationFrame(tick);
+    };
+    jgpRaf = requestAnimationFrame(tick);
+  }
+  async function jgpLoad() {
+    let box = $("jgpData"),
+      r;
+    try {
+      r = await db.rpc("ver_jugada", { codigo: JGP, contar: true });
+    } catch (e) {
+      r = { error: e };
+    }
+    let d = !r.error && r.data;
+    if (!d || !MODES[d.modalidad]) {
+      box.innerHTML = r.error
+        ? '<h2 class="h2s">Jugada</h2><p class="muted">No se ha podido cargar. Revisa tu conexión y vuelve a abrir el enlace.</p><div class="stack"><button type="button" class="secondary" data-jgp="otra">Volver a intentarlo</button></div>'
+        : '<h2 class="h2s">Jugada no disponible</h2><p class="muted">Este enlace no existe o el entrenador lo ha quitado.</p>';
+      return;
+    }
+    let x = d.datos || {},
+      n = Math.min(PASOS_MAX, Math.max(1, parseInt(x.steps) || 1));
+    state.mode = d.modalidad;
+    jgpD = { s: Array.isArray(x.s) ? x.s.map(String) : [], k: Array.isArray(x.k) ? x.k.map(String) : [] };
+    jgpB = {
+      strokes: Array.isArray(x.strokes) ? x.strokes.filter((z) => z && Array.isArray(z.p)) : [],
+      items: cleanItems(x.items, n),
+      steps: n,
+      step: 0,
+      ts: tszOk(x.ts),
+      /* las estrategias y ABP van algo más despacio (animT), como en la pizarra */
+      est: jgpD.s.length === n ? "pub" : "",
+    };
+    document.title = (d.nombre || "Jugada") + " · Mi Fútbol JV32";
+    box.innerHTML = `<div class="kicker">Jugada · ${esc(MN(d.modalidad))}${FASE[x.f] ? " " + faseTag(x.f) : ""}</div><h2>${esc(d.nombre || "Jugada")}</h2><div class="jgp-cv"><canvas id="jgpCanvas" role="img" aria-label="La jugada en el campo, moviéndose paso a paso"></canvas></div><div class="jgp-ctl" role="toolbar" aria-label="Ver la jugada"><button type="button" class="bi" data-jgp="prev" aria-label="Paso anterior" title="Paso anterior">${ic("left")}</button><b id="jgpN" aria-live="polite">Paso 1 / ${n}</b><button type="button" class="bi" data-jgp="next" aria-label="Paso siguiente" title="Paso siguiente">${ic("right")}</button>${n > 1 ? `<button type="button" class="primary small" id="jgpPlay" data-jgp="play">${ic("play", 20)}Ver la jugada</button>` : ""}</div><p class="jgp-step" id="jgpStep"></p>${
+      jgpD.k.length ? `<details class="est-claves"><summary>Claves para que salga bien</summary><ul>${jgpD.k.map((z) => `<li>${esc(z)}</li>`).join("")}</ul></details>` : ""
+    }<p class="muted jgp-vis">👁 ${Math.max(1, d.vistas || 1)} ${(d.vistas || 1) === 1 ? "vez vista" : "veces vista"} · compartida con la pizarra de Mi Fútbol JV32</p>`;
+    let o = {
+      modalidad: d.modalidad,
+      fecha: "",
+      rival: "",
+      players: [],
+      alineacion: { formation: Object.keys(formations[d.modalidad])[0], slots: {} },
+      pizarra: true,
+      limpia: !!x.clean,
+      paint: null,
+    };
+    try {
+      await Promise.all([document.fonts.load('800 40px "Barlow Condensed"'), document.fonts.load('600 30px "Barlow Condensed"')]);
+    } catch (e) {}
+    jgpBase = await drawLineup(o);
+    jgpCv = $("jgpCanvas");
+    if (!jgpCv) return;
+    jgpCv.width = 720;
+    jgpCv.height = Math.round((jgpBase.height * 720) / jgpBase.width / 2) * 2;
+    jgpFrame((it) => it.p[0], false);
+    jgpPaso(0);
+    jgpBotones();
+    if (n > 1) setTimeout(jgpAnima, 500);
+  }
+  function startJg() {
+    $("login").classList.add("hidden");
+    $("app").classList.add("hidden");
+    let box = document.createElement("main"),
+      android = /Android/i.test(navigator.userAgent || "");
+    box.id = "pub";
+    box.className = "pub jgp";
+    document.body.appendChild(box);
+    document.title = "Jugada · Mi Fútbol JV32";
+    box.innerHTML = `<div class="pub-in"><div class="brand"><span class="mark" role="img" aria-label="Logo JV32"></span><span class="word">Mi Fútbol <i>JV32</i></span></div><section class="panel"><div id="jgpData"><p class="muted">Cargando la jugada…</p></div></section><section class="panel jgp-cta"><div class="kicker">¿Eres entrenador?</div><h3 class="ci-h3">Haz tus jugadas así, gratis</h3><p>Con <b>Mi Fútbol JV32</b> dibujas tus jugadas en la pizarra, las mueves paso a paso y se las mandas a tu equipo por WhatsApp. Y además: alineaciones, partidos en directo para las familias, entrenos, asistencia y estadísticas de cada jugador.</p><div class="stack"><button type="button" class="primary" data-jgp="usar">${ic("download", 20)}Usar esta jugada en mi pizarra</button>${
+      android ? `<a class="secondary" href="https://play.google.com/store/apps/details?id=${PLAY_ID}" target="_blank" rel="noopener">${ic("play", 20)}Descargar la app en Google Play</a>` : ""
+    }</div><p class="muted">Entra con tu cuenta o créala gratis en un minuto: la jugada aparece en tu pizarra para cambiarla y guardarla.</p></section><p class="legal-links"><a href="${esc(location.pathname)}">Ir a Mi Fútbol JV32</a> · <a href="privacidad.html">Privacidad</a></p></div>`;
+    box.addEventListener("click", (e) => {
+      let t = e.target.closest("[data-jgp]");
+      if (!t) return;
+      let k = t.dataset.jgp;
+      if (k === "usar") {
+        try {
+          localStorage.setItem(JL_PEND, JGP);
+        } catch (x) {}
+        location.href = location.pathname;
+        return;
+      }
+      if (k === "otra") {
+        $("jgpData").innerHTML = '<p class="muted">Cargando la jugada…</p>';
+        return jgpLoad();
+      }
+      if (!jgpB) return;
+      if (k === "play") return jgpPlay ? jgpPara() : jgpAnima();
+      if (jgpPlay) return;
+      if (k === "prev" && jgpB.step > 0) jgpB.step--;
+      if (k === "next" && jgpB.step < jgpB.steps - 1) jgpB.step++;
+      jgpFrame((it) => it.p[jgpB.step], true);
+      jgpPaso(jgpB.step);
+      jgpBotones();
+    });
+    jgpLoad().catch(() => {
+      let d = $("jgpData");
+      if (d && !jgpCv) d.innerHTML = '<h2 class="h2s">Jugada</h2><p class="muted">No se ha podido enseñar la jugada en este navegador.</p>';
+    });
+  }
+  if (JGP) startJg();
   if (!introPlay(actualizaRevisa)) actualizaRevisa();
   setTimeout(() => checkUpdate(true), 2500);
   setInterval(() => checkUpdate(false), 600000);
