@@ -767,6 +767,11 @@
     let io = iniOn();
     if (!io && state.tab === "inicio") state.tab = "plantilla";
     $("iniTab").classList.toggle("hidden", !io);
+    let pf = state.tab !== "inicio" ? pasosFaltan() : 0,
+      bd = $("iniTab").querySelector(".ini-badge");
+    if (pf && !bd) $("iniTab").insertAdjacentHTML("beforeend", `<b class="ini-badge" aria-label="${pf} primeros pasos por hacer">${pf}</b>`);
+    else if (bd && !pf) bd.remove();
+    else if (bd) bd.textContent = pf;
     let nd = 4 + (eo ? 1 : 0) + (io ? 1 : 0),
       dk = document.querySelector(".dock");
     dk.classList.toggle("d5", nd === 5);
@@ -1218,21 +1223,62 @@
     }
     return `<section class="panel ini-tr"><div class="bar"><div><div class="kicker">Entrenamientos</div><h2 class="h2s">${t ? "Próximo entreno · " + iniCuando(iniDias(t.fecha)) : "Sin entrenos a la vista"}</h2><p class="muted">${t ? esc(iniFecha(t.fecha)) + (t.hora ? " · " + esc(t.hora) + " h" : "") : "Crea el próximo y pasa lista en un momento."}${pa !== null ? ` · último: <b>${pa}%</b> de asistencia` : ""}</p></div><button type="button" class="${t ? "primary" : "secondary"} small" data-ini="tr" data-f="${t ? t.fecha : hoy}">${ic("check", 18)}${t ? "Pasar lista" : "Crear entreno"}</button></div>${cg}</section>`;
   }
-  /* Primeros pasos para quien empieza (desaparece al completarlos) */
+  /* Primeros pasos para quien empieza (desaparece al completarlos).
+     v11.73: cada paso dice para qué sirve, «Ver el tutorial», «Ocultar», aviso en el botón Inicio
+     con los pasos que faltan, «¡Equipo listo!» al terminar y ?pasos=1 (el correo de los 3 días) lo resalta. */
+  const pasosK = (k) => "mf_pasos_" + k + ":" + (curUser || "");
+  function pasosLs(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(pasosK(k));
+      if (v === null) localStorage.removeItem(pasosK(k));
+      else localStorage.setItem(pasosK(k), v);
+    } catch (e) {}
+    return null;
+  }
+  function pasosLista() {
+    let hayDir = games().some((m) => liveRows[m.id] || (m.alineacion && m.alineacion.lvFin));
+    return [
+      [teamName() !== "Mi equipo", "Pon nombre a tu equipo", 'data-teamact="rename"', "", "Sale en la convocatoria, el resumen y el enlace de las familias."],
+      [roster().length >= 5, "Añade al menos 5 jugadores", 'data-action="add-player"', roster().length + "/5", "Con su dorsal y posición. Luego los arrastras a la alineación."],
+      [games().length > 0, "Crea tu primer partido", 'data-action="add-match"', "", "Rival, fecha y alineación. También vale el próximo partido de liga."],
+      [hayDir, "Lleva tu primer partido en Directo", 'data-ini="tab" data-t="partidos"', "", "Goles, cambios y minutos con un toque. Las familias lo siguen con un enlace."],
+    ];
+  }
+  /* Pasos que faltan (0 si están hechos, ocultos o no hay Inicio) */
+  function pasosFaltan() {
+    if (viendo || !iniOn() || !curUser || pasosLs("oculto")) return 0;
+    return pasosLista().filter((x) => !x[0]).length;
+  }
   function iniPasos() {
     if (viendo) return "";
-    let hayDir = games().some((m) => liveRows[m.id]),
-      P = [
-        [teamName() !== "Mi equipo", "Pon nombre a tu equipo", 'data-teamact="rename"'],
-        [roster().length >= 5, "Añade al menos 5 jugadores", 'data-action="add-player"', roster().length + "/5"],
-        [games().length > 0, "Crea tu primer partido", 'data-action="add-match"'],
-        [hayDir, "Lleva tu primer partido en Directo", 'data-ini="tab" data-t="partidos"'],
-      ],
+    let P = pasosLista(),
       n = P.filter((x) => x[0]).length;
-    if (n === P.length) return "";
-    return `<section class="panel ini-pasos"><div class="bar"><div><div class="kicker">Primeros pasos</div><h2 class="h2s">Prepara tu equipo en 2 minutos</h2></div><b class="ini-pc">${n}/${P.length}</b></div><div class="ini-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.length}" aria-valuenow="${n}"><i style="width:${Math.round((n * 100) / P.length)}%"></i></div>${P.map(
-      (x) => `<button type="button" class="ini-paso${x[0] ? " ok" : ""}" ${x[0] ? "disabled" : x[2]}><span class="ini-ck">${x[0] ? ic("check", 16) : ""}</span><span>${x[1]}${x[3] && !x[0] ? ` <small>(${x[3]})</small>` : ""}</span>${x[0] ? "" : ic("right", 18)}</button>`,
-    ).join("")}</section>`;
+    if (n === P.length) {
+      /* Solo felicita a quien vio los pasos sin terminar en este móvil, una vez */
+      if (!pasosLs("vi") || pasosLs("fin")) return "";
+      return `<section class="panel ini-pasos ini-listo"><div class="ini-fiesta" aria-hidden="true">🎉</div><div class="kicker">Primeros pasos · ${n}/${P.length}</div><h2 class="h2s">¡Tu equipo está listo!</h2><p class="muted">Ya tienes lo básico. Lo siguiente que más usan los entrenadores:</p><div class="ini-sig"><button type="button" class="secondary small" data-ini="conv">${ic("share", 18)}Convocatoria por WhatsApp</button><button type="button" class="secondary small" data-ini="tab" data-t="pizarra">${ic("pencil", 18)}Pizarra</button><button type="button" class="secondary small" data-ini="entrenos">${ic("check", 18)}Entrenos</button></div><button type="button" class="linkb" data-ini="pasosok">Entendido</button></section>`;
+    }
+    if (pasosLs("oculto")) return "";
+    pasosLs("vi", "1");
+    return `<section class="panel ini-pasos" id="iniPasos"><div class="bar"><div><div class="kicker">Primeros pasos</div><h2 class="h2s">Prepara tu equipo en 2 minutos</h2></div><b class="ini-pc">${n}/${P.length}</b></div><div class="ini-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.length}" aria-valuenow="${n}"><i style="width:${Math.round((n * 100) / P.length)}%"></i></div>${P.map(
+      (x) => `<button type="button" class="ini-paso${x[0] ? " ok" : ""}" ${x[0] ? "disabled" : x[2]}><span class="ini-ck">${x[0] ? ic("check", 16) : ""}</span><span>${x[1]}${x[3] && !x[0] ? ` <small>(${x[3]})</small>` : ""}${x[0] ? "" : `<em class="ini-por">${x[4]}</em>`}</span>${x[0] ? "" : ic("right", 18)}</button>`,
+    ).join("")}<div class="ini-pie"><button type="button" class="linkb" data-ini="tut">▶ Ver el tutorial</button><button type="button" class="linkb ini-ocu" data-ini="pasosocu">Ocultar</button></div></section>`;
+  }
+  /* El correo de los 3 días abre la app con ?pasos=1: se va al Inicio y se resaltan los pasos */
+  const pasosLink = /[?&]pasos=1\b/.test(location.search);
+  function pasosResalta() {
+    if (!iniOn()) return;
+    pasosLs("oculto", null);
+    state.tab = "inicio";
+    state.draft = state.live = null;
+    render();
+    setTimeout(() => {
+      let s = $("iniPasos");
+      if (!s) return;
+      s.scrollIntoView({ block: "center", behavior: "smooth" });
+      s.classList.add("ini-luz");
+      setTimeout(() => s.classList.remove("ini-luz"), 4000);
+    }, 400);
   }
   function iniPro() {
     if (plan === "pro" || viendo) return "";
@@ -1268,6 +1314,15 @@
     } else if (k === "conv") cvAbre();
     else if (k === "enlace") Promise.resolve(espAbre()).catch((x) => note(x.message || String(x)));
     else if (k === "pro") showInfo("pro");
+    else if (k === "tut") tutOpen();
+    else if (k === "pasosocu") {
+      pasosLs("oculto", "1");
+      render();
+      note("Primeros pasos ocultos. Los vuelves a ver en «Mi cuenta › Primeros pasos».", true);
+    } else if (k === "pasosok") {
+      pasosLs("fin", "1");
+      render();
+    }
   });
   function summary() {
     let gs = games(),
@@ -8947,6 +9002,10 @@
           localStorage.setItem(tutKey(), "1");
         } catch (e) {}
       novedadesRevisa().then(valoraRevisa, () => {});
+      if (pasosLink) {
+        history.replaceState(null, "", location.pathname);
+        pasosResalta();
+      }
       if (/[?&]pro=ok/.test(location.search)) {
         history.replaceState(null, "", location.pathname);
         payPending = true;
@@ -9567,7 +9626,7 @@
     {
       el: '[data-tab="inicio"]',
       t: "Inicio",
-      p: "Es lo primero que ves al abrir la app: tu próximo partido con el botón para empezar el Directo, cómo va la temporada, accesos rápidos, tus mejores jugadores y el próximo entreno. Mientras empiezas, te marca los primeros pasos.",
+      p: "Es lo primero que ves al abrir la app: tu próximo partido con el botón para empezar el Directo, cómo va la temporada, accesos rápidos, tus mejores jugadores y el próximo entreno. Mientras empiezas, te marca los primeros pasos: qué es cada uno, «Ver el tutorial» y «Ocultar»; el botón Inicio te dice cuántos te faltan.",
     },
     {
       el: ".switch",
@@ -9813,7 +9872,7 @@
       p: [
         "Arriba eliges la modalidad: <b>Fútbol 7</b>, <b>Fútbol 11</b> o <b>Fútbol sala</b>. Cada una tiene sus jugadores y partidos por separado.",
         "Añade a tus jugadores en <b>Plantilla</b> y luego crea tu primer partido en <b>Partidos</b>.",
-        "Al abrir la app sale el <b>Inicio</b>: tu próximo partido con el botón «Empezar el Directo» (o «Volver al directo» si ya está en marcha), cómo va la temporada, accesos rápidos a todo, tus mejores jugadores, el próximo entreno con «Pasar lista» y la carga de la semana. Mientras empiezas, te marca los <b>primeros pasos</b>. Vuelves a él con el botón «Inicio».",
+        "Al abrir la app sale el <b>Inicio</b>: tu próximo partido con el botón «Empezar el Directo» (o «Volver al directo» si ya está en marcha), cómo va la temporada, accesos rápidos a todo, tus mejores jugadores, el próximo entreno con «Pasar lista» y la carga de la semana. Mientras empiezas, te marca los <b>primeros pasos</b> (nombre del equipo, 5 jugadores, primer partido y primer Directo), con lo que hace cada uno y «▶ Ver el tutorial». Mientras falte alguno, el botón «Inicio» de abajo lleva un número con los que quedan. «Ocultar» los quita; vuelven desde «Mi cuenta › Primeros pasos». Al terminarlos te sale «¡Tu equipo está listo!» con lo siguiente que puedes hacer. Si a los 3 días de registrarte aún no tienes ningún partido, te mandamos un correo (una sola vez) con un botón que te trae a estos pasos. Vuelves al Inicio con el botón «Inicio».",
         "Cada vez que abres la app sale una animación de entrada de unos segundos. Tócala o pulsa «Saltar» si tienes prisa.",
         "Puedes volver a ver el tutorial de bienvenida en «Mi cuenta › Ver el tutorial».",
       ],
@@ -10892,7 +10951,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>` : ""}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>` : ""}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -11373,6 +11432,11 @@
     if (w === "tutorial") {
       $("info").classList.add("hidden");
       tutOpen();
+      return;
+    }
+    if (w === "pasos") {
+      $("info").classList.add("hidden");
+      pasosResalta();
       return;
     }
     if (w === "entrenos") {
