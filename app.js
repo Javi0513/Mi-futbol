@@ -1023,7 +1023,7 @@
   }
   function players() {
     let r = roster();
-    return `<section class="panel"><div class="bar"><div><div class="kicker">Plantilla</div><h2>${MN()}</h2><p class="muted">${r.length}${plan === "pro" ? "" : " / " + MODES[state.mode].maxP} ${r.length === 1 ? "jugador" : "jugadores"}</p></div><button class="primary" data-action="add-player">${ic("plus")}Jugador</button></div>${plan !== "pro" && r.length > MODES[state.mode].maxP ? `<p class="muted lim-q" data-lim-jug>El plan gratuito permite ${MODES[state.mode].maxP} jugadores en ${esc(MN().toLowerCase())}. Conservas tus ${r.length} jugadores, pero para añadir más necesitas el <b>plan Pro</b>.</p>` : ""}${
+    return `<section class="panel"><div class="bar"><div><div class="kicker">Plantilla</div><h2>${MN()}</h2><p class="muted">${r.length}${plan === "pro" ? "" : " / " + MODES[state.mode].maxP} ${r.length === 1 ? "jugador" : "jugadores"}</p></div><button class="primary" data-action="add-player">${ic("plus")}Jugador</button></div>${viendo ? "" : `<div class="btools imp-tb"><button type="button" class="secondary small" data-imp="abrir">${ic("download", 18)}Importar desde Excel</button></div>`}${plan !== "pro" && r.length > MODES[state.mode].maxP ? `<p class="muted lim-q" data-lim-jug>El plan gratuito permite ${MODES[state.mode].maxP} jugadores en ${esc(MN().toLowerCase())}. Conservas tus ${r.length} jugadores, pero para añadir más necesitas el <b>plan Pro</b>.</p>` : ""}${
       r.length
         ? r
             .map((p) => {
@@ -1034,7 +1034,7 @@
         : empty(
             "users",
             "Todavía no hay jugadores.",
-            "Añade a tu plantilla con nombre y foto.",
+            "Añade a tu plantilla con nombre y foto, o impórtala de una vez desde Excel.",
           )
     }</section>`;
   }
@@ -1392,6 +1392,7 @@
     f.posicion.innerHTML = op(posL(mod), p && p.posicion, "Sin indicar");
     f.posicion2.innerHTML = op(posL(mod), p && p.posicion2, "Ninguna");
     f.pie.innerHTML = op(PIE, p && p.pie, "Sin indicar");
+    if (f.nacimiento) f.nacimiento.value = (p && p.fecha_nacimiento) || "";
   }
   const posChip = (p) =>
     p && posNom(p.modalidad, p.posicion)
@@ -1439,7 +1440,7 @@
       tile = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`,
       ver = esPro() ? P : P.slice(0, FICHA_GRATIS),
       res = (r) => (r ? (r.gf > r.gc ? ["w", "V"] : r.gf < r.gc ? ["l", "D"] : ["d", "E"]) : ["", "·"]);
-    let cab = `<div class="fi-cab">${avatar(p)}<div><b class="fi-nom">${dorsal(p) ? `<span class="dor">${dorsal(p)}</span>` : ""}${esc(p.nombre)}</b><p class="muted">${pos ? "<b>" + esc(pos) + "</b>" : "Posición sin indicar"}${pos2 ? " · también " + esc(pos2.toLowerCase()) : ""}${pie ? " · " + esc(pie.toLowerCase()) : ""}</p></div></div>`;
+    let cab = `<div class="fi-cab">${avatar(p)}<div><b class="fi-nom">${dorsal(p) ? `<span class="dor">${dorsal(p)}</span>` : ""}${esc(p.nombre)}</b><p class="muted">${pos ? "<b>" + esc(pos) + "</b>" : "Posición sin indicar"}${pos2 ? " · también " + esc(pos2.toLowerCase()) : ""}${pie ? " · " + esc(pie.toLowerCase()) : ""}</p>${p.fecha_nacimiento && edadDe(p.fecha_nacimiento) !== null ? `<p class="muted fi-nac">Nació el ${esc(p.fecha_nacimiento.slice(8, 10) + "/" + p.fecha_nacimiento.slice(5, 7) + "/" + p.fecha_nacimiento.slice(0, 4))} · ${edadDe(p.fecha_nacimiento)} años</p>` : ""}</div></div>`;
     let base = `<div class="tstats fi-st">${[
       ["Partidos", t.games],
       ["Titular", t.starts],
@@ -2281,6 +2282,602 @@
       fichaAbre(f.dataset.ficha);
     }
   });
+  /* ===== Importar jugadores desde Excel o CSV (v11.87) =====
+     Para clubes y equipos con muchos jugadores: en «Plantilla › Importar desde Excel» se elige un
+     .xlsx (Excel, Google Sheets, Numbers) o un .csv, o se pegan las celdas copiadas. Columnas:
+     Nombre (o Nombre + Apellidos), Dorsal, Posición, Fecha de nacimiento y Pie, en cualquier orden
+     (se reconocen por la cabecera; sin cabecera, en ese orden). Se ve una vista previa con lo que se
+     va a importar, lo que tiene avisos (dorsal repetido, posición o fecha que no se entiende), lo que
+     ya está en la plantilla y lo que no cabe en el plan gratuito. Importar es gratis; el tope es el
+     de jugadores del plan gratuito (MODES[].maxP: 10 en F7 y sala, 16 en F11). Pro: sin límite.
+     El .xlsx se lee en el móvil sin librerías (inflate propio: iPad antiguo no tiene DecompressionStream).
+     Columna nueva futbol_personal_jugadores.fecha_nacimiento (supabase-importar.sql): sin ella se
+     importa el resto y se avisa. */
+  const IMP_MAX = 500;
+  /* Descomprime «deflate» (lo que usan los .xlsx por dentro) */
+  function inflateRaw(src) {
+    let buf = new Uint8Array(Math.max(4096, src.length * 4)),
+      op = 0,
+      pos = 0,
+      bb = 0,
+      bc = 0;
+    const put = (b) => {
+        if (op >= buf.length) {
+          let n = new Uint8Array(buf.length * 2);
+          n.set(buf);
+          buf = n;
+        }
+        buf[op++] = b;
+      },
+      bits = (n) => {
+        while (bc < n) {
+          if (pos >= src.length) throw Error("zip");
+          bb |= src[pos++] << bc;
+          bc += 8;
+        }
+        let v = bb & ((1 << n) - 1);
+        bb >>>= n;
+        bc -= n;
+        return v;
+      },
+      build = (lens) => {
+        let cnt = new Uint16Array(16),
+          off = new Uint16Array(16),
+          sym = new Uint16Array(lens.length);
+        lens.forEach((l) => cnt[l]++);
+        cnt[0] = 0;
+        for (let i = 1; i < 16; i++) off[i] = off[i - 1] + cnt[i - 1];
+        lens.forEach((l, s) => {
+          if (l) sym[off[l]++] = s;
+        });
+        return { cnt, sym };
+      },
+      dec = (h) => {
+        let code = 0,
+          first = 0,
+          idx = 0;
+        for (let l = 1; l < 16; l++) {
+          code |= bits(1);
+          let c = h.cnt[l];
+          if (code - c < first) return h.sym[idx + (code - first)];
+          idx += c;
+          first += c;
+          first <<= 1;
+          code <<= 1;
+        }
+        throw Error("zip");
+      },
+      LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258],
+      LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0],
+      DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577],
+      DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13],
+      ORD = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+    let last;
+    do {
+      last = bits(1);
+      let t = bits(2);
+      if (t === 0) {
+        bb = bc = 0;
+        let len = src[pos] | (src[pos + 1] << 8);
+        pos += 4;
+        if (pos + len > src.length) throw Error("zip");
+        for (let i = 0; i < len; i++) put(src[pos++]);
+        continue;
+      }
+      let L, D;
+      if (t === 1) {
+        let l = [];
+        for (let i = 0; i < 288; i++) l.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
+        L = build(l);
+        D = build(new Array(30).fill(5));
+      } else if (t === 2) {
+        let hl = bits(5) + 257,
+          hd = bits(5) + 1,
+          hc = bits(4) + 4,
+          cl = new Array(19).fill(0),
+          ls = [];
+        for (let i = 0; i < hc; i++) cl[ORD[i]] = bits(3);
+        let ch = build(cl);
+        while (ls.length < hl + hd) {
+          let s = dec(ch),
+            r;
+          if (s < 16) ls.push(s);
+          else if (s === 16) {
+            if (!ls.length) throw Error("zip");
+            let p = ls[ls.length - 1];
+            for (r = 3 + bits(2); r--; ) ls.push(p);
+          } else if (s === 17) for (r = 3 + bits(3); r--; ) ls.push(0);
+          else for (r = 11 + bits(7); r--; ) ls.push(0);
+        }
+        L = build(ls.slice(0, hl));
+        D = build(ls.slice(hl, hl + hd));
+      } else throw Error("zip");
+      for (;;) {
+        let s = dec(L);
+        if (s < 256) put(s);
+        else if (s === 256) break;
+        else {
+          s -= 257;
+          if (s > 28) throw Error("zip");
+          let len = LB[s] + bits(LE[s]),
+            ds = dec(D),
+            d = DB[ds] + bits(DE[ds]);
+          if (d > op) throw Error("zip");
+          for (let k = 0; k < len; k++) put(buf[op - d]);
+        }
+      }
+    } while (!last);
+    return buf.subarray(0, op);
+  }
+  /* Abre un .zip (un .xlsx es un zip): {nombre: () => bytes} */
+  function unzip(u8) {
+    let dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength),
+      e = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--)
+      if (dv.getUint32(i, true) === 0x06054b50) {
+        e = i;
+        break;
+      }
+    if (e < 0) throw Error("zip");
+    let n = dv.getUint16(e + 10, true),
+      p = dv.getUint32(e + 16, true),
+      td = new TextDecoder(),
+      out = {};
+    for (let k = 0; k < n; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw Error("zip");
+      let met = dv.getUint16(p + 10, true),
+        cs = dv.getUint32(p + 20, true),
+        nl = dv.getUint16(p + 28, true),
+        xl = dv.getUint16(p + 30, true),
+        cl = dv.getUint16(p + 32, true),
+        lo = dv.getUint32(p + 42, true),
+        nm = td.decode(u8.subarray(p + 46, p + 46 + nl));
+      p += 46 + nl + xl + cl;
+      let ini = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true),
+        raw = u8.subarray(ini, ini + cs);
+      out[nm] = () => (met === 0 ? raw : met === 8 ? inflateRaw(raw) : new Uint8Array(0));
+    }
+    return out;
+  }
+  /* Primera hoja de un .xlsx → filas de celdas (texto o número) */
+  function leeXlsx(u8) {
+    let z = unzip(u8),
+      td = new TextDecoder(),
+      xml = (k) => (z[k] ? new DOMParser().parseFromString(td.decode(z[k]()), "application/xml") : null),
+      T = (d, n) => (d ? Array.from(d.getElementsByTagNameNS("*", n)) : []),
+      ss = T(xml("xl/sharedStrings.xml"), "si").map((si) => T(si, "t").map((t) => t.textContent).join("")),
+      ruta = "";
+    try {
+      let sh = T(xml("xl/workbook.xml"), "sheet")[0],
+        rid = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"),
+        rel = T(xml("xl/_rels/workbook.xml.rels"), "Relationship").find((r) => r.getAttribute("Id") === rid),
+        t = rel.getAttribute("Target");
+      ruta = t.charAt(0) === "/" ? t.slice(1) : "xl/" + t.replace(/^\.\//, "");
+    } catch (e) {}
+    if (!z[ruta]) ruta = z["xl/worksheets/sheet1.xml"] ? "xl/worksheets/sheet1.xml" : Object.keys(z).filter((k) => /^xl\/worksheets\/[^/]+\.xml$/.test(k)).sort()[0];
+    if (!ruta) throw Error("hoja");
+    let rows = [],
+      col = (ref) => {
+        let m = /^([A-Z]+)/.exec(ref || ""),
+          c = 0;
+        if (!m) return -1;
+        for (let i = 0; i < m[1].length; i++) c = c * 26 + m[1].charCodeAt(i) - 64;
+        return c - 1;
+      };
+    T(xml(ruta), "row").forEach((r, ri) => {
+      let fila = [],
+        y = parseInt(r.getAttribute("r")) - 1;
+      T(r, "c").forEach((c, ci) => {
+        let x = col(c.getAttribute("r")),
+          t = c.getAttribute("t"),
+          v = T(c, "v")[0],
+          val = "";
+        if (x < 0) x = ci;
+        if (t === "s") val = v ? ss[+v.textContent] || "" : "";
+        else if (t === "inlineStr") val = T(c, "t").map((q) => q.textContent).join("");
+        else if (v) val = t === "str" || t === "e" || t === "d" || t === "b" ? v.textContent : isFinite(+v.textContent) ? +v.textContent : v.textContent;
+        if (x < 200) fila[x] = val;
+      });
+      rows[y >= 0 && y < 5000 ? y : ri] = fila;
+    });
+    return Array.from(rows, (r) => Array.from(r || [], (v) => (v == null ? "" : v)));
+  }
+  /* Texto CSV (o celdas pegadas, separadas por tabulador) → filas */
+  function leeCsv(txt) {
+    txt = String(txt || "").replace(/^﻿/, "");
+    let l1 = txt.split(/\r?\n/).find((l) => l.trim()) || "",
+      sep = ["\t", ";", ","].map((s) => [s, l1.split(s).length]).sort((a, b) => b[1] - a[1])[0][0],
+      rows = [],
+      fila = [],
+      cel = "",
+      q = false;
+    for (let i = 0; i < txt.length; i++) {
+      let ch = txt[i];
+      if (q) {
+        if (ch === '"') {
+          if (txt[i + 1] === '"') {
+            cel += '"';
+            i++;
+          } else q = false;
+        } else cel += ch;
+      } else if (ch === '"' && !cel.trim()) q = true;
+      else if (ch === sep) {
+        fila.push(cel);
+        cel = "";
+      } else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && txt[i + 1] === "\n") i++;
+        fila.push(cel);
+        rows.push(fila);
+        fila = [];
+        cel = "";
+      } else cel += ch;
+    }
+    if (cel || fila.length) {
+      fila.push(cel);
+      rows.push(fila);
+    }
+    return rows;
+  }
+  const impN = (s) =>
+    String(s == null ? "" : s)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  /* Qué columna es cada cosa, por el texto de la cabecera */
+  function impCols(h) {
+    let c = {};
+    h.forEach((v, i) => {
+      let t = impN(v);
+      if (!t) return;
+      let k = /^(nombre|jugador|jugadora|nombre y apellidos|nombre completo|name|alumno|deportista)\b/.test(t)
+        ? "nom"
+        : /apellido/.test(t)
+          ? "ape"
+          : /dorsal|^n$|^no$|^num|^numero|camiseta|^#$/.test(t)
+            ? "dor"
+            : /posicion|demarcacion|puesto|^pos\b/.test(t)
+              ? /2|otra|secundaria/.test(t)
+                ? "pos2"
+                : "pos"
+              : /nacimiento|^fecha|^f nac|nacido|cumple|birth|^nac\b/.test(t)
+                ? "fec"
+                : /^pie\b|lateralidad|pierna|^pie habil/.test(t)
+                  ? "pie"
+                  : "";
+      if (k && c[k] === undefined) c[k] = i;
+    });
+    return c;
+  }
+  /* Posición escrita a mano → código de la app (POR, DFC, PIV…) */
+  function impPos(v, mod) {
+    let t = impN(v);
+    if (!t) return "";
+    let L = posL(mod),
+      x = L.find((p) => impN(p[0]) === t || impN(p[1]) === t);
+    if (x) return x[0];
+    let S =
+      mod === "fs"
+        ? [
+            [/^(portero|portera|porter|arquero|guardameta|gk)/, "POR"],
+            [/^(cierre|defensa|defensor|central|def)/, "CIE"],
+            [/^ala.*(der|dcho|dcha)/, "ALD"],
+            [/^ala.*(izq|izdo|izda)/, "ALI"],
+            [/^(pivot|pivo|piv)/, "PIV"],
+            [/^(universal|ala$|alas$|medio)/, "UNI"],
+          ]
+        : [
+            [/^(portero|portera|porter|arquero|guardameta|gk)/, "POR"],
+            [/^lateral.*(der|dcho|dcha)/, "LD"],
+            [/^lateral.*(izq|izdo|izda)/, "LI"],
+            [/^(defensa central|central|defensa|defensor|dfc|def)/, "DFC"],
+            [/^carrilero/, "CAR"],
+            [/^(pivote|mediocentro defensivo|medio defensivo|mcd)/, "MCD"],
+            [/^(mediapunta|enganche)/, "MP"],
+            [/^(medio|centrocampista|mediocampista|mediocentro|volante|interior|centro)/, "MC"],
+            [/^extremo.*(der|dcho|dcha)/, "ED"],
+            [/^extremo.*(izq|izdo|izda)/, "EI"],
+            [/^(delantero|punta|ariete|dc|del)/, "DC"],
+          ];
+    let s = S.find((r) => r[0].test(t));
+    return s ? s[1] : null;
+  }
+  function impPie(v) {
+    let t = impN(v);
+    if (!t) return "";
+    if (/^(d|diestro|diestra|derecho|derecha|dcho|dcha|der)$/.test(t)) return "D";
+    if (/^(z|i|zurdo|zurda|izquierdo|izquierda|izdo|izda|izq)$/.test(t)) return "Z";
+    if (/^(a|ambidiestro|ambidiestra|ambos|los dos)$/.test(t)) return "A";
+    return null;
+  }
+  /* Fecha (número de Excel, 15/03/2014, 15-3-14, 2014-03-15…) → "AAAA-MM-DD" */
+  function impFecha(v) {
+    if (v === "" || v == null) return "";
+    let y, m, d, hoy = new Date();
+    if (typeof v === "number" || /^\d{4,5}(\.\d+)?$/.test(String(v).trim())) {
+      let n = Math.floor(+v);
+      if (n < 7000 || n > 80000) return null;
+      let f = new Date(Date.UTC(1899, 11, 30) + n * 864e5);
+      y = f.getUTCFullYear();
+      m = f.getUTCMonth() + 1;
+      d = f.getUTCDate();
+    } else {
+      let s = String(v).trim(),
+        a = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s),
+        b = /^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2}|\d{4})$/.exec(s);
+      if (a) {
+        y = +a[1];
+        m = +a[2];
+        d = +a[3];
+      } else if (b) {
+        d = +b[1];
+        m = +b[2];
+        y = +b[3];
+        if (b[3].length === 2) y += y <= hoy.getFullYear() % 100 ? 2000 : 1900;
+      } else return null;
+    }
+    let f = new Date(Date.UTC(y, m - 1, d));
+    if (f.getUTCFullYear() !== y || f.getUTCMonth() !== m - 1 || f.getUTCDate() !== d) return null;
+    if (y < 1940 || f > hoy) return null;
+    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  /* Filas leídas → jugadores con su estado: ok, aviso, ya (ya está), err, cap (no cabe en el plan gratuito) */
+  function impAnaliza(rows) {
+    rows = rows.filter((r) => r && r.some((v) => String(v).trim() !== ""));
+    if (!rows.length) return { L: [], cab: false };
+    let c = impCols(rows[0]),
+      cab = c.nom !== undefined || Object.keys(c).length >= 2;
+    if (cab) rows = rows.slice(1);
+    else c = { nom: 0, dor: 1, pos: 2, fec: 3, pie: 4 };
+    if (c.nom === undefined) c.nom = [0, 1, 2, 3, 4, 5].find((i) => !Object.values(c).includes(i));
+    let mod = state.mode,
+      ya = new Set(roster().map((p) => impN(p.nombre))),
+      dorsUsados = {},
+      vistos = new Set(),
+      libres = esPro() ? Infinity : Math.max(0, MODES[mod].maxP - roster().length),
+      L = [];
+    roster().forEach((p) => {
+      if (dorsal(p) !== "") dorsUsados[dorsal(p)] = p.nombre;
+    });
+    rows.slice(0, IMP_MAX).forEach((r, i) => {
+      let g = (k) => (c[k] === undefined ? "" : r[c[k]] == null ? "" : r[c[k]]),
+        nom = [g("nom"), g("ape")]
+          .map((x) => String(x).replace(/\s+/g, " ").trim())
+          .filter(Boolean)
+          .join(" ")
+          .slice(0, 90),
+        av = [],
+        o = { fila: i + (cab ? 2 : 1), nombre: nom, dorsal: null, posicion: null, posicion2: null, pie: null, fecha_nacimiento: null },
+        dv = String(g("dor")).trim().replace(/^#/, "");
+      if (dv) {
+        let n = Number(dv.replace(",", "."));
+        if (Number.isInteger(n) && n >= 0 && n <= 99) o.dorsal = n;
+        else av.push(`dorsal «${dv}» no válido (0 a 99): sin dorsal`);
+      }
+      [
+        ["pos", "posicion", "posición"],
+        ["pos2", "posicion2", "otra posición"],
+      ].forEach(([k, f, txt]) => {
+        let v = g(k),
+          p = impPos(v, mod);
+        if (p) o[f] = p;
+        else if (p === null) av.push(`${txt} «${String(v).trim()}» no reconocida: sin indicar`);
+      });
+      if (o.posicion2 === o.posicion) o.posicion2 = null;
+      let pie = impPie(g("pie"));
+      if (pie) o.pie = pie;
+      else if (pie === null) av.push(`pie «${String(g("pie")).trim()}» no reconocido`);
+      let fv = g("fec"),
+        f = impFecha(fv);
+      if (f) o.fecha_nacimiento = f;
+      else if (f === null) av.push(`fecha «${String(fv).trim()}» no válida: sin fecha`);
+      let k = impN(nom);
+      if (!nom) {
+        o.est = "err";
+        o.msg = "Falta el nombre";
+      } else if (ya.has(k)) {
+        o.est = "ya";
+        o.msg = "Ya está en tu plantilla";
+      } else if (vistos.has(k)) {
+        o.est = "ya";
+        o.msg = "Repetido en el archivo";
+      } else {
+        vistos.add(k);
+        if (o.dorsal !== null) {
+          if (dorsUsados[o.dorsal] !== undefined) av.push(`dorsal ${o.dorsal} repetido (${dorsUsados[o.dorsal]})`);
+          else dorsUsados[o.dorsal] = nom;
+        }
+        if (libres <= 0) {
+          o.est = "cap";
+          o.msg = "No cabe en el plan gratuito";
+        } else {
+          libres--;
+          o.est = av.length ? "aviso" : "ok";
+          o.msg = av.length ? av.join(" · ") : "Listo";
+        }
+      }
+      if (o.est === "ya" || o.est === "err") o.msg += av.length ? " · " + av.join(" · ") : "";
+      L.push(o);
+    });
+    return { L, cab, mas: rows.length > IMP_MAX };
+  }
+  let impDatos = null;
+  function impLibresTxt() {
+    if (esPro()) return "Con el plan Pro puedes importar <b>todos los jugadores que quieras</b>.";
+    let m = MODES[state.mode].maxP,
+      q = Math.max(0, m - roster().length);
+    return `Plan gratuito: hasta <b>${m} jugadores</b> en ${esc(MN().toLowerCase())}; ${q === 1 ? "te queda <b>1</b>" : "te quedan <b>" + q + "</b>"}. Con el plan Pro, sin límite.`;
+  }
+  function impInicioHtml() {
+    return `<p>Pasa tu plantilla de una vez desde una hoja de cálculo (Excel, Google Sheets o Numbers) a <b>${esc(teamName())}</b> · ${esc(MN())}.</p><ol class="imp-pasos"><li>Descarga la <b>plantilla de Excel</b> y rellénala: una fila por jugador con <b>Nombre</b>, <b>Dorsal</b>, <b>Posición</b>, <b>Fecha de nacimiento</b> y <b>Pie</b>. Solo el nombre es obligatorio.</li><li>Elige el archivo (.xlsx o .csv) o pega las celdas copiadas.</li><li>Revisa la <b>vista previa</b> y pulsa «Importar».</li></ol><div class="stack"><button type="button" class="secondary" data-imp="plantilla">${ic("download", 18)}Descargar la plantilla de Excel</button><label class="primary imp-file">📂 Elegir archivo (Excel o CSV)<input type="file" data-imp-file accept=".xlsx,.csv,.txt,.tsv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label></div><details class="imp-pega"><summary>¿Lo tienes copiado? Pégalo aquí</summary><textarea data-imp-txt rows="5" placeholder="Copia las celdas en Excel o Google Sheets (con la fila de títulos si la tienes) y pégalas aquí"></textarea><button type="button" class="secondary small" data-imp="pegar">Ver vista previa</button></details><p class="hint">Si tienes otro archivo, vale igual: se reconocen las columnas por su título (por ejemplo «Jugador», «Apellidos», «Número», «Demarcación», «F. nacimiento») y la posición escrita normal («portero», «central», «delantero», «pívot»…). Un Excel antiguo (.xls) guárdalo antes como .xlsx o CSV.</p><p class="muted">${impLibresTxt()}</p>`;
+  }
+  function impVistaHtml() {
+    let { L, cab, mas } = impDatos,
+      cu = (e) => L.filter((x) => x.est === e).length,
+      va = L.filter((x) => x.est === "ok" || x.est === "aviso"),
+      EST = { ok: "✅", aviso: "⚠️", ya: "↩︎", err: "❌", cap: "🔒" },
+      fch = (f) => (f ? f.slice(8, 10) + "/" + f.slice(5, 7) + "/" + f.slice(0, 4) : "");
+    if (!L.length) return `<p>No he encontrado jugadores en el archivo. Comprueba que el nombre está en la primera columna o que la columna se llama «Nombre».</p><div class="stack"><button type="button" class="secondary" data-imp="ini">Elegir otro archivo</button></div>`;
+    let res = [
+      [cu("ok") + cu("aviso"), va.length === 1 ? "se importa" : "se importan", "ok"],
+      [cu("aviso"), "con avisos", "aviso"],
+      [cu("ya"), "ya están o repetidos", "ya"],
+      [cu("err"), "con errores", "err"],
+      [cu("cap"), "no caben en el plan gratuito", "cap"],
+    ]
+      .filter((x, i) => i === 0 || x[0])
+      .map((x) => `<span class="imp-chip imp-${x[2]}"><b>${x[0]}</b> ${x[1]}</span>`)
+      .join("");
+    return `<p class="muted">${cab ? "He reconocido las columnas por su título." : "Sin fila de títulos: se lee en orden Nombre, Dorsal, Posición, Fecha de nacimiento y Pie."}${mas ? ` Solo se leen las ${IMP_MAX} primeras filas.` : ""}</p><div class="imp-res">${res}</div><div class="imp-tabla" role="table" aria-label="Vista previa de los jugadores"><div class="imp-f imp-h" role="row"><span>Fila</span><span>Jugador</span><span>Estado</span></div>${L.map(
+      (x) =>
+        `<div class="imp-f imp-${x.est}" role="row" data-imp-est="${x.est}"><span class="imp-n">${x.fila}</span><span><b>${x.dorsal !== null ? `<span class="dor">${x.dorsal}</span>` : ""}${esc(x.nombre || "(sin nombre)")}</b><small>${[x.posicion ? posNom(state.mode, x.posicion) : "", x.posicion2 ? "también " + posNom(state.mode, x.posicion2).toLowerCase() : "", x.pie ? pieNom(x.pie) : "", x.fecha_nacimiento ? "nació el " + fch(x.fecha_nacimiento) : ""].filter(Boolean).map(esc).join(" · ")}</small></span><span class="imp-m">${EST[x.est]} ${esc(x.msg)}</span></div>`,
+    ).join("")}</div>${cu("cap") ? `<p class="lim-q">En el plan gratuito caben ${MODES[state.mode].maxP} jugadores en ${esc(MN().toLowerCase())}: ${cu("cap") === 1 ? "1 jugador se queda" : cu("cap") + " jugadores se quedan"} fuera. Con el <b>plan Pro</b> importas a todos.</p>${precioProHtml()}` : ""}<div class="stack">${va.length ? `<button type="button" class="primary" data-imp="ok">Importar ${va.length} ${va.length === 1 ? "jugador" : "jugadores"}</button>` : ""}${cu("cap") ? proBtn() + codBtn() : ""}<button type="button" class="secondary" data-imp="ini">Elegir otro archivo</button></div>`;
+  }
+  function impAbre() {
+    if (viendo) return;
+    impDatos = null;
+    ciOpen("Importar jugadores", impInicioHtml());
+    $("infoBody").scrollTop = 0;
+  }
+  function impMuestra(rows) {
+    impDatos = impAnaliza(rows);
+    ciOpen("Vista previa", impVistaHtml());
+    $("infoBody").scrollTop = 0;
+  }
+  async function impLeeArchivo(file) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return note("El archivo es demasiado grande (más de 5 MB).");
+    let u8 = new Uint8Array(await file.arrayBuffer()),
+      nm = (file.name || "").toLowerCase();
+    if (u8[0] === 0xd0 && u8[1] === 0xcf) return note("Es un Excel antiguo (.xls). Ábrelo y guárdalo como .xlsx o como CSV, y vuelve a elegirlo.");
+    if (/\.numbers$/.test(nm)) return note("Es un archivo de Numbers. En Numbers: Compartir › Exportar › Excel (o CSV), y elige ese archivo.");
+    let rows;
+    if (u8[0] === 0x50 && u8[1] === 0x4b) {
+      try {
+        rows = leeXlsx(u8);
+      } catch (e) {
+        return note("No he podido leer ese Excel. Prueba a guardarlo otra vez como .xlsx o como CSV.");
+      }
+    } else {
+      let txt;
+      try {
+        txt = new TextDecoder("utf-8", { fatal: true }).decode(u8);
+      } catch (e) {
+        txt = new TextDecoder("windows-1252").decode(u8);
+      }
+      if (/[\x00-\x08]/.test(txt.slice(0, 2000))) return note("Ese archivo no es un Excel (.xlsx) ni un CSV.");
+      rows = leeCsv(txt);
+    }
+    impMuestra(rows);
+  }
+  function impPlantilla() {
+    let fs = state.mode === "fs",
+      ej = fs ? "Portero, Cierre, Ala derecho, Ala izquierdo, Pívot, Universal" : "Portero, Lateral derecho, Lateral izquierdo, Central, Carrilero, Mediocentro defensivo, Mediocentro, Mediapunta, Extremo derecho, Extremo izquierdo, Delantero centro",
+      hojas = [
+        { n: "Jugadores", nf: true, w: [30, 9, 22, 20, 14], rows: [["Nombre", "Dorsal", "Posición", "Fecha de nacimiento", "Pie"]] },
+        {
+          n: "Cómo rellenarla",
+          nf: true,
+          w: [24, 90],
+          rows: [
+            ["Columna", "Qué poner"],
+            ["Nombre", "Nombre y apellidos del jugador. Obligatorio. Una fila por jugador, empezando en la fila 2 de la hoja «Jugadores»."],
+            ["Dorsal", "Número de la camiseta, de 0 a 99. Opcional."],
+            ["Posición", "Opcional. Una de estas (" + MN() + "): " + ej + "."],
+            ["Fecha de nacimiento", "Opcional. Por ejemplo 15/03/2014."],
+            ["Pie", "Opcional. Diestro, Zurdo o Ambidiestro."],
+            ["Ejemplo", fs ? "Hugo García · 7 · Pívot · 15/03/2014 · Zurdo" : "Hugo García · 7 · Delantero centro · 15/03/2014 · Zurdo"],
+            ["Después", "Guarda el archivo y en la app: Plantilla › Importar desde Excel › Elegir archivo."],
+          ],
+        },
+      ];
+    return bajaArchivo(xlsxBlob(hojas), `plantilla-jugadores-${MFN(state.mode)}.xlsx`, "Plantilla de jugadores");
+  }
+  async function impGuarda() {
+    if (!impDatos || viendo) return;
+    let va = impDatos.L.filter((x) => x.est === "ok" || x.est === "aviso");
+    if (!va.length) return;
+    if (!esPro() && va.length > MODES[state.mode].maxP - roster().length) va = va.slice(0, Math.max(0, MODES[state.mode].maxP - roster().length));
+    if (!va.length) return showInfo("pro");
+    let uid = (await db.auth.getUser()).data.user.id,
+      eq = curTeam(),
+      filas = va.map((x) => {
+        let r = { id: crypto.randomUUID(), owner_id: uid, modalidad: state.mode, nombre: x.nombre, foto: "", dorsal: x.dorsal };
+        if (eq) r.equipo_id = eq;
+        if (x.posicion || x.posicion2 || x.pie) Object.assign(r, { posicion: x.posicion, posicion2: x.posicion2, pie: x.pie });
+        if (x.fecha_nacimiento) r.fecha_nacimiento = x.fecha_nacimiento;
+        return r;
+      }),
+      sin = [],
+      hechos = 0,
+      b = $("infoBody").querySelector('[data-imp="ok"]');
+    if (b) {
+      b.disabled = true;
+      b.textContent = "Importando…";
+    }
+    try {
+      for (let i = 0; i < filas.length; i += 50) {
+        let lote = filas.slice(i, i + 50),
+          { error } = await db.from("futbol_personal_jugadores").insert(lote);
+        /* Si a la base de datos le falta alguna columna, se guarda el resto y se avisa */
+        for (let k = 0; error && k < 3; k++) {
+          let m = error.message || "",
+            q = /fecha_nacimiento/i.test(m) ? ["fecha_nacimiento"] : /posicion|pie\b/i.test(m) ? ["posicion", "posicion2", "pie"] : /dorsal/i.test(m) ? ["dorsal"] : null;
+          if (!q) break;
+          q.forEach((c) => filas.forEach((r) => delete r[c]));
+          sin.push(q[0]);
+          ({ error } = await db.from("futbol_personal_jugadores").insert(lote));
+        }
+        if (error) throw error;
+        hechos += lote.length;
+      }
+    } catch (x) {
+      if (hechos) await load();
+      if (/LIMITE_PLAN/.test((x && x.message) || "")) {
+        $("info").classList.add("hidden");
+        note(hechos ? `Se han importado ${hechos} jugadores; el resto no cabe en el plan gratuito.` : "No caben más jugadores en el plan gratuito.");
+        return showInfo("pro");
+      }
+      if (b) {
+        b.disabled = false;
+        b.textContent = "Importar otra vez";
+      }
+      return note((hechos ? `Se han importado ${hechos} jugadores, pero el resto falló: ` : "No se pudo importar: ") + ((x && x.message) || x));
+    }
+    impDatos = null;
+    $("info").classList.add("hidden");
+    state.tab = "plantilla";
+    await load();
+    let falta = sin.length ? " Aviso: " + sin.map((c) => ({ fecha_nacimiento: "la fecha de nacimiento", posicion: "la posición y el pie", dorsal: "el dorsal" })[c]).join(" y ") + " aún no se puede guardar: falta activarlo en el servidor." : "";
+    note(`${hechos === 1 ? "1 jugador importado" : hechos + " jugadores importados"} a ${MN()}.${falta}`, !sin.length);
+  }
+  document.addEventListener("click", (e) => {
+    let a = e.target.closest && e.target.closest("[data-imp]");
+    if (!a) return;
+    let k = a.dataset.imp;
+    if (k === "abrir" || k === "ini") return impAbre();
+    if (k === "plantilla") return impPlantilla().catch((x) => note("No se pudo crear la plantilla: " + (x.message || x)));
+    if (k === "pegar") {
+      let t = $("infoBody").querySelector("[data-imp-txt]");
+      if (!t || !t.value.trim()) return note("Pega primero las celdas copiadas.");
+      return impMuestra(leeCsv(t.value));
+    }
+    if (k === "ok") return impGuarda();
+  });
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.matches && e.target.matches("[data-imp-file]"))
+      impLeeArchivo(e.target.files && e.target.files[0]).catch((x) => note("No se pudo leer el archivo: " + (x.message || x)));
+  });
+  /* Edad a partir de "AAAA-MM-DD" */
+  function edadDe(f) {
+    let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || "");
+    if (!m) return null;
+    let h = new Date(),
+      e = h.getFullYear() - +m[1];
+    if (h.getMonth() + 1 < +m[2] || (h.getMonth() + 1 === +m[2] && h.getDate() < +m[3])) e--;
+    return e >= 0 && e < 100 ? e : null;
+  }
   /* ===== Control de entrenamientos (opcional: se activa en Mi cuenta) =====
      Un calendario por equipo; en cada entrenamiento se marca quién vino, quién faltó
      y quién tuvo falta justificada. Asistencia: {id del jugador: "si" | "tarde" | "no" | "jus"}. «tarde» (v11.1) cuenta como que vino. */
@@ -8789,6 +9386,10 @@
     if (ficha.posicion2 === ficha.posicion) ficha.posicion2 = null;
     /* Solo se manda la ficha si tiene algo o ya tenía algo (así no falla sin supabase-ficha.sql) */
     if (Object.values(ficha).some((v) => v) || (original && (original.posicion || original.posicion2 || original.pie))) Object.assign(payload, ficha);
+    /* Fecha de nacimiento (v11.87): solo se manda si hay o había (así no falla sin supabase-importar.sql) */
+    let fn = form.nacimiento ? String(form.nacimiento.value || "").trim() : "";
+    if (fn && !/^\d{4}-\d{2}-\d{2}$/.test(fn)) fn = "";
+    if (fn || (original && original.fecha_nacimiento)) payload.fecha_nacimiento = fn || null;
     if (!original && curTeam()) payload.equipo_id = curTeam();
     if (!original && full("p")) {
       $("modal").classList.add("hidden");
@@ -8809,6 +9410,11 @@
     let { error } = await send(),
       sinDorsal = false,
       sinFicha = false;
+    if (error && /fecha_nacimiento/i.test(error.message || "")) {
+      delete payload.fecha_nacimiento;
+      sinFicha = !!fn;
+      ({ error } = await send());
+    }
     /* Si la base de datos aún no tiene las columnas de la ficha (supabase-ficha.sql), se guarda el resto. */
     if (error && /posicion|pie\b/i.test(error.message || "")) {
       delete payload.posicion;
@@ -8831,7 +9437,7 @@
       sinDorsal
         ? "Jugador guardado, pero el dorsal aún no se puede guardar: falta activarlo en el servidor."
         : sinFicha
-          ? "Jugador guardado, pero la posición y el pie aún no se pueden guardar: falta activarlo en el servidor."
+          ? "Jugador guardado, pero la posición, el pie o la fecha de nacimiento aún no se pueden guardar: falta activarlo en el servidor."
           : "Jugador guardado.",
       !sinDorsal && !sinFicha,
     );
@@ -10035,7 +10641,11 @@
       p: [
         "Pulsa «+ Jugador» y escribe el nombre. Si quieres, añade su <b>dorsal</b> (el número de su camiseta) y su foto.",
         "El dorsal sale junto a su nombre, en el campo de la alineación, en la imagen para WhatsApp y en la pizarra.",
-        "Toca el lápiz para editar a un jugador y su foto para verla en grande.",
+        "Toca el lápiz para editar a un jugador y su foto para verla en grande. Al crearlo o editarlo también puedes poner su <b>fecha de nacimiento</b>: en su ficha sale con su edad.",
+        "<b>Importar desde Excel</b> (para clubes y equipos con muchos jugadores): en «Plantilla», «Importar desde Excel». Pulsa «Descargar la plantilla de Excel», rellena una fila por jugador con <b>Nombre</b>, <b>Dorsal</b>, <b>Posición</b>, <b>Fecha de nacimiento</b> y <b>Pie</b> (solo el nombre es obligatorio) y elige el archivo (.xlsx o .csv, también de Google Sheets o Numbers). Si lo tienes copiado, pégalo en «¿Lo tienes copiado? Pégalo aquí».",
+        "Vale también tu propio Excel: las columnas se reconocen por su título («Jugador», «Apellidos», «Número», «Demarcación», «F. nacimiento»…) y la posición escrita normal («portero», «central», «delantero», «pívot»…). Un Excel antiguo (.xls) guárdalo antes como .xlsx o CSV.",
+        "Antes de guardar ves una <b>vista previa</b>: ✅ se importa, ⚠️ se importa con aviso (dorsal repetido, posición, pie o fecha que no se entiende: ese dato se deja sin poner), ↩︎ ya está en tu plantilla o repetido en el archivo (no se duplica), ❌ falta el nombre y 🔒 no cabe en el plan gratuito. Se importa al equipo y la modalidad en los que estás.",
+        "Importar es gratis. El tope es el de jugadores: en el plan gratuito, 10 en fútbol 7, 10 en fútbol sala y 16 en fútbol 11; con Pro, todos los que quieras.",
       ],
     },
     {
@@ -10313,8 +10923,8 @@
       t: "Plan gratuito y plan Pro",
       p: [
         "El plan gratuito tiene un límite de jugadores, partidos y entrenamientos en cada modalidad y un equipo por modalidad. En «Mi cuenta» ves cuánto llevas. Jugadores: <b>10 en fútbol 7</b>, <b>10 en fútbol sala</b> y <b>16 en fútbol 11</b>. Si ya tenías más antes de este cambio, no se borra ninguno: los sigues viendo y usando, pero para añadir otro necesitas el plan Pro.",
-        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
-        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores, partidos, entrenos, entrenos en directo con vídeo, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
+        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
+        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
         { texto: "<b>Dónde se paga:</b> el Pro y los packs de club se contratan en la web, en «Mi cuenta». Una vez contratado, el Pro funciona en todos tus dispositivos, también en la app de Android.", soloWeb: true },
@@ -10514,6 +11124,46 @@
     ftBorrador = true;
   }
   const FTUT = {
+    importar: {
+      t: "Importar la plantilla desde Excel",
+      v: "11.87",
+      p: "Mete a todos tus jugadores de una vez desde un Excel o CSV, con vista previa antes de guardar.",
+      si: () => !viendo,
+      pasos: [
+        {
+          t: "Importar desde Excel",
+          p: "Te enseño a pasar toda tu plantilla de una vez desde una hoja de cálculo. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "plantilla";
+            render();
+          },
+        },
+        {
+          el: '#view [data-imp="abrir"]',
+          t: "1. «Importar desde Excel»",
+          p: "Está en «Plantilla», debajo de «+ Jugador». Se importa al equipo y la modalidad en los que estás.",
+        },
+        {
+          t: "2. Descarga la plantilla",
+          p: "«Descargar la plantilla de Excel» te da un archivo con las columnas Nombre, Dorsal, Posición, Fecha de nacimiento y Pie. Rellena una fila por jugador; solo el nombre es obligatorio. Vale cualquier otro Excel: se reconocen las columnas por su título.",
+        },
+        {
+          t: "3. Elige el archivo o pégalo",
+          p: "«Elegir archivo» abre tu .xlsx o .csv (también de Google Sheets o Numbers). Si lo tienes copiado, pégalo en «¿Lo tienes copiado? Pégalo aquí».",
+        },
+        {
+          t: "4. Vista previa",
+          p: "Antes de guardar ves cada jugador: ✅ listo, ⚠️ con aviso (dorsal repetido, posición o fecha que no se entiende), ↩︎ ya estaba en tu plantilla y 🔒 no cabe en el plan gratuito. Pulsa «Importar» y listo.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Importar es gratis. Plan gratuito: hasta 10 jugadores en fútbol 7 y sala y 16 en fútbol 11. Con Pro, todos los que quieras. La fecha de nacimiento sale en la ficha de cada jugador con su edad.",
+        },
+      ],
+    },
     porteros: {
       t: "Porteros y goles por minutos",
       v: "11.64",
@@ -11470,7 +12120,7 @@
   }
   /* Mientras se mira a otro entrenador, los botones que cambian datos no hacen nada */
   const VER_BLOQUEA =
-    '[data-action="add-player"],[data-action="edit-player"],[data-action="delete-player"],[data-action="add-match"],[data-action="delete-match"],[data-action="live"],[data-action="save"],[data-teamact],[data-tr="new"],[data-tr="del"],[data-tr="mark"],[data-tr="all"],[data-acct="export"]';
+    '[data-action="add-player"],[data-action="edit-player"],[data-action="delete-player"],[data-action="add-match"],[data-action="delete-match"],[data-action="live"],[data-action="save"],[data-teamact],[data-tr="new"],[data-tr="del"],[data-tr="mark"],[data-tr="all"],[data-acct="export"],[data-imp]';
   document.addEventListener(
     "click",
     (e) => {
