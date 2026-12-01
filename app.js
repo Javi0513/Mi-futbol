@@ -9999,6 +9999,8 @@
     v.veces = (v.veces || 0) + 1;
     valoraGuarda(v);
     valoraMot = mot || "";
+    /* que el aviso verde de «guardado» no tape los botones */
+    if ($("message").querySelector(".message.ok")) $("message").innerHTML = "";
     showInfo("valora");
     return true;
   }

@@ -59,6 +59,7 @@ with sync_playwright() as p:
     pg=abrir(b,{'dias':[AYER]})
     guarda(pg)
     check('al guardar un partido ganado pregunta «¡Enhorabuena por la victoria!»',sale(pg) and 'enhorabuena' in tit(pg).lower(),tit(pg)[:80])
+    check('el aviso verde de «guardado» no tapa los botones',pg.locator('#message .message.ok').count()==0,pg.locator('#message').inner_text())
     pg.click('#info [data-valora=si]');pg.wait_for_timeout(200)
     check('«Valorar» lo da por hecho',val(pg).get('hecho')=='si')
     pg.context.close()
