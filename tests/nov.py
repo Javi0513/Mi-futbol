@@ -59,6 +59,7 @@ with sync_playwright() as p:
     check('y las de la v11.45 (campo desde la federación)',all(tiene(body,x) for x in de('11.45')))
     check('y las de la v11.48 (si te llaman no se corta nada)',all(w in body for w in ('Si te llaman, no se corta nada','Cámara o sonido en pausa','No molestar')))
     check('y las de la v11.49 (mapa de calor después del partido)',all(w in body for w in ('Mapa de calor también después del partido','Dónde fue cada acción','2 partidos al mes')))
+    check('v11.86: el Directo funciona sin cobertura',all(w in body for w in ('funciona sin cobertura','pendientes de enviar','Todo enviado','Enviar ahora')))
     check('v11.80: jugadas por enlace para otros entrenadores, con su tutorial',all(w in body for w in ('Comparte tus jugadas con otros entrenadores por enlace','Crear el enlace de la jugada','Usar esta jugada en mi pizarra','3 enlaces nuevos al mes')) and pg.locator('#infoBody [data-ftut=jlink]').count()>=1)
     check('v11.72: la grabación no se corta con el aviso de batería',all(w in body for w in ('no se corta con el aviso de batería baja','20 %','batería externa')))
     check('v11.71: lente 0,5x con su tutorial',all(w in body for w in ('Lente 0,5x o 1x','más campo','3 partidos o entrenos al mes','desde su enlace')) and pg.locator('#infoBody [data-ftut=lente]').count()>=1)
