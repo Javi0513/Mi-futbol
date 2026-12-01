@@ -7765,7 +7765,62 @@ body.tri-on {
   font-size: 12px;
   word-break: break-word;
 }
-/* v11.74: «Has usado 5/5» + código JV32PLAY en las ventanas del plan Pro */
+/* v11.80: enlace de la jugada para otros entrenadores + página pública ?jugada= */
+.jl-box {
+  margin: 8px 0 4px;
+}
+.jl-url {
+  width: 100%;
+  font-size: 14px;
+}
+.jl-vis {
+  margin: 6px 0 0;
+}
+.jgp-cv {
+  margin: 10px auto 0;
+  max-width: 460px;
+}
+.jgp-cv canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  background: #0b1310;
+}
+.jgp-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.jgp-ctl b {
+  min-width: 92px;
+  text-align: center;
+  font: 700 18px/1 var(--fd);
+}
+.jgp-ctl .bi:disabled {
+  opacity: 0.35;
+}
+.jgp-step {
+  min-height: 1.4em;
+  margin: 6px 0;
+}
+.jgp-step:empty {
+  display: none;
+}
+.jgp-vis {
+  text-align: center;
+  margin: 10px 0 0;
+}
+.jgp-cta {
+  margin-top: 14px;
+}
+.jgp-cta .ci-h3 {
+  margin-top: 4px;
+}
+/* v11.82: «Has usado 5/5» + código JV32PLAY en las ventanas del plan Pro */
 .lim-uso {
   margin: 4px 0 12px;
   padding: 10px 12px;
