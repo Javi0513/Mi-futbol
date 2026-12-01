@@ -1,4 +1,4 @@
-# Importar jugadores desde Excel o CSV (v11.79): plantilla descargable, .xlsx comprimido (inflate propio),
+# Importar jugadores desde Excel o CSV (v11.87): plantilla descargable, .xlsx comprimido (inflate propio),
 # CSV con ; y acentos en Windows-1252, pegar celdas, vista previa con avisos, duplicados, límite gratis y Pro.
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *

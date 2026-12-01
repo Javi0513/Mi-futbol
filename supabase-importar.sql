@@ -1,4 +1,4 @@
--- Mi Fútbol JV32 · v11.79 · Importar jugadores desde Excel o CSV
+-- Mi Fútbol JV32 · v11.87 · Importar jugadores desde Excel o CSV
 -- Añade la fecha de nacimiento de cada jugador (se importa desde Excel y se puede poner a mano).
 -- Se puede ejecutar varias veces sin problema (SQL Editor de Supabase › pegar › Run).
 -- Sin esto la app sigue funcionando: importa el resto de datos y avisa de que la fecha no se guarda.
