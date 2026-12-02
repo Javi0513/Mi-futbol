@@ -486,8 +486,12 @@
   }
   async function load() {
     if (viendo) return render();
-    /* Sin conexión con la cuenta no se carga nada: se dejaría la plantilla y el directo vacíos */
-    if (sesPerdida) return render();
+    /* Sin conexión con la cuenta no se carga nada: se dejaría la plantilla y el directo vacíos.
+       Si aún no hay nada cargado, se usa la copia guardada en este móvil (v11.90) */
+    if (sesPerdida) {
+      copiaUsa();
+      return render();
+    }
     let [{ data: ps, error: pe }, { data: ms, error: me }, tr, en, ci, cg, ej, eg, lu] = await Promise.all([
       db
         .from("futbol_personal_jugadores")
@@ -547,7 +551,15 @@
         }
       })(),
     ]);
-    if (pe || me) throw pe || me;
+    if (pe || me) {
+      /* Sin cobertura: se sigue con lo que hay (o con la copia del móvil) en vez de dar error */
+      if (redFallo(pe || me)) {
+        copiaUsa();
+        pendRed = true;
+        return render();
+      }
+      throw pe || me;
+    }
     state.teamsOk = !tr.error;
     state.teams = tr.data || [];
     state.trOk = !en.error;
@@ -578,6 +590,11 @@
     }));
     await Promise.all([espCarga(), jgCarga()]);
     await loadLive();
+    state.deCopia = false;
+    /* Lo que quedó sin enviar del directo vuelve a su sitio (y se envía) */
+    pendRestaura();
+    if (!pendMios().length) pendRed = false;
+    copiaGuarda();
     render();
     jlPendiente();
   }
@@ -753,6 +770,7 @@
   function render() {
     if (valoraPend) valoraLuego();
     directoRecuerda();
+    pendPinta();
     lvLocSync();
     try {
       finProAviso();
@@ -774,6 +792,11 @@
     let io = iniOn();
     if (!io && state.tab === "inicio") state.tab = "plantilla";
     $("iniTab").classList.toggle("hidden", !io);
+    let pf = state.tab !== "inicio" ? pasosFaltan() : 0,
+      bd = $("iniTab").querySelector(".ini-badge");
+    if (pf && !bd) $("iniTab").insertAdjacentHTML("beforeend", `<b class="ini-badge" aria-label="${pf} primeros pasos por hacer">${pf}</b>`);
+    else if (bd && !pf) bd.remove();
+    else if (bd) bd.textContent = pf;
     let nd = 4 + (eo ? 1 : 0) + (io ? 1 : 0),
       dk = document.querySelector(".dock");
     dk.classList.toggle("d5", nd === 5);
@@ -1225,21 +1248,62 @@
     }
     return `<section class="panel ini-tr"><div class="bar"><div><div class="kicker">Entrenamientos</div><h2 class="h2s">${t ? "Próximo entreno · " + iniCuando(iniDias(t.fecha)) : "Sin entrenos a la vista"}</h2><p class="muted">${t ? esc(iniFecha(t.fecha)) + (t.hora ? " · " + esc(t.hora) + " h" : "") : "Crea el próximo y pasa lista en un momento."}${pa !== null ? ` · último: <b>${pa}%</b> de asistencia` : ""}</p></div><button type="button" class="${t ? "primary" : "secondary"} small" data-ini="tr" data-f="${t ? t.fecha : hoy}">${ic("check", 18)}${t ? "Pasar lista" : "Crear entreno"}</button></div>${cg}</section>`;
   }
-  /* Primeros pasos para quien empieza (desaparece al completarlos) */
+  /* Primeros pasos para quien empieza (desaparece al completarlos).
+     v11.90: cada paso dice para qué sirve, «Ver el tutorial», «Ocultar», aviso en el botón Inicio
+     con los pasos que faltan, «¡Equipo listo!» al terminar y ?pasos=1 (el correo de los 3 días) lo resalta. */
+  const pasosK = (k) => "mf_pasos_" + k + ":" + (curUser || "");
+  function pasosLs(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(pasosK(k));
+      if (v === null) localStorage.removeItem(pasosK(k));
+      else localStorage.setItem(pasosK(k), v);
+    } catch (e) {}
+    return null;
+  }
+  function pasosLista() {
+    let hayDir = games().some((m) => liveRows[m.id] || (m.alineacion && m.alineacion.lvFin));
+    return [
+      [teamName() !== "Mi equipo", "Pon nombre a tu equipo", 'data-teamact="rename"', "", "Sale en la convocatoria, el resumen y el enlace de las familias."],
+      [roster().length >= 5, "Añade al menos 5 jugadores", 'data-action="add-player"', roster().length + "/5", "Con su dorsal y posición. Luego los arrastras a la alineación."],
+      [games().length > 0, "Crea tu primer partido", 'data-action="add-match"', "", "Rival, fecha y alineación. También vale el próximo partido de liga."],
+      [hayDir, "Lleva tu primer partido en Directo", 'data-ini="tab" data-t="partidos"', "", "Goles, cambios y minutos con un toque. Las familias lo siguen con un enlace."],
+    ];
+  }
+  /* Pasos que faltan (0 si están hechos, ocultos o no hay Inicio) */
+  function pasosFaltan() {
+    if (viendo || !iniOn() || !curUser || pasosLs("oculto")) return 0;
+    return pasosLista().filter((x) => !x[0]).length;
+  }
   function iniPasos() {
     if (viendo) return "";
-    let hayDir = games().some((m) => liveRows[m.id]),
-      P = [
-        [teamName() !== "Mi equipo", "Pon nombre a tu equipo", 'data-teamact="rename"'],
-        [roster().length >= 5, "Añade al menos 5 jugadores", 'data-action="add-player"', roster().length + "/5"],
-        [games().length > 0, "Crea tu primer partido", 'data-action="add-match"'],
-        [hayDir, "Lleva tu primer partido en Directo", 'data-ini="tab" data-t="partidos"'],
-      ],
+    let P = pasosLista(),
       n = P.filter((x) => x[0]).length;
-    if (n === P.length) return "";
-    return `<section class="panel ini-pasos"><div class="bar"><div><div class="kicker">Primeros pasos</div><h2 class="h2s">Prepara tu equipo en 2 minutos</h2></div><b class="ini-pc">${n}/${P.length}</b></div><div class="ini-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.length}" aria-valuenow="${n}"><i style="width:${Math.round((n * 100) / P.length)}%"></i></div>${P.map(
-      (x) => `<button type="button" class="ini-paso${x[0] ? " ok" : ""}" ${x[0] ? "disabled" : x[2]}><span class="ini-ck">${x[0] ? ic("check", 16) : ""}</span><span>${x[1]}${x[3] && !x[0] ? ` <small>(${x[3]})</small>` : ""}</span>${x[0] ? "" : ic("right", 18)}</button>`,
-    ).join("")}</section>`;
+    if (n === P.length) {
+      /* Solo felicita a quien vio los pasos sin terminar en este móvil, una vez */
+      if (!pasosLs("vi") || pasosLs("fin")) return "";
+      return `<section class="panel ini-pasos ini-listo"><div class="ini-fiesta" aria-hidden="true">🎉</div><div class="kicker">Primeros pasos · ${n}/${P.length}</div><h2 class="h2s">¡Tu equipo está listo!</h2><p class="muted">Ya tienes lo básico. Lo siguiente que más usan los entrenadores:</p><div class="ini-sig"><button type="button" class="secondary small" data-ini="conv">${ic("share", 18)}Convocatoria por WhatsApp</button><button type="button" class="secondary small" data-ini="tab" data-t="pizarra">${ic("pencil", 18)}Pizarra</button><button type="button" class="secondary small" data-ini="entrenos">${ic("check", 18)}Entrenos</button></div><button type="button" class="linkb" data-ini="pasosok">Entendido</button></section>`;
+    }
+    if (pasosLs("oculto")) return "";
+    pasosLs("vi", "1");
+    return `<section class="panel ini-pasos" id="iniPasos"><div class="bar"><div><div class="kicker">Primeros pasos</div><h2 class="h2s">Prepara tu equipo en 2 minutos</h2></div><b class="ini-pc">${n}/${P.length}</b></div><div class="ini-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.length}" aria-valuenow="${n}"><i style="width:${Math.round((n * 100) / P.length)}%"></i></div>${P.map(
+      (x) => `<button type="button" class="ini-paso${x[0] ? " ok" : ""}" ${x[0] ? "disabled" : x[2]}><span class="ini-ck">${x[0] ? ic("check", 16) : ""}</span><span>${x[1]}${x[3] && !x[0] ? ` <small>(${x[3]})</small>` : ""}${x[0] ? "" : `<em class="ini-por">${x[4]}</em>`}</span>${x[0] ? "" : ic("right", 18)}</button>`,
+    ).join("")}<div class="ini-pie"><button type="button" class="linkb" data-ini="tut">▶ Ver el tutorial</button><button type="button" class="linkb ini-ocu" data-ini="pasosocu">Ocultar</button></div></section>`;
+  }
+  /* El correo de los 3 días abre la app con ?pasos=1: se va al Inicio y se resaltan los pasos */
+  const pasosLink = /[?&]pasos=1\b/.test(location.search);
+  function pasosResalta() {
+    if (!iniOn()) return;
+    pasosLs("oculto", null);
+    state.tab = "inicio";
+    state.draft = state.live = null;
+    render();
+    setTimeout(() => {
+      let s = $("iniPasos");
+      if (!s) return;
+      s.scrollIntoView({ block: "center", behavior: "smooth" });
+      s.classList.add("ini-luz");
+      setTimeout(() => s.classList.remove("ini-luz"), 4000);
+    }, 400);
   }
   function iniPro() {
     if (plan === "pro" || viendo) return "";
@@ -1275,6 +1339,15 @@
     } else if (k === "conv") cvAbre();
     else if (k === "enlace") Promise.resolve(espAbre()).catch((x) => note(x.message || String(x)));
     else if (k === "pro") showInfo("pro");
+    else if (k === "tut") tutOpen();
+    else if (k === "pasosocu") {
+      pasosLs("oculto", "1");
+      render();
+      note("Primeros pasos ocultos. Los vuelves a ver en «Mi cuenta › Primeros pasos».", true);
+    } else if (k === "pasosok") {
+      pasosLs("fin", "1");
+      render();
+    }
   });
   function summary() {
     let gs = games(),
@@ -1329,7 +1402,7 @@
           })
           .join("")}</section>`
       : "";
-    return team + (rs.length || gs.some((m) => liveRows[m.id]) ? tramoPanel() + gkPanel() : "") + list + playerSummary();
+    return team + infPanel() + (rs.length || gs.some((m) => liveRows[m.id]) ? tramoPanel() + gkPanel() : "") + list + playerSummary();
   }
   function playerSummary() {
     let r = roster()
@@ -2260,6 +2333,573 @@
       if (q) q.outerHTML = xlQuedan() || "<span></span>";
     }
   }
+  /* ===== Informe de temporada en PDF (v11.91) =====
+     Un PDF del equipo elegido para el club, la directiva o las familias: resultados, goles,
+     minutos, titularidades, asistencia a los entrenos, tarjetas y porteros. Se dibuja cada página
+     en un canvas (A4 a 150 ppp) y se mete como imagen JPEG en un PDF hecho a mano, sin librerías,
+     para que funcione igual en iPhone, iPad antiguo, Android y ordenador.
+     Plan gratuito: LIM.inf informes al mes (cada equipo cuenta una vez al mes: rehacerlo con más
+     partidos no gasta otro). Pro: ilimitado. */
+  const INF_W = 1240,
+    INF_H = 1754,
+    INF_M = 80;
+  const infClave = () => state.mode + ":" + (curTeam() || "") + ":" + ymd(new Date()).slice(0, 7);
+  const infQuedan = () =>
+    esPro() ? "" : `<p class="muted lim-q">Plan gratuito: ${envUsados("inf") ? "este mes ya has sacado el informe" + (LIM.inf > 1 ? "s" : "") + " de " + LIM.inf + " equipo" + (LIM.inf > 1 ? "s" : "") + " (puedes rehacerlo las veces que quieras)" : "te queda " + LIM.inf + " informe de temporada este mes"}. Con Pro, ilimitados.</p>`;
+  /* Todos los datos del informe */
+  function infDatos() {
+    let hoy = ymd(new Date()),
+      G = games()
+        .slice()
+        .sort((a, b) => a.fecha.localeCompare(b.fecha)),
+      R = (m) => m.alineacion && m.alineacion.resultado,
+      rs = G.filter(R),
+      W = rs.filter((m) => R(m).gf > R(m).gc).length,
+      Lo = rs.filter((m) => R(m).gf < R(m).gc).length,
+      GF = rs.reduce((s, m) => s + (Number(R(m).gf) || 0), 0),
+      GC = rs.reduce((s, m) => s + (Number(R(m).gc) || 0), 0),
+      tr = entrenosOn() && state.trOk ? trainings().filter((t) => t.fecha <= hoy) : [],
+      ids = new Set(roster().map((p) => p.id)),
+      trM = tr.filter((t) => Object.keys(t.asistencia || {}).some((id) => ids.has(id))),
+      J = roster().map((p) => {
+        let t = totals(p.id),
+          a = { si: 0, tarde: 0, no: 0, jus: 0 };
+        trM.forEach((x) => {
+          let v = (x.asistencia || {})[p.id];
+          if (a[v] !== undefined) a[v]++;
+        });
+        return { p, t, a, pc: pct(a) };
+      }),
+      am = 0,
+      ro = 0;
+    J.forEach((x) => {
+      am += x.t.amarillas;
+      ro += x.t.rojas;
+    });
+    let tg = trM.reduce(
+        (r, t) => {
+          let c = trCount(t);
+          r.v += c.si + c.tarde;
+          r.n += c.si + c.tarde + c.no + c.jus;
+          return r;
+        },
+        { v: 0, n: 0 },
+      ),
+      cero = rs.filter((m) => !(Number(R(m).gc) > 0)).length,
+      partidos = G.map((m) => {
+        let r = R(m),
+          gol = entries(m)
+            .filter((e) => Number(e.goals) > 0)
+            .sort((a, b) => b.goals - a.goals)
+            .map((e) => name(e.id).split(" ")[0] + (e.goals > 1 ? " " + e.goals : ""));
+        return { m, r, k: r ? (r.gf > r.gc ? "w" : r.gf < r.gc ? "l" : "d") : "", gol };
+      }),
+      gk = gkStats(rs.length ? G.filter((m) => R(m) || liveRows[m.id]) : []).filter((x) => x.pj),
+      tm = tramoStats(G.filter((m) => R(m) || liveRows[m.id])),
+      cat = catOf(state.mode, curTeam());
+    return {
+      eq: teamName(),
+      mod: MN(),
+      cat: cat ? cat[1] : "",
+      desde: G.length ? G[0].fecha : hoy,
+      hasta: G.length ? G[G.length - 1].fecha : hoy,
+      G,
+      rs,
+      W,
+      D: rs.length - W - Lo,
+      L: Lo,
+      GF,
+      GC,
+      cero,
+      am,
+      ro,
+      J,
+      tr: trM,
+      trPc: tg.n ? Math.round((tg.v * 100) / tg.n) : null,
+      partidos,
+      gk,
+      tm,
+    };
+  }
+  /* Dibuja todas las páginas y las devuelve como JPEG */
+  async function infPaginas(d) {
+    try {
+      await Promise.all(["800 40px", "700 30px", "600 30px"].map((f) => document.fonts.load(f + ' "Barlow Condensed"')).concat([document.fonts.load('500 30px "Barlow"'), document.fonts.load('700 30px "Barlow"')]));
+    } catch (e) {}
+    const W = INF_W,
+      H = INF_H,
+      M = INF_M,
+      fc = '"Barlow Condensed","Arial Narrow",Impact,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif',
+      fb = 'Barlow,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif',
+      DARK = "#062014",
+      LIME = "#2be36a",
+      INK = "#0d1f16",
+      MUT = "#5b7266",
+      LINE = "#dbe6de",
+      SOFT = "#f2f7f3",
+      RC = { w: "#16a34a", d: "#d99a06", l: "#dc2b4a" },
+      img = (u) =>
+        new Promise((res) => {
+          if (!u) return res(null);
+          let im = new Image();
+          im.onload = () => res(im);
+          im.onerror = () => res(null);
+          im.src = u;
+        });
+    const logo = await img(
+        getComputedStyle(document.documentElement)
+          .getPropertyValue("--logo")
+          .trim()
+          .replace(/^url\(["']?/, "")
+          .replace(/["']?\)$/, ""),
+      ),
+      esc0 = await img(club && club.escudo ? club.escudo : "");
+    const cv = document.createElement("canvas");
+    cv.width = W;
+    cv.height = H;
+    const g = cv.getContext("2d");
+    const tx = (s, x, y, f, c, al) => {
+      g.font = f;
+      g.fillStyle = c || INK;
+      g.textAlign = al || "left";
+      g.fillText(String(s), x, y);
+    };
+    const per = `${fmtDate(d.desde)} – ${fmtDate(d.hasta)}`;
+    /* Cabecera de las páginas interiores */
+    const cab = (titulo, sub) => {
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = DARK;
+      g.fillRect(0, 0, W, 150);
+      g.fillStyle = LIME;
+      g.fillRect(0, 150, W, 6);
+      if (logo) g.drawImage(logo, M, 38, 74, 74);
+      tx("MI FÚTBOL", M + 92, 92, `800 40px ${fc}`, "#f1f7ea");
+      g.font = `800 40px ${fc}`;
+      tx("JV32", M + 92 + g.measureText("MI FÚTBOL ").width, 92, `800 40px ${fc}`, LIME);
+      g.font = `600 28px ${fc}`;
+      tx(clipTxt(g, (d.eq + " · " + d.mod).toUpperCase(), 560), W - M, 78, `600 28px ${fc}`, "#a3bdad", "right");
+      tx("INFORME DE TEMPORADA", W - M, 112, `700 28px ${fc}`, LIME, "right");
+      tx(titulo, M, 232, `800 56px ${fc}`, INK);
+      if (sub) {
+        g.font = `500 26px ${fb}`;
+        tx(clipTxt(g, sub, W - 2 * M), M, 274, g.font, MUT);
+      }
+      return sub ? 320 : 290;
+    };
+    /* Tabla: cols [{t, w, al}] ; filas de celdas; devuelve el alto usado */
+    const RH = 50;
+    const tabla = (y, cols, filas, opt) => {
+      opt = opt || {};
+      let x0 = M,
+        ww = W - 2 * M;
+      rr(g, x0, y, ww, 52, 10);
+      g.fillStyle = DARK;
+      g.fill();
+      let x = x0 + 16;
+      cols.forEach((c) => {
+        let ax = c.al === "r" ? x + c.w - 12 : c.al === "c" ? x + c.w / 2 : x;
+        g.font = `700 22px ${fc}`;
+        tx(clipTxt(g, c.t.toUpperCase(), c.w - 8), ax, y + 34, `700 22px ${fc}`, "#e9f5ec", c.al === "r" ? "right" : c.al === "c" ? "center" : "left");
+        x += c.w;
+      });
+      y += 52;
+      filas.forEach((f, i) => {
+        if (i % 2) {
+          g.fillStyle = SOFT;
+          g.fillRect(x0, y, ww, RH);
+        }
+        if (f.tot) {
+          g.fillStyle = "#e3f6e9";
+          g.fillRect(x0, y, ww, RH);
+        }
+        let x = x0 + 16;
+        f.c.forEach((v, j) => {
+          let c = cols[j],
+            ax = c.al === "r" ? x + c.w - 12 : c.al === "c" ? x + c.w / 2 : x,
+            col = (f.col && f.col[j]) || INK,
+            fnt = j === 0 && opt.b0 ? `700 25px ${fb}` : f.tot || (f.bold && f.bold[j]) ? `700 25px ${fb}` : `500 25px ${fb}`;
+          if (f.chip && f.chip[j]) {
+            g.font = `800 24px ${fc}`;
+            let s = String(v),
+              tw = g.measureText(s).width + 26;
+            rr(g, ax - tw / 2, y + 9, tw, 32, 16);
+            g.fillStyle = f.chip[j];
+            g.fill();
+            tx(s, ax, y + 34, `800 24px ${fc}`, "#fff", "center");
+          } else {
+            g.font = fnt;
+            tx(clipTxt(g, String(v), c.w - 14), ax, y + 33, fnt, col, c.al === "r" ? "right" : c.al === "c" ? "center" : "left");
+          }
+          x += c.w;
+        });
+        g.fillStyle = LINE;
+        g.fillRect(x0, y + RH - 1, ww, 1);
+        y += RH;
+      });
+      return y;
+    };
+    const pags = [];
+    /* --- Página 1: portada con el resumen --- */
+    pags.push(() => {
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = DARK;
+      g.fillRect(0, 0, W, 470);
+      let gr = g.createRadialGradient(W * 0.9, 0, 0, W * 0.9, 0, 900);
+      gr.addColorStop(0, "#1d4a33");
+      gr.addColorStop(1, DARK);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, W, 470);
+      g.fillStyle = LIME;
+      g.fillRect(0, 470, W, 8);
+      if (logo) g.drawImage(logo, M, 56, 84, 84);
+      tx("MI FÚTBOL", M + 104, 116, `800 46px ${fc}`, "#f1f7ea");
+      g.font = `800 46px ${fc}`;
+      tx("JV32", M + 104 + g.measureText("MI FÚTBOL ").width, 116, `800 46px ${fc}`, LIME);
+      let ex = W - M;
+      if (esc0) {
+        let s = 150,
+          k = Math.min(s / esc0.width, s / esc0.height);
+        g.drawImage(esc0, W - M - esc0.width * k, 40, esc0.width * k, esc0.height * k);
+        ex = W - M - s - 20;
+      }
+      tx("INFORME DE TEMPORADA", M, 250, `700 36px ${fc}`, LIME);
+      g.font = `800 92px ${fc}`;
+      tx(clipTxt(g, d.eq.toUpperCase(), (esc0 ? ex : W - M) - M), M, 340, `800 92px ${fc}`, "#fff");
+      tx([d.mod, d.cat, club && club.nombre ? club.nombre : ""].filter(Boolean).join(" · "), M, 392, `600 34px ${fc}`, "#cfe3d6");
+      tx(d.G.length ? "Del " + fmtDate(d.desde) + " al " + fmtDate(d.hasta) + " · " + d.G.length + (d.G.length === 1 ? " partido" : " partidos") : "Sin partidos todavía", M, 436, `500 26px ${fb}`, "#a3bdad");
+      /* Tarjetas de números */
+      let y = 530,
+        kw = (W - 2 * M - 5 * 18) / 6,
+        k1 = [
+          ["PARTIDOS", d.rs.length, INK],
+          ["VICTORIAS", d.W, RC.w],
+          ["EMPATES", d.D, RC.d],
+          ["DERROTAS", d.L, RC.l],
+          ["GOLES A FAVOR", d.GF, INK],
+          ["GOLES EN CONTRA", d.GC, INK],
+        ],
+        pts = d.W * 3 + d.D,
+        k2 = [
+          ["DIFERENCIA", (d.GF - d.GC > 0 ? "+" : "") + (d.GF - d.GC), d.GF - d.GC > 0 ? RC.w : d.GF - d.GC < 0 ? RC.l : INK],
+          ["PUNTOS", pts, INK],
+          ["% DE PUNTOS", d.rs.length ? Math.round((pts * 100) / (d.rs.length * 3)) + "%" : "–", INK],
+          ["GOLES / PARTIDO", d.rs.length ? (Math.round((d.GF / d.rs.length) * 10) / 10).toString().replace(".", ",") : "–", INK],
+          ["PORTERÍAS A CERO", d.cero, INK],
+          ["AMARILLAS / ROJAS", d.am + " / " + d.ro, INK],
+        ];
+      [k1, k2].forEach((K, r) => {
+        K.forEach((k, i) => {
+          let x = M + i * (kw + 18),
+            yy = y + r * 150;
+          rr(g, x, yy, kw, 132, 18);
+          g.fillStyle = SOFT;
+          g.fill();
+          g.strokeStyle = LINE;
+          g.lineWidth = 2;
+          g.stroke();
+          g.font = `800 ${String(k[1]).length > 5 ? 44 : 60}px ${fc}`;
+          tx(k[1], x + kw / 2, yy + 74, g.font, k[2], "center");
+          g.font = `700 19px ${fc}`;
+          tx(clipTxt(g, k[0], kw - 12), x + kw / 2, yy + 112, g.font, MUT, "center");
+        });
+      });
+      y += 320;
+      /* Racha: los últimos resultados */
+      tx("ÚLTIMOS RESULTADOS", M, y, `700 28px ${fc}`, INK);
+      let ul = d.partidos.filter((p) => p.r).slice(-14);
+      if (ul.length) {
+        ul.forEach((p, i) => {
+          let x = M + i * 76;
+          rr(g, x, y + 18, 64, 64, 14);
+          g.fillStyle = RC[p.k];
+          g.fill();
+          tx(p.k === "w" ? "V" : p.k === "l" ? "D" : "E", x + 32, y + 62, `800 36px ${fc}`, "#fff", "center");
+          tx(p.r.gf + "-" + p.r.gc, x + 32, y + 108, `600 21px ${fc}`, MUT, "center");
+        });
+      } else tx("Aún no hay partidos con resultado.", M, y + 56, `500 26px ${fb}`, MUT);
+      y += 160;
+      /* Lo mejor de la temporada */
+      tx("LO MEJOR DE LA TEMPORADA", M, y, `700 28px ${fc}`, INK);
+      let best = (f, min) => {
+          let L = d.J.filter((x) => f(x) !== null && f(x) > (min || 0)).sort((a, b) => f(b) - f(a) || b.t.minutes - a.t.minutes);
+          return L[0] || null;
+        },
+        tops = [
+          ["MÁXIMO GOLEADOR", best((x) => x.t.goals), (x) => x.t.goals + (x.t.goals === 1 ? " gol" : " goles")],
+          ["MÁS ASISTENCIAS", best((x) => x.t.asi), (x) => x.t.asi + (x.t.asi === 1 ? " asistencia" : " asistencias")],
+          ["MÁS MINUTOS", best((x) => x.t.minutes), (x) => x.t.minutes + "' en " + x.t.games + (x.t.games === 1 ? " partido" : " partidos")],
+          d.tr.length ? ["MÁS ASISTENCIA A ENTRENOS", best((x) => x.pc, -1), (x) => x.pc + "% (" + (x.a.si + x.a.tarde) + " de " + (x.a.si + x.a.tarde + x.a.no + x.a.jus) + ")"] : ["MÁS PARTIDOS DE TITULAR", best((x) => x.t.starts), (x) => x.t.starts + (x.t.starts === 1 ? " vez" : " veces")],
+        ],
+        bw = (W - 2 * M - 18) / 2;
+      tops.forEach((t, i) => {
+        let x = M + (i % 2) * (bw + 18),
+          yy = y + 20 + Math.floor(i / 2) * 128;
+        rr(g, x, yy, bw, 112, 18);
+        g.fillStyle = DARK;
+        g.fill();
+        g.fillStyle = LIME;
+        g.beginPath();
+        g.arc(x + 58, yy + 56, 36, 0, Math.PI * 2);
+        g.fill();
+        let dd = t[1] ? dorsal(t[1].p) : "";
+        tx(t[1] ? dd || (t[1].p.nombre.trim()[0] || "?").toUpperCase() : "–", x + 58, yy + 70, `800 38px ${fc}`, DARK, "center");
+        tx(t[0], x + 112, yy + 36, `700 20px ${fc}`, LIME);
+        g.font = `800 36px ${fc}`;
+        tx(t[1] ? clipTxt(g, t[1].p.nombre, bw - 130) : "Sin datos", x + 112, yy + 74, g.font, "#fff");
+        tx(t[1] ? t[2](t[1]) : "", x + 112, yy + 100, `500 21px ${fb}`, "#a3bdad");
+      });
+      y += 300;
+      /* Goles por tramos y entrenamientos */
+      let hayT = d.tm.F + d.tm.C > 0,
+        cw = hayT ? (W - 2 * M - 18) * 0.62 : 0;
+      if (hayT) {
+        tx("GOLES POR MINUTOS", M, y, `700 28px ${fc}`, INK);
+        let mx = Math.max(1, ...d.tm.T.map((z) => Math.max(z.f, z.c))),
+          bh = 170,
+          by = y + 40 + bh,
+          sw = cw / 6;
+        d.tm.T.forEach((z, i) => {
+          let x = M + i * sw + 10,
+            w2 = (sw - 30) / 2;
+          [
+            [z.f, RC.w],
+            [z.c, RC.l],
+          ].forEach((v, j) => {
+            let h = (v[0] / mx) * bh;
+            g.fillStyle = v[1];
+            g.fillRect(x + j * (w2 + 4), by - h, w2, h);
+            if (v[0]) tx(v[0], x + j * (w2 + 4) + w2 / 2, by - h - 8, `700 22px ${fc}`, v[1], "center");
+          });
+          tx(z.t, x + w2, by + 30, `600 20px ${fc}`, MUT, "center");
+        });
+        g.fillStyle = LINE;
+        g.fillRect(M, by, cw, 2);
+        g.fillStyle = RC.w;
+        g.fillRect(M, by + 50, 18, 18);
+        tx("A favor", M + 26, by + 66, `500 20px ${fb}`, MUT);
+        g.fillStyle = RC.l;
+        g.fillRect(M + 130, by + 50, 18, 18);
+        tx("En contra", M + 156, by + 66, `500 20px ${fb}`, MUT);
+      }
+      let ex2 = hayT ? M + cw + 18 : M,
+        ew = W - M - ex2;
+      rr(g, ex2, y - 30, ew, 300, 18);
+      g.fillStyle = SOFT;
+      g.fill();
+      tx("ENTRENAMIENTOS", ex2 + 26, y + 14, `700 26px ${fc}`, INK);
+      if (d.tr.length) {
+        tx(d.trPc === null ? "–" : d.trPc + "%", ex2 + 26, y + 110, `800 84px ${fc}`, RC.w);
+        tx("de asistencia media", ex2 + 26, y + 146, `500 22px ${fb}`, MUT);
+        tx(d.tr.length + (d.tr.length === 1 ? " entreno con lista" : " entrenos con lista"), ex2 + 26, y + 200, `700 24px ${fb}`, INK);
+      } else {
+        g.font = `500 22px ${fb}`;
+        ["Activa «Control de", "entrenamientos» en «Mi", "cuenta» y pasa lista: aquí", "saldrá la asistencia."].forEach((s, i) => tx(s, ex2 + 26, y + 60 + i * 32, g.font, MUT));
+      }
+    });
+    /* --- Resultados --- */
+    const filasPag = (y0) => Math.floor((H - 150 - y0 - 52) / RH);
+    let P = d.partidos.slice().reverse(),
+      y0 = 320,
+      n1 = filasPag(y0);
+    for (let i = 0; i < Math.max(1, P.length); i += n1) {
+      let trozo = P.slice(i, i + n1),
+        pri = i === 0;
+      pags.push(() => {
+        let y = cab(pri ? "Resultados" : "Resultados (sigue)", `${d.rs.length} con resultado · ${d.W} ${d.W === 1 ? "victoria" : "victorias"}, ${d.D} ${d.D === 1 ? "empate" : "empates"} y ${d.L} ${d.L === 1 ? "derrota" : "derrotas"} · goles ${d.GF}-${d.GC}`);
+        if (!trozo.length) return tx("Aún no hay partidos.", M, y + 40, `500 26px ${fb}`, MUT);
+        tabla(
+          y,
+          [
+            { t: "Fecha", w: 150 },
+            { t: "Jornada", w: 140 },
+            { t: "Rival", w: 330 },
+            { t: "Resultado", w: 140, al: "c" },
+            { t: "Goleadores", w: W - 2 * M - 32 - 760 },
+          ],
+          trozo.map((p) => ({
+            c: [fmtDate(p.m.fecha), jorTxt(p.m.alineacion) || "–", p.m.rival || "Rival", p.r ? p.r.gf + " - " + p.r.gc : "–", p.gol.join(", ") || "–"],
+            chip: p.r ? [0, 0, 0, RC[p.k]] : null,
+            bold: [0, 0, 1],
+          })),
+        );
+      });
+    }
+    /* --- Jugadores --- */
+    let J = d.J.slice().sort((a, b) => b.t.minutes - a.t.minutes || b.t.goals - a.t.goals || a.p.nombre.localeCompare(b.p.nombre, "es")),
+      conTr = d.tr.length > 0,
+      n2 = filasPag(y0) - 1;
+    for (let i = 0; i < Math.max(1, J.length); i += n2) {
+      let trozo = J.slice(i, i + n2),
+        ult = i + n2 >= J.length,
+        pri = i === 0;
+      pags.push(() => {
+        let y = cab(pri ? "Jugadores" : "Jugadores (sigue)", `Minutos, goles, asistencias y tarjetas${conTr ? " y % de asistencia a entrenos" : ""}, por minutos jugados.`);
+        if (!trozo.length) return tx("Aún no hay jugadores.", M, y + 40, `500 26px ${fb}`, MUT);
+        let cols = [
+            { t: "Nº", w: 60, al: "c" },
+            { t: "Jugador", w: 240 },
+            { t: "PJ", w: 60, al: "r" },
+            { t: "Titular", w: 85, al: "r" },
+            { t: "Minutos", w: 100, al: "r" },
+            { t: "Min/PJ", w: 90, al: "r" },
+            { t: "Goles", w: 75, al: "r" },
+            { t: "Asist.", w: 75, al: "r" },
+            { t: "Amar.", w: 70, al: "r" },
+            { t: "Rojas", w: 70, al: "r" },
+          ],
+          fil = trozo.map((x) => {
+            let c = [dorsal(x.p) || "–", x.p.nombre, x.t.games, x.t.starts, x.t.minutes, x.t.games ? Math.round(x.t.minutes / x.t.games) : 0, x.t.goals, x.t.asi, x.t.amarillas, x.t.rojas];
+            if (conTr) c.push(x.pc === null ? "–" : x.pc + "%");
+            return { c, bold: [0, 1, 0, 0, 0, 0, x.t.goals > 0], col: conTr ? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, x.pc === null ? MUT : x.pc >= 80 ? RC.w : x.pc >= 50 ? RC.d : RC.l] : null };
+          });
+        if (conTr) cols.push({ t: "Entrenos", w: W - 2 * M - 32 - cols.reduce((s, c) => s + c.w, 0), al: "r" });
+        else cols[1].w += W - 2 * M - 32 - cols.reduce((s, c) => s + c.w, 0);
+        if (ult) {
+          let T = J.reduce(
+            (r, x) => {
+              r[0] += x.t.minutes;
+              r[1] += x.t.goals;
+              r[2] += x.t.asi;
+              r[3] += x.t.amarillas;
+              r[4] += x.t.rojas;
+              return r;
+            },
+            [0, 0, 0, 0, 0],
+          );
+          let c = ["", "TOTAL", "", "", T[0], "", T[1], T[2], T[3], T[4]];
+          if (conTr) c.push(d.trPc === null ? "–" : d.trPc + "%");
+          fil.push({ c, tot: 1 });
+        }
+        let yy = tabla(y, cols, fil, { b0: 0 });
+        if (ult) tx("PJ = partidos jugados · Min/PJ = minutos por partido" + (conTr ? " · Entrenos = % de entrenos a los que vino (tarde cuenta como venir)" : ""), M, yy + 40, `500 20px ${fb}`, MUT);
+      });
+    }
+    /* --- Porteros (si hay) --- */
+    if (d.gk.length)
+      pags.push(() => {
+        let y = cab("Porteros", "Partidos y minutos en la portería, paradas, goles encajados y porterías a cero.");
+        tabla(
+          y,
+          [
+            { t: "Portero", w: W - 2 * M - 32 - 760 },
+            { t: "Partidos", w: 110, al: "r" },
+            { t: "Minutos", w: 110, al: "r" },
+            { t: "Paradas", w: 110, al: "r" },
+            { t: "Encajados", w: 120, al: "r" },
+            { t: "Por partido", w: 130, al: "r" },
+            { t: "% paradas", w: 180, al: "r" },
+          ],
+          d.gk.map((x) => ({
+            c: [dname(x.id), x.pj, x.min, x.par, x.gc, (Math.round((x.gc / x.pj) * 10) / 10).toString().replace(".", ","), x.par + x.gc ? gkPct(x.par, x.par + x.gc) + "%" : "–"],
+            bold: [1],
+          })),
+        );
+        let x = d.gk.reduce((s, z) => s + z.cero, 0);
+        if (x) tx("Porterías a cero de la temporada: " + d.cero, M, y + 52 + d.gk.length * RH + 46, `600 24px ${fb}`, INK);
+        tx("«% de paradas» = paradas ÷ (paradas + goles encajados).", M, y + 52 + d.gk.length * RH + (x ? 86 : 46), `500 20px ${fb}`, MUT);
+      });
+    /* Pintar y pasar a JPEG, con el pie de página */
+    const out = [];
+    for (let i = 0; i < pags.length; i++) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      pags[i]();
+      g.fillStyle = LINE;
+      g.fillRect(M, H - 96, W - 2 * M, 2);
+      tx("Hecho con Mi Fútbol JV32 · app.monetizaplus.com", M, H - 56, `500 21px ${fb}`, MUT);
+      tx(`${d.eq} · ${per} · página ${i + 1} de ${pags.length}`, W - M, H - 56, `500 21px ${fb}`, MUT, "right");
+      let u = cv.toDataURL("image/jpeg", 0.9),
+        b = atob(u.slice(u.indexOf(",") + 1)),
+        a = new Uint8Array(b.length);
+      for (let j = 0; j < b.length; j++) a[j] = b.charCodeAt(j);
+      out.push(a);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    cv.width = cv.height = 1;
+    return out;
+  }
+  /* PDF mínimo: una imagen JPEG a toda página A4 en cada página */
+  function pdfDeJpgs(jpgs, titulo) {
+    let enc = new TextEncoder(),
+      parts = [],
+      off = 0,
+      offs = [],
+      add = (x) => {
+        let u = typeof x === "string" ? enc.encode(x) : x;
+        parts.push(u);
+        off += u.length;
+      },
+      obj = (n, s) => {
+        offs[n] = off;
+        add(n + " 0 obj\n" + s + "\nendobj\n");
+      },
+      hex = (s) => {
+        let h = "FEFF";
+        for (let i = 0; i < s.length; i++) h += s.charCodeAt(i).toString(16).padStart(4, "0").toUpperCase();
+        return "<" + h + ">";
+      },
+      N = 3 + jpgs.length * 3,
+      kids = jpgs.map((_, i) => 4 + i * 3 + " 0 R").join(" ");
+    add("%PDF-1.4\n%âãÏÓ\n");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${jpgs.length} >>`);
+    obj(3, `<< /Title ${hex(titulo)} /Producer (Mi Futbol JV32) /Creator (app.monetizaplus.com) >>`);
+    jpgs.forEach((b, i) => {
+      let p = 4 + i * 3,
+        c = `q 595.28 0 0 841.89 0 0 cm /Im0 Do Q`;
+      obj(p, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`);
+      obj(p + 1, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+      offs[p + 2] = off;
+      add(`${p + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${INF_W} /Height ${INF_H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${b.length} >>\nstream\n`);
+      add(b);
+      add("\nendstream\nendobj\n");
+    });
+    let xr = off,
+      t = `xref\n0 ${N + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= N; i++) t += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+    add(t + `trailer\n<< /Size ${N + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xr}\n%%EOF\n`);
+    return new Blob(parts, { type: "application/pdf" });
+  }
+  let infOcupado = false;
+  async function infPdf() {
+    if (infOcupado) return;
+    if (!games().length) return note("Todavía no hay partidos en este equipo. Cuando juguéis alguno podrás sacar el informe.");
+    if (!esPro()) {
+      let L = envLee().inf || [];
+      if (!L.includes(infClave()) && L.length >= LIM.inf) return envPuede("inf", infClave());
+    }
+    infOcupado = true;
+    note("Preparando el informe…", true);
+    try {
+      let d = infDatos(),
+        jpgs = await infPaginas(d),
+        blob = pdfDeJpgs(jpgs, "Informe de temporada · " + d.eq),
+        slug = String(d.eq || "equipo")
+          .normalize("NFD")
+          .replace(/[̀-ͯ]/g, "")
+          .replace(/[^a-z0-9]+/gi, "-")
+          .replace(/^-|-$/g, "")
+          .toLowerCase(),
+        fname = `informe-temporada-${MFN(state.mode)}-${slug || "equipo"}-${ymd(new Date())}.pdf`;
+      window.__infPdf = { paginas: jpgs.length, bytes: blob.size, nombre: fname };
+      let ok = await bajaArchivo(blob, fname, "Informe de temporada");
+      if (!ok) return;
+      envPuede("inf", infClave());
+      note("Informe listo: " + fname, true);
+      document.querySelectorAll(".inf-q").forEach((q) => (q.innerHTML = infQuedan()));
+    } finally {
+      infOcupado = false;
+    }
+  }
+  /* Tarjeta en «Estadísticas» */
+  function infPanel() {
+    if (!games().length) return "";
+    return `<section class="panel inf-p"><div class="bar"><div><div class="kicker">Informe de temporada</div><h2 class="h2s">📄 Todo el equipo en un PDF</h2></div><button type="button" class="primary small" data-inf="go">${ic("download", 18)}PDF</button></div><p class="muted">Resultados, goles, minutos, titularidades, tarjetas, porteros${entrenosOn() ? " y asistencia a los entrenos" : ""} de cada jugador, listo para mandar al club, a la directiva o a las familias, o para imprimir.</p><div class="inf-q">${infQuedan()}</div></section>`;
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-inf]")) infPdf().catch((x) => note("No se pudo crear el PDF: " + (x.message || x)));
+  });
   document.addEventListener("click", (e) => {
     let f = e.target.closest("[data-ficha]");
     if (f && !e.target.closest(".zoomable,[data-action]")) {
@@ -3653,14 +4293,14 @@
   });
   /* --- Límites del plan gratuito (v11.4) ---
      Lo nuevo tiene un tope en el plan gratuito y es ilimitado con el plan Pro. */
-  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4 };
+  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4, inf: 1 };
   /* Con Pro no hay tope de pasos: este es solo de seguridad (la pizarra se guarda en el móvil) */
   const PASOS_MAX = 200;
   const esPro = () => plan === "pro";
   function proLimite(txt) {
     ciOpen(
       "Plan Pro",
-      `<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${clubLinkBtn()}</div>`,
+      `<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${clubLinkBtn()}</div>`,
     );
     $("infoBody").scrollTop = 0;
     return false;
@@ -3692,6 +4332,8 @@
           ? `En el plan gratuito puedes pegar la clasificación o los resultados de tu liga <b>${LIM.lg} días al mes</b> y este mes ya los has usado. Verla y apuntar los resultados a mano es siempre gratis. El mes que viene vuelves a tener ${LIM.lg}.`
           : tipo === "rj"
           ? `En el plan gratuito puedes compartir <b>${LIM.rj} resúmenes de jugador al mes</b> (cada jugador de cada partido cuenta una vez) y este mes ya los has usado. Verlos en la app es siempre gratis. El mes que viene vuelves a tener ${LIM.rj}.`
+          : tipo === "inf"
+          ? `En el plan gratuito puedes sacar el <b>informe de temporada en PDF de ${LIM.inf} equipo al mes</b> (rehacerlo con más partidos no gasta otro) y este mes ya lo has usado. El resumen de la temporada por WhatsApp y las estadísticas en la app siguen igual. El mes que viene vuelves a tener ${LIM.inf}.`
           : tipo === "rs"
           ? `En el plan gratuito puedes compartir <b>${LIM.rs} resúmenes de partido al mes</b> (o de la temporada) y este mes ya los has usado. Verlos en la app es siempre gratis. El mes que viene vuelves a tener ${LIM.rs}.`
           : tipo === "ext"
@@ -3900,7 +4542,7 @@
     rsTxt = tmpTexto();
     ciOpen(
       "Resumen de la temporada",
-      `<p class="muted">Todos los partidos de <b>${esc(teamName())}</b> y los minutos y goles de cada jugador. Mándalo cuando quieras para que quien no tenga la app lleve el registro.</p>${envQuedan("rs")}<pre class="cv-txt">${esc(rsTxt)}</pre><div class="stack"><a class="primary" data-rsx="wa" href="https://wa.me/?text=${encodeURIComponent(rsTxt)}" target="_blank" rel="noopener">${ic("share", 20)}Enviar por WhatsApp</a>${navigator.share ? '<button type="button" class="secondary" data-rsx="share">Compartir…</button>' : ""}<button type="button" class="secondary" data-rsx="copiar">Copiar el texto</button></div>`,
+      `<p class="muted">Todos los partidos de <b>${esc(teamName())}</b> y los minutos y goles de cada jugador. Mándalo cuando quieras para que quien no tenga la app lleve el registro.</p>${envQuedan("rs")}<pre class="cv-txt">${esc(rsTxt)}</pre><div class="stack"><a class="primary" data-rsx="wa" href="https://wa.me/?text=${encodeURIComponent(rsTxt)}" target="_blank" rel="noopener">${ic("share", 20)}Enviar por WhatsApp</a>${navigator.share ? '<button type="button" class="secondary" data-rsx="share">Compartir…</button>' : ""}<button type="button" class="secondary" data-rsx="copiar">Copiar el texto</button><button type="button" class="secondary" data-inf="go">${ic("download", 20)}Informe de temporada en PDF</button></div><div class="inf-q">${infQuedan()}</div>`,
     );
     $("infoBody").scrollTop = 0;
   }
@@ -9914,6 +10556,10 @@
           localStorage.setItem(tutKey(), "1");
         } catch (e) {}
       novedadesRevisa().then(valoraRevisa, () => {});
+      if (pasosLink) {
+        history.replaceState(null, "", location.pathname);
+        pasosResalta();
+      }
       if (/[?&]pro=ok/.test(location.search)) {
         history.replaceState(null, "", location.pathname);
         payPending = true;
@@ -9974,6 +10620,8 @@
   async function loadPlan() {
     try {
       let r = await db.from("perfiles").select("*");
+      /* Sin cobertura se queda el plan que ya había (o el de la copia del móvil) */
+      if (r.error && redFallo(r.error)) throw r.error;
       let f = (r.data && r.data[0]) || {};
       plan = f.plan || "gratis";
       proHasta = f.pro_hasta || null;
@@ -10247,7 +10895,12 @@
      (Chrome / Android System WebView antiguo o un archivo que no carga) en vez de no hacer nada. */
   window.MF_LISTO = true;
   async function doLogout() {
+    {
+      let n = pendCuenta();
+      if (n && !confirm(`Tienes ${n === 1 ? "1 cambio" : n + " cambios"} del Directo sin enviar (no hay cobertura). Si cierras la sesión, se enviarán cuando vuelvas a entrar en este móvil con tu cuenta. ¿Cerrar la sesión igualmente?`)) return;
+    }
     saliendo = true;
+    copiaBorra();
     try {
       localStorage.removeItem("mf_sesion_copia");
       localStorage.removeItem("mf_directo_abierto");
@@ -10468,7 +11121,7 @@
       ];
     return [
       "Términos de uso",
-      `<p>Última actualización: noviembre de 2026.</p><h3>Qué es</h3><p>Mi Fútbol JV32 es una aplicación web para gestionar plantillas, alineaciones, partidos, estadísticas y pizarra táctica. Titular del servicio: ${id}.</p><h3>Cuenta</h3><p>Debes ser mayor de edad. Eres responsable de mantener tu contraseña en secreto y de la actividad de tu cuenta.</p><h3>Tu contenido</h3><p>Los datos que introduces son tuyos. Garantizas que tienes derecho a usarlos y que cuentas con la autorización de las personas cuyos datos introduces. No puedes usar la app para fines ilícitos ni subir contenido ofensivo o que vulnere derechos de terceros.</p><h3>Plan gratuito y plan Pro</h3><p>El plan gratuito permite, en cada modalidad, un equipo, hasta 5 partidos, 5 entrenamientos y un máximo de jugadores (16 en Fútbol 11, 10 en Fútbol 7 y 10 en Fútbol sala; quien ya tuviera más antes de este cambio los conserva, pero no puede añadir otros), usar la cuenta en un máximo de 3 dispositivos y algunas funciones con tope (por ejemplo, convocatorias, envíos de entrenos y partidos con anotador, con cámara externa, con «Seguir la jugada» o con control de ventanas de cambios al mes, vídeos de jugadas, pasos de una jugada, jugadas guardadas, lo que se ve en el enlace del equipo o en el del preparador físico, o los campos guardados en «Mis campos»), tal como se indica en la app. Para superar esos límites o llevar varios equipos existe el plan Pro, de 39,99 € al año (IVA incluido), con renovación anual, o de 4,99 € al mes (IVA incluido), con renovación mensual y sin permanencia. Quien ya lo tenga contratado a un precio anterior lo mantiene mientras no cancele su suscripción. Las suscripciones mensuales contratadas antes se mantienen hasta que se cancelen. Los clubes pueden contratar un plan para clubes: un pack anual según el número de entrenadores, con el que todos los entrenadores que se unan al club con su código tienen el plan Pro mientras el club esté pagado y sigan en el club. El encargado del club es quien lo contrata y gestiona, y puede quitar entrenadores del club. El encargado y los supervisores que él nombre pueden ver, sin modificarlos, los datos de los entrenadores del club que lo hayan aceptado. Podemos ofrecer códigos promocionales que dan el plan Pro gratis durante unos días, sin tarjeta y sin renovación: cada código se puede usar una vez por cuenta, puede tener fecha de fin o un número máximo de usos, y al terminar la cuenta vuelve al plan gratuito sin perder sus datos. Solo se contrata y se cobra con tu aceptación expresa y puedes cancelarlo cuando quieras. Podremos modificar planes y precios avisando con antelación; el cambio no se aplicará a una suscripción en curso sin tu consentimiento.</p><h3>Disponibilidad</h3><p>La app se ofrece «tal cual». Hacemos copias razonables, pero te recomendamos descargar tus datos de vez en cuando desde «Mi cuenta». No respondemos de pérdidas indirectas ni de interrupciones ajenas a nuestro control, en los límites que permite la ley.</p><h3>Propiedad</h3><p>El nombre, logo, diseño y código de la app son propiedad de su titular y no pueden copiarse ni reutilizarse sin permiso.</p><h3>Cambios y baja</h3><p>Podemos actualizar estos términos avisando en la app. Puedes darte de baja y borrar tus datos cuando quieras desde «Mi cuenta». Podemos suspender cuentas que incumplan estos términos.</p><h3>Ley aplicable</h3><p>Legislación española. Si eres consumidor, te amparan además las normas de tu lugar de residencia.</p>`,
+      `<p>Última actualización: noviembre de 2026.</p><h3>Qué es</h3><p>Mi Fútbol JV32 es una aplicación web para gestionar plantillas, alineaciones, partidos, estadísticas y pizarra táctica. Titular del servicio: ${id}.</p><h3>Cuenta</h3><p>Debes ser mayor de edad. Eres responsable de mantener tu contraseña en secreto y de la actividad de tu cuenta.</p><h3>Tu contenido</h3><p>Los datos que introduces son tuyos. Garantizas que tienes derecho a usarlos y que cuentas con la autorización de las personas cuyos datos introduces. No puedes usar la app para fines ilícitos ni subir contenido ofensivo o que vulnere derechos de terceros.</p><h3>Plan gratuito y plan Pro</h3><p>El plan gratuito permite, en cada modalidad, un equipo, hasta 5 partidos, 5 entrenamientos y un máximo de jugadores (16 en Fútbol 11, 10 en Fútbol 7 y 10 en Fútbol sala; quien ya tuviera más antes de este cambio los conserva, pero no puede añadir otros), usar la cuenta en un máximo de 3 dispositivos y algunas funciones con tope (por ejemplo, convocatorias, envíos de entrenos y partidos con anotador, con cámara externa, con «Seguir la jugada» o con control de ventanas de cambios al mes, vídeos de jugadas, informes de temporada en PDF, pasos de una jugada, jugadas guardadas, lo que se ve en el enlace del equipo o en el del preparador físico, o los campos guardados en «Mis campos»), tal como se indica en la app. Para superar esos límites o llevar varios equipos existe el plan Pro, de 39,99 € al año (IVA incluido), con renovación anual, o de 4,99 € al mes (IVA incluido), con renovación mensual y sin permanencia. Quien ya lo tenga contratado a un precio anterior lo mantiene mientras no cancele su suscripción. Las suscripciones mensuales contratadas antes se mantienen hasta que se cancelen. Los clubes pueden contratar un plan para clubes: un pack anual según el número de entrenadores, con el que todos los entrenadores que se unan al club con su código tienen el plan Pro mientras el club esté pagado y sigan en el club. El encargado del club es quien lo contrata y gestiona, y puede quitar entrenadores del club. El encargado y los supervisores que él nombre pueden ver, sin modificarlos, los datos de los entrenadores del club que lo hayan aceptado. Podemos ofrecer códigos promocionales que dan el plan Pro gratis durante unos días, sin tarjeta y sin renovación: cada código se puede usar una vez por cuenta, puede tener fecha de fin o un número máximo de usos, y al terminar la cuenta vuelve al plan gratuito sin perder sus datos. Solo se contrata y se cobra con tu aceptación expresa y puedes cancelarlo cuando quieras. Podremos modificar planes y precios avisando con antelación; el cambio no se aplicará a una suscripción en curso sin tu consentimiento.</p><h3>Disponibilidad</h3><p>La app se ofrece «tal cual». Hacemos copias razonables, pero te recomendamos descargar tus datos de vez en cuando desde «Mi cuenta». No respondemos de pérdidas indirectas ni de interrupciones ajenas a nuestro control, en los límites que permite la ley.</p><h3>Propiedad</h3><p>El nombre, logo, diseño y código de la app son propiedad de su titular y no pueden copiarse ni reutilizarse sin permiso.</p><h3>Cambios y baja</h3><p>Podemos actualizar estos términos avisando en la app. Puedes darte de baja y borrar tus datos cuando quieras desde «Mi cuenta». Podemos suspender cuentas que incumplan estos términos.</p><h3>Ley aplicable</h3><p>Legislación española. Si eres consumidor, te amparan además las normas de tu lugar de residencia.</p>`,
     ];
   }
   /* Si algún enlace vuelve a ser de modo prueba (test_), el pago solo se ve abriendo la app con ?probarpago */
@@ -10534,7 +11187,7 @@
     {
       el: '[data-tab="inicio"]',
       t: "Inicio",
-      p: "Es lo primero que ves al abrir la app: tu próximo partido con el botón para empezar el Directo, cómo va la temporada, accesos rápidos, tus mejores jugadores y el próximo entreno. Mientras empiezas, te marca los primeros pasos.",
+      p: "Es lo primero que ves al abrir la app: tu próximo partido con el botón para empezar el Directo, cómo va la temporada, accesos rápidos, tus mejores jugadores y el próximo entreno. Mientras empiezas, te marca los primeros pasos: qué es cada uno, «Ver el tutorial» y «Ocultar»; el botón Inicio te dice cuántos te faltan.",
     },
     {
       el: ".switch",
@@ -10742,7 +11395,7 @@
       localStorage.setItem(VAL_KEY, JSON.stringify(v));
     } catch (e) {}
   }
-  /* v11.89: también se pide en un buen momento (partido ganado o resumen compartido), sin ser pesado:
+  /* v11.92: también se pide en un buen momento (partido ganado o resumen compartido), sin ser pesado:
      como mucho una vez cada 14 días (VAL_GAP), nunca más de VAL_MAX veces en total, nunca si ya
      valoró o dijo «No, gracias», y nunca encima de otra ventana, del Directo o de un partido a medias. */
   const VAL_GAP = 14 * 864e5,
@@ -10804,7 +11457,7 @@
   document.addEventListener("visibilitychange", () => !document.hidden && valoraLuego());
   if (window.MutationObserver)
     new MutationObserver(() => $("info").classList.contains("hidden") && valoraLuego()).observe($("info"), { attributes: true, attributeFilter: ["class"] });
-  /* v11.89: en Android se valora en Google Play; en iPhone, iPad y ordenador (no hay app en la
+  /* v11.92: en Android se valora en Google Play; en iPhone, iPad y ordenador (no hay app en la
      App Store) se deja la reseña en Trustpilot */
   const TRUSTPILOT = "https://es.trustpilot.com/evaluate/monetizaplus.com";
   const valoraPlay = () => /Android/i.test(navigator.userAgent || "");
@@ -10834,7 +11487,7 @@
       p: [
         "Arriba eliges la modalidad: <b>Fútbol 7</b>, <b>Fútbol 11</b> o <b>Fútbol sala</b>. Cada una tiene sus jugadores y partidos por separado.",
         "Añade a tus jugadores en <b>Plantilla</b> y luego crea tu primer partido en <b>Partidos</b>.",
-        "Al abrir la app sale el <b>Inicio</b>: tu próximo partido con el botón «Empezar el Directo» (o «Volver al directo» si ya está en marcha), cómo va la temporada, accesos rápidos a todo, tus mejores jugadores, el próximo entreno con «Pasar lista» y la carga de la semana. Mientras empiezas, te marca los <b>primeros pasos</b>. Vuelves a él con el botón «Inicio».",
+        "Al abrir la app sale el <b>Inicio</b>: tu próximo partido con el botón «Empezar el Directo» (o «Volver al directo» si ya está en marcha), cómo va la temporada, accesos rápidos a todo, tus mejores jugadores, el próximo entreno con «Pasar lista» y la carga de la semana. Mientras empiezas, te marca los <b>primeros pasos</b> (nombre del equipo, 5 jugadores, primer partido y primer Directo), con lo que hace cada uno y «▶ Ver el tutorial». Mientras falte alguno, el botón «Inicio» de abajo lleva un número con los que quedan. «Ocultar» los quita; vuelven desde «Mi cuenta › Primeros pasos». Al terminarlos te sale «¡Tu equipo está listo!» con lo siguiente que puedes hacer. Si a los 3 días de registrarte aún no tienes ningún partido, te mandamos un correo (una sola vez) con un botón que te trae a estos pasos. Vuelves al Inicio con el botón «Inicio».",
         "Cada vez que abres la app sale una animación de entrada de unos segundos. Tócala o pulsa «Saltar» si tienes prisa.",
         "Puedes volver a ver el tutorial de bienvenida en «Mi cuenta › Ver el tutorial».",
       ],
@@ -10900,6 +11553,16 @@
         "Tiene 5 hojas: <b>Jugadores</b> (totales de cada uno con su posición, minutos, goles, asistencias, robos, pérdidas, tiros, paradas, faltas, tarjetas y, si llevas el control de entrenamientos, su asistencia), <b>Partidos</b> (una fila por jugador y partido), <b>Acciones</b> (cada gol, asistencia, robo, pérdida, tiro, parada, falta, cambio y tarjeta con su <b>minuto</b> y su parte) <b>Equipo</b> (resultado y totales de cada partido) y <b>Mapa</b> (dónde fue cada acción marcada en el campo, con sus coordenadas X e Y).",
         "Lo que apuntas en el Directo se guarda con su minuto. Lo que pongas a mano después del partido sale en «Acciones» sin minuto.",
         "En el móvil se abre el menú de compartir: guárdalo en Archivos, mándalo por WhatsApp o por email a tu analista. Con el plan gratuito puedes exportar <b>2 veces al mes</b>; con Pro, sin límite.",
+      ],
+    },
+    {
+      t: "Informe de temporada en PDF",
+      p: [
+        "En <b>«Estadísticas»</b>, en la tarjeta <b>«Informe de temporada»</b>, pulsa <b>«PDF»</b> (también está en «Partidos › Resumen de la temporada»). Se crea un <b>PDF</b> del equipo que tienes elegido, listo para mandar al club, a la directiva o a las familias, o para imprimir.",
+        "<b>Portada</b>: partidos, victorias, empates, derrotas, goles a favor y en contra, diferencia, puntos y % de puntos, goles por partido, porterías a cero y tarjetas; los últimos resultados; lo mejor de la temporada (máximo goleador, más asistencias, más minutos y quien más ha venido a entrenar); los goles por minutos y la <b>asistencia media a los entrenos</b>.",
+        "Luego vienen los <b>resultados</b> de todos los partidos (fecha, jornada, rival, resultado y goleadores), los <b>jugadores</b> (partidos, titularidades, minutos, minutos por partido, goles, asistencias, tarjetas y % de asistencia a los entrenos, con la fila TOTAL) y los <b>porteros</b> (paradas, goles encajados y % de paradas).",
+        "La asistencia sale si llevas el <b>control de entrenamientos</b> y pasas lista (llegar tarde cuenta como venir). Si eres encargado o supervisor de un club, puedes sacar el informe de los equipos de cada entrenador que estés viendo.",
+        "En el móvil se abre el menú de compartir: mándalo por WhatsApp o email, o guárdalo en Archivos. Con el plan gratuito puedes sacar el informe de <b>1 informe</b> (un equipo) <b>al mes</b>, y rehacerlo las veces que quieras ese mes con los partidos nuevos; con Pro, ilimitado.",
       ],
     },
     {
@@ -11038,6 +11701,8 @@
         "En el <b>descanso</b>, el anotador apunta los cambios con «🔄 Cambio del descanso» y no gastan ventana. Si se le olvidó, en la 2ª parte tiene el botón «🔄 Cambio del descanso (no gasta ventana)».",
         "En tu móvil el marcador, los goleadores y el marcador del vídeo se actualizan solos en unos segundos, y todo se guarda en el partido y en las estadísticas. El anotador puede quitar con la ✕ lo que haya apuntado él. Con «Quitar el anotador» su enlace deja de funcionar. Con el plan gratuito, el anotador se puede usar en 3 partidos al mes; con Pro, sin límite.",
         "<b>Sin cobertura en el campo</b>: la sesión ya no se cierra sola. Si se pierde la conexión, arriba sale «Sin conexión con tu cuenta»; sigue apuntando con normalidad y, en cuanto vuelva la cobertura, se guarda todo solo. Si el móvil cierra la app (por ejemplo al usar la cámara), al abrirla otra vez vuelves directamente al directo del partido.",
+        "<b>El Directo funciona sin conexión</b>: goles, cambios, tarjetas, estadísticas y el reloj se guardan primero en tu móvil. Si no hay cobertura, debajo del título sale «📴 Sin conexión · N cambios pendientes de enviar»: sigue apuntando con normalidad. En cuanto vuelve la cobertura se envía todo solo («⏳ Enviando…» y luego «✓ Todo enviado»), aunque hayas cerrado la app entretanto. También puedes pulsar «Enviar ahora». Si sales del Directo con cambios sin enviar, abajo te lo recuerda.",
+        "Puedes <b>abrir la app y empezar el Directo sin cobertura</b>: usa la última copia de tu plantilla y tus partidos guardada en el móvil (la de la última vez que la abriste con conexión). Mientras no haya conexión, la familia y el anotador no ven lo nuevo; lo ven en cuanto se envía. No cierres la sesión con cambios sin enviar.",
       ],
     },
     {
@@ -11158,8 +11823,8 @@
       t: "Plan gratuito y plan Pro",
       p: [
         "El plan gratuito tiene un límite de jugadores, partidos y entrenamientos en cada modalidad y un equipo por modalidad. En «Mi cuenta» ves cuánto llevas. Jugadores: <b>10 en fútbol 7</b>, <b>10 en fútbol sala</b> y <b>16 en fútbol 11</b>. Si ya tenías más antes de este cambio, no se borra ninguno: los sigues viendo y usando, pero para añadir otro necesitas el plan Pro.",
-        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>4 avisos al móvil</b> al mes a tus jugadores y familias, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
-        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, avisos al móvil a jugadores y familias (también el recordatorio de la tarde antes) y para ti, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
+        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>4 avisos al móvil</b> al mes a tus jugadores y familias, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, <b>1 informe de temporada en PDF al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
+        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, avisos al móvil a jugadores y familias (también el recordatorio de la tarde antes) y para ti, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, informes de temporada en PDF, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
         { texto: "<b>Dónde se paga:</b> el Pro y los packs de club se contratan en la web, en «Mi cuenta». Una vez contratado, el Pro funciona en todos tus dispositivos, también en la app de Android.", soloWeb: true },
@@ -11359,6 +12024,41 @@
     ftBorrador = true;
   }
   const FTUT = {
+    informe: {
+      t: "Informe de temporada en PDF",
+      v: "11.91",
+      p: "Todo el equipo en un PDF: resultados, goles, minutos, asistencia a entrenos, tarjetas y porteros.",
+      pasos: [
+        {
+          t: "Informe de temporada en PDF",
+          p: "Te enseño a sacar el informe de la temporada de tu equipo en PDF, para el club, la directiva o las familias. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "resumen";
+            render();
+          },
+        },
+        {
+          el: "#view .inf-p",
+          t: "1. En «Estadísticas»",
+          p: "Aquí está la tarjeta «Informe de temporada». Pulsa «PDF» y en unos segundos lo tienes. También está en «Partidos › Resumen de la temporada». Si aún no has jugado ningún partido, la tarjeta sale cuando tengas el primero.",
+        },
+        {
+          t: "2. Qué trae",
+          p: "Portada con victorias, empates, derrotas, goles, puntos, tarjetas, últimos resultados y lo mejor de la temporada; luego todos los resultados con sus goleadores, cada jugador (partidos, titular, minutos, goles, asistencias, tarjetas y % de asistencia a entrenos) y los porteros.",
+        },
+        {
+          t: "3. Mándalo o imprímelo",
+          p: "En el móvil se abre el menú de compartir: WhatsApp, email o Archivos. Es un PDF en A4, listo para imprimir.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Plan gratuito: 1 informe (un equipo) al mes, y lo rehaces las veces que quieras ese mes con los partidos nuevos. Con Pro, ilimitado.",
+        },
+      ],
+    },
     avisos: {
       t: "Avisos al móvil",
       v: "11.88",
@@ -12048,7 +12748,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>` : ""}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>` : ""}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -12533,6 +13233,11 @@
       tutOpen();
       return;
     }
+    if (w === "pasos") {
+      $("info").classList.add("hidden");
+      pasosResalta();
+      return;
+    }
     if (w === "entrenos") {
       let on = !entrenosOn();
       if (!on && state.trainings.length &&
@@ -12654,6 +13359,8 @@
         localStorage.removeItem("mf_sesion_copia");
         localStorage.removeItem("mf_directo_abierto");
         localStorage.removeItem(BIO_KEY);
+        localStorage.removeItem(COPIA_KEY);
+        localStorage.removeItem(PEND_KEY);
       } catch (e) {}
       await db.auth.signOut();
       loginNote("Tu cuenta y tus datos se han borrado.", true);
@@ -12913,6 +13620,292 @@
       /directos|does not exist|schema cache|ver_directo/i.test(t || "")
         ? "El directo aún no está activado en la base de datos (falta ejecutar supabase-directo.sql en Supabase)."
         : t;
+  /* ===== Directo sin cobertura (v11.90) =====
+     Todo lo que se apunta en el Directo (goles, cambios, tarjetas, estadísticas y el reloj) se guarda
+     primero en este móvil (localStorage mf_dir_pend) y después se envía. Si no hay cobertura se queda
+     «pendiente de enviar» y se manda solo en cuanto vuelve la conexión, aunque la app se haya cerrado
+     entretanto. Además se guarda una copia de la plantilla y los partidos (mf_copia_datos) para poder
+     abrir la app y el Directo sin cobertura. */
+  const PEND_KEY = "mf_dir_pend",
+    COPIA_KEY = "mf_copia_datos";
+  let pend = (() => {
+      try {
+        let o = JSON.parse(localStorage.getItem(PEND_KEY) || "{}");
+        return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+      } catch (e) {
+        return {};
+      }
+    })(),
+    pendSeq = {},
+    pendRed = false,
+    pendTimer = null,
+    pendEspera = 5000,
+    pendYendo = false,
+    pendOkHasta = 0;
+  function pendGuarda() {
+    try {
+      if (Object.keys(pend).length) localStorage.setItem(PEND_KEY, JSON.stringify(pend));
+      else localStorage.removeItem(PEND_KEY);
+    } catch (e) {}
+  }
+  /* El directo tal cual para guardarlo en el móvil (los Set se pasan a listas) */
+  function liveSer(x) {
+    let o = {};
+    for (let k in x) if (k[0] !== "_") o[k] = x[k];
+    if (x._clk !== undefined) o._clk = x._clk;
+    o._seen = x._seen ? [...x._seen] : [];
+    if (x._del && x._del.size) o._del = [...x._del];
+    if (x._nuevo) o._nuevo = 1;
+    if (x._offl) o._offl = 1;
+    return o;
+  }
+  function liveDeser(o) {
+    let x = { ...o };
+    x._seen = new Set(Array.isArray(o._seen) ? o._seen : []);
+    x._del = Array.isArray(o._del) && o._del.length ? new Set(o._del) : null;
+    x._nuevo = !!o._nuevo;
+    x._offl = !!o._offl;
+    return x;
+  }
+  const pendDe = (id) => {
+      let p = pend[id];
+      if (!p || p.u !== curUser) p = pend[id] = { u: curUser, n: 0 };
+      return p;
+    },
+    pendMios = () => Object.keys(pend).filter((id) => pend[id] && pend[id].u === curUser && (pend[id].d || pend[id].m)),
+    pendCuenta = () => pendMios().reduce((s, id) => s + Math.max(1, Number(pend[id].n) || 0), 0),
+    /* ¿Ha fallado por no tener cobertura (o la cuenta sin conectar) y no por otra cosa? */
+    redFallo = (e) =>
+      sesPerdida ||
+      navigator.onLine === false ||
+      !e ||
+      e.status === 0 ||
+      /fetch|network|load failed|internet|timed? ?out|abort|offline|conexi|jwt/i.test(String((e && (e.message || e.error_description || e.name)) || e));
+  /* Antes de enviar se apunta en el móvil: si la app se cierra a mitad o no hay cobertura, no se pierde */
+  function pendMarcaD(x, cuenta) {
+    let k = "d" + x.partido_id,
+      p = pendDe(x.partido_id);
+    p.d = liveSer(x);
+    if (cuenta) p.n = (Number(p.n) || 0) + 1;
+    p.t = Date.now();
+    pendGuarda();
+    return (pendSeq[k] = (pendSeq[k] || 0) + 1);
+  }
+  function pendMarcaM(m, cuenta) {
+    let k = "m" + m.id,
+      p = pendDe(m.id);
+    p.m = { participaciones: entries(m), alineacion: m.alineacion };
+    if (cuenta) p.n = (Number(p.n) || 0) + 1;
+    p.t = Date.now();
+    pendGuarda();
+    return (pendSeq[k] = (pendSeq[k] || 0) + 1);
+  }
+  /* Guardado en el servidor: se quita de pendientes (si no se ha apuntado nada más entretanto) */
+  function pendOk(t, id, sq) {
+    let p = pend[id];
+    if (p && pendSeq[t + id] === sq) {
+      delete p[t];
+      if (!p.d && !p.m) delete pend[id];
+      pendGuarda();
+    }
+    if (pendRed && !pendCuenta()) {
+      pendRed = false;
+      pendEspera = 5000;
+      pendOkHasta = Date.now() + 4000;
+      setTimeout(pendPinta, 4100);
+    }
+    pendPinta();
+  }
+  function pendFalla(e, msg) {
+    if (redFallo(e)) pendRed = true;
+    else note(msg || (e && e.message) || String(e));
+    pendPinta();
+    pendProgramar();
+  }
+  function pendProgramar() {
+    if (pendTimer || !pendMios().length) return;
+    pendTimer = setTimeout(() => {
+      pendTimer = null;
+      pendEnvia();
+    }, pendEspera);
+    pendEspera = Math.min(60000, pendEspera * 2);
+  }
+  /* Envía lo pendiente: al volver la cobertura, al abrir la app y cada poco mientras quede algo */
+  function pendEnvia() {
+    if (pendYendo || !curUser) return;
+    let L = pendMios();
+    if (!L.length) return pendPinta();
+    if (sesPerdida || navigator.onLine === false) {
+      pendRed = true;
+      pendPinta();
+      return pendProgramar();
+    }
+    pendYendo = true;
+    pendPinta();
+    L.forEach((id) => {
+      let p = pend[id],
+        x = liveRows[id],
+        m = state.matches.find((z) => z.id === id);
+      if (p.d && x) liveSave(x, () => liveMatch(x, null, 0), true);
+      else if (p.m && m) pendPartido(m);
+      else if (appCargada && !state.deCopia && !m) {
+        /* El partido ya no existe (se borró): no hay a dónde enviarlo */
+        delete pend[id];
+        pendGuarda();
+      }
+    });
+    liveQ.then(() => {
+      pendYendo = false;
+      if (pendMios().length) pendProgramar();
+      pendPinta();
+    });
+  }
+  /* Guarda el partido (estadísticas, cambios, tarjetas) en el servidor, en orden con el directo */
+  function pendPartido(m) {
+    let sq = pendMarcaM(m);
+    liveQ = liveQ
+      .then(async () => {
+        let r;
+        try {
+          r = await db
+            .from("futbol_personal_partidos")
+            .update({
+              participaciones: JSON.stringify(entries(m)),
+              alineacion: JSON.stringify(m.alineacion),
+            })
+            .eq("id", m.id);
+        } catch (e) {
+          r = { error: e };
+        }
+        if (r.error) pendFalla(r.error);
+        else pendOk("m", m.id, sq);
+      })
+      .catch(() => {});
+    return liveQ;
+  }
+  /* Lo que quedó pendiente en el móvil (aunque se cerrara la app) vuelve al directo y al partido */
+  function pendRestaura() {
+    Object.keys(pend).forEach((id) => {
+      let p = pend[id];
+      if (!p || p.u !== curUser) return;
+      /* El directo abierto en este móvil ya es lo más nuevo */
+      if (p.d && !(state.live === id && liveRows[id])) liveRows[id] = { ...liveDeser(p.d), _offl: true };
+      let m = p.m && state.matches.find((z) => z.id === id);
+      if (m) {
+        m.participaciones = Array.isArray(p.m.participaciones) ? p.m.participaciones : m.participaciones;
+        m.alineacion = p.m.alineacion && typeof p.m.alineacion === "object" ? p.m.alineacion : m.alineacion;
+      }
+    });
+    if (pendMios().length) setTimeout(pendEnvia, 0);
+  }
+  /* Copia de la plantilla, los partidos y los directos para abrir la app sin cobertura */
+  function copiaGuarda() {
+    if (!curUser) return;
+    try {
+      localStorage.setItem(
+        COPIA_KEY,
+        JSON.stringify({
+          u: curUser,
+          t: Date.now(),
+          players: state.players,
+          matches: state.matches,
+          teams: state.teams,
+          teamsOk: state.teamsOk,
+          live: Object.values(liveRows).map(liveSer),
+          plan,
+          proHasta,
+          pruebaHasta,
+          club,
+        }),
+      );
+    } catch (e) {
+      try {
+        localStorage.removeItem(COPIA_KEY);
+      } catch (e2) {}
+    }
+  }
+  /* Sin cobertura y sin nada cargado: se usa la última copia de este móvil. Devuelve true si se ha usado. */
+  function copiaUsa() {
+    if (state.players.length || state.matches.length) return false;
+    let o;
+    try {
+      o = JSON.parse(localStorage.getItem(COPIA_KEY) || "null");
+    } catch (e) {}
+    if (!o || o.u !== curUser || !Array.isArray(o.matches)) return false;
+    state.players = Array.isArray(o.players) ? o.players : [];
+    state.matches = o.matches;
+    state.teams = Array.isArray(o.teams) ? o.teams : [];
+    state.teamsOk = !!o.teamsOk;
+    liveRows = {};
+    (o.live || []).forEach((r) => {
+      if (r && r.partido_id) liveRows[r.partido_id] = liveDeser(r);
+    });
+    if (plan === "gratis" && o.plan) {
+      plan = o.plan;
+      proHasta = o.proHasta || null;
+      pruebaHasta = o.pruebaHasta || null;
+    }
+    if (!club && o.club) club = o.club;
+    state.deCopia = true;
+    pendRestaura();
+    pendRed = true;
+    return true;
+  }
+  function copiaBorra() {
+    try {
+      localStorage.removeItem(COPIA_KEY);
+    } catch (e) {}
+  }
+  function pendHtml() {
+    let n = pendCuenta(),
+      off = navigator.onLine === false || sesPerdida || pendRed,
+      cosas = n === 1 ? "1 cambio" : n + " cambios";
+    if (n && off)
+      return `<div id="pendRed" class="pend-red off" role="status"><span><b>📴 Sin conexión · ${cosas} pendiente${n === 1 ? "" : "s"} de enviar</b><small>Tranquilo: todo lo que apuntes se guarda en este móvil y se envía solo en cuanto vuelva la cobertura.</small></span><button type="button" class="secondary small" data-pend="ya">Enviar ahora</button></div>`;
+    if (n && pendYendo) return `<div id="pendRed" class="pend-red env" role="status"><span><b>⏳ Enviando ${cosas}…</b></span></div>`;
+    if (off)
+      return `<div id="pendRed" class="pend-red off" role="status"><span><b>📴 Sin conexión</b><small>Puedes seguir apuntando: se guarda en este móvil y se envía al volver la cobertura.</small></span></div>`;
+    if (Date.now() < pendOkHasta) return `<div id="pendRed" class="pend-red ok" role="status"><span><b>✓ Todo enviado</b><small>Lo apuntado sin cobertura ya está guardado en tu cuenta.</small></span></div>`;
+    return '<div id="pendRed" class="pend-red hidden"></div>';
+  }
+  function pendPinta() {
+    let e = $("pendRed");
+    if (e) e.outerHTML = pendHtml();
+    let g = $("pendAviso"),
+      n = pendCuenta();
+    if (!n || state.live || !curUser || $("sesAviso") || $("app").classList.contains("hidden")) return g && g.remove();
+    if (!g) {
+      g = document.createElement("div");
+      g.id = "pendAviso";
+      g.setAttribute("role", "status");
+      document.body.appendChild(g);
+    }
+    g.innerHTML = `<span><b>📴 Directo: ${n === 1 ? "1 cambio pendiente" : n + " cambios pendientes"} de enviar</b><small>${pendYendo ? "Enviando…" : "Está guardado en este móvil. Se envía solo al volver la cobertura."}</small></span><button type="button" class="secondary small" data-pend="ya">Enviar ahora</button>`;
+  }
+  document.addEventListener("click", (e) => {
+    if (!(e.target.closest && e.target.closest('[data-pend="ya"]'))) return;
+    pendEspera = 5000;
+    clearTimeout(pendTimer);
+    pendTimer = null;
+    if (sesPerdida) sesRecupera();
+    else if (state.deCopia && appCargada) load().catch(() => {});
+    else pendEnvia();
+  });
+  window.addEventListener("online", () => {
+    pendEspera = 5000;
+    if (!pendMios().length) pendRed = false;
+    pendPinta();
+    if (sesPerdida) return;
+    if (state.deCopia && appCargada) load().catch(() => {});
+    else pendEnvia();
+  });
+  window.addEventListener("offline", () => {
+    pendRed = true;
+    pendPinta();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !sesPerdida && pendMios().length) pendEnvia();
+  });
   async function loadLive() {
     try {
       let r = await db.from("directos").select("*");
@@ -13236,7 +14229,7 @@
       capgk = ids.length
         ? `<div class="formgrid lv-cg"><label>Capitán<select id="lvCap">${so(al.capitan || "", "Sin capitán")}</select></label><label>Portero<select id="lvGk">${so(gk, "—")}</select></label></div>`
         : "";
-    return `<section class="panel live"><div class="bar"><div><div class="kicker">Directo</div><h2>${MN()}</h2><p class="muted">${jorTxt(m.alineacion) ? esc(jorTxt(m.alineacion)) + " · " : ""}${esc(fmtDate(m.fecha))}</p></div><button class="secondary small" data-live="close">${ic("back", 18)}Volver</button></div>${liveBoard(x, serverNow(), true)}${viendoHtml(x.id)}<div class="lv-ctl">${ctl}</div>${adj}<div class="lv-ctl">${B("cam", ic("live", 18) + "Cámara: grabar el partido", "secondary lv-cam")}</div>${x.anotador ? `<div class="lv-ctl">${B("tri", "📱 Dejar en el trípode: el anotador abre la cámara", "secondary lv-cam")}</div>` : ""}${vextHtml(x)}<div class="lv-goals">${B("gf", ic("plus", 18) + "Gol nuestro", "primary")}${B("gc", ic("plus", 18) + "Gol rival")}</div>${ids.length ? ventPanel(m, x) : ""}${ids.length ? `<div class="lv-ctl lv-more">${B("sub", "🔄 Cambio")}${B("ta", '<i class="tj a"></i>Amarilla')}${B("tr", '<i class="tj r"></i>Roja')}</div>` : ""}${pick}${capgk}${liveStats(m, x)}<h3 class="lv-h">Goles, cambios y tarjetas</h3>${liveEvents(x, true)}${anotHtml(x)}<div class="lv-share"><h3>Enlace para compartir</h3><p class="muted">Quien tenga el enlace verá los equipos, el marcador, el minuto, los goleadores, los cambios, las tarjetas y las faltas acumuladas, sin necesidad de cuenta. Las estadísticas de cada jugador solo las ves tú. Se actualiza solo.</p><input id="lvUrl" readonly value="${esc(liveUrl(x))}" aria-label="Enlace del directo"><div class="lv-ctl">${B("share", ic("share", 18) + "Compartir enlace", "primary")}${B("off", "Desactivar enlace", "danger")}</div></div></section>`;
+    return `<section class="panel live"><div class="bar"><div><div class="kicker">Directo</div><h2>${MN()}</h2><p class="muted">${jorTxt(m.alineacion) ? esc(jorTxt(m.alineacion)) + " · " : ""}${esc(fmtDate(m.fecha))}</p></div><button class="secondary small" data-live="close">${ic("back", 18)}Volver</button></div>${pendHtml()}${liveBoard(x, serverNow(), true)}${viendoHtml(x.id)}<div class="lv-ctl">${ctl}</div>${adj}<div class="lv-ctl">${B("cam", ic("live", 18) + "Cámara: grabar el partido", "secondary lv-cam")}</div>${x.anotador ? `<div class="lv-ctl">${B("tri", "📱 Dejar en el trípode: el anotador abre la cámara", "secondary lv-cam")}</div>` : ""}${vextHtml(x)}<div class="lv-goals">${B("gf", ic("plus", 18) + "Gol nuestro", "primary")}${B("gc", ic("plus", 18) + "Gol rival")}</div>${ids.length ? ventPanel(m, x) : ""}${ids.length ? `<div class="lv-ctl lv-more">${B("sub", "🔄 Cambio")}${B("ta", '<i class="tj a"></i>Amarilla')}${B("tr", '<i class="tj r"></i>Roja')}</div>` : ""}${pick}${capgk}${liveStats(m, x)}<h3 class="lv-h">Goles, cambios y tarjetas</h3>${liveEvents(x, true)}${anotHtml(x)}<div class="lv-share"><h3>Enlace para compartir</h3><p class="muted">Quien tenga el enlace verá los equipos, el marcador, el minuto, los goleadores, los cambios, las tarjetas y las faltas acumuladas, sin necesidad de cuenta. Las estadísticas de cada jugador solo las ves tú. Se actualiza solo.</p><input id="lvUrl" readonly value="${esc(liveUrl(x))}" aria-label="Enlace del directo"><div class="lv-ctl">${B("share", ic("share", 18) + "Compartir enlace", "primary")}${B("off", "Desactivar enlace", "danger")}</div></div></section>`;
   }
   /* Estadísticas en directo: eliges qué apuntar (robo, pérdida, tiro…) y tocas al jugador */
   function liveStats(m, x) {
@@ -13315,21 +14308,10 @@
   /* Guarda los datos del partido poco después del último toque (sin una petición por toque) */
   let lvStT = null;
   function liveStatSave(m) {
+    /* Se apunta ya en el móvil (v11.90) y se envía poco después; sin cobertura queda pendiente */
+    pendMarcaM(m, true);
     clearTimeout(lvStT);
-    lvStT = setTimeout(() => {
-      liveQ = liveQ
-        .then(async () => {
-          let r = await db
-            .from("futbol_personal_partidos")
-            .update({
-              participaciones: JSON.stringify(entries(m)),
-              alineacion: JSON.stringify(m.alineacion),
-            })
-            .eq("id", m.id);
-          if (r.error) note(r.error.message);
-        })
-        .catch((e) => note(e.message));
-    }, 400);
+    lvStT = setTimeout(() => pendPartido(m), 400);
   }
   /* ===== Ventanas de cambios (v11.11) =====
      Desde juvenil (fútbol 11) hay 3 ventanas de cambios por parte y en cada una
@@ -13584,10 +14566,23 @@
         desde: null,
         eventos: [],
       },
+      r;
+    try {
       r = await db.from("directos").insert(row).select();
+    } catch (e) {
+      r = { error: e };
+    }
     if (r.error) {
-      note(liveErr(r.error.message));
-      return null;
+      if (!redFallo(r.error)) {
+        note(liveErr(r.error.message));
+        return null;
+      }
+      /* Sin cobertura: el directo se crea en este móvil y se envía al volver la conexión */
+      x = liveRows[id] = { ...row, _nuevo: true, _offl: true, _seen: new Set() };
+      x._clk = liveClk(x);
+      pendMarcaD(x, true);
+      pendFalla(r.error);
+      return x;
     }
     x = liveRows[id] = (r.data && r.data[0]) || row;
     x._seen = new Set((Array.isArray(x.eventos) ? x.eventos : []).map((e) => e.id));
@@ -13678,9 +14673,18 @@
     window.scrollTo(0, 0);
   }
   /* Guarda en orden (una petición detrás de otra) para que no se pisen */
-  function liveSave(x, after) {
+  function liveSave(x, after, reenvio) {
+    /* Primero se apunta en el móvil (v11.90): sin cobertura se queda pendiente de enviar */
+    let sq = pendMarcaD(x, !reenvio);
     liveQ = liveQ
       .then(async () => {
+        /* Si lo último no llegó al servidor y el reloj está en marcha, se manda el tiempo ya jugado
+           y la hora de ahora (el servidor pone su hora al arrancar: si no, el reloj iría atrasado) */
+        if (x._offl && x.desde) {
+          let t = serverNow();
+          x.acum_ms = liveElapsed(x, t);
+          x.desde = new Date(t).toISOString();
+        }
         let datos = () => ({
             equipo: x.equipo,
             rival: x.rival,
@@ -13695,12 +14699,35 @@
           r,
           ch = [],
           env = null;
-        if (x.anotador) {
+        if (x._nuevo) {
+          /* Directo creado sin cobertura: ahora sí se crea en el servidor */
+          let w;
+          try {
+            w = await db
+              .from("directos")
+              .insert({ id: x.id, owner_id: x.owner_id || curUser, partido_id: x.partido_id, modalidad: x.modalidad, ...datos() })
+              .select();
+          } catch (e) {
+            w = { error: e };
+          }
+          if (w.error && !/duplicate|23505/i.test(String(w.error.code) + " " + w.error.message)) {
+            x._offl = true;
+            return pendFalla(w.error, liveErr(w.error.message));
+          }
+          x._nuevo = false;
+          if (!w.error) r = w;
+        }
+        if (x.anotador && !r) {
           /* Con anotador, otra persona también apunta goles: antes de guardar se juntan
              sus goles con los de aquí, y solo se guarda si nadie ha tocado nada entretanto */
           for (let i = 0; i < 3 && !r; i++) {
-            let q = await db.from("directos").select("*").eq("id", x.id),
-              s = q.data && q.data[0];
+            let q;
+            try {
+              q = await db.from("directos").select("*").eq("id", x.id);
+            } catch (e) {
+              q = { error: e };
+            }
+            let s = q.data && q.data[0];
             if (!s) break;
             ch = ch.concat(liveMerge(x, s));
             env = liveClk(x);
@@ -13712,9 +14739,18 @@
         }
         if (!r) {
           env = liveClk(x);
-          r = await db.from("directos").update(datos()).eq("id", x.id).select();
+          try {
+            r = await db.from("directos").update(datos()).eq("id", x.id).select();
+          } catch (e) {
+            r = { error: e };
+          }
         }
-        if (r.error) return note(liveErr(r.error.message));
+        if (r.error) {
+          x._offl = true;
+          return pendFalla(r.error, liveErr(r.error.message));
+        }
+        x._offl = false;
+        pendOk("d", x.partido_id, sq);
         let s = r.data && r.data[0];
         if (s) {
           liveSync(s);
@@ -13744,7 +14780,10 @@
         }
         if (after) await after();
       })
-      .catch((e) => note(e.message));
+      .catch((e) => {
+        x._offl = true;
+        pendFalla(e);
+      });
     return liveQ;
   }
   /* Junta los goles que ha apuntado el anotador (en el servidor) con lo de este móvil.
@@ -13922,14 +14961,21 @@
       let mins = calcMin(entries(m), mdList(al, "cambios"), mdList(al, "tarjetas"), (Number(x.parte_min) || 30) * 2);
       entries(m).forEach((z) => (z.minutes = Math.round(mins[z.id] || 0)));
     }
-    let r = await db
-      .from("futbol_personal_partidos")
-      .update({
-        participaciones: JSON.stringify(entries(m)),
-        alineacion: JSON.stringify(m.alineacion),
-      })
-      .eq("id", m.id);
-    if (r.error) note(r.error.message);
+    let sq = pendMarcaM(m),
+      r;
+    try {
+      r = await db
+        .from("futbol_personal_partidos")
+        .update({
+          participaciones: JSON.stringify(entries(m)),
+          alineacion: JSON.stringify(m.alineacion),
+        })
+        .eq("id", m.id);
+    } catch (e) {
+      r = { error: e };
+    }
+    if (r.error) pendFalla(r.error);
+    else pendOk("m", m.id, sq);
   }
   const livePause = (x) => {
       x.acum_ms = liveElapsed(x, serverNow());
@@ -14512,10 +15558,8 @@
       let k = e.target.id === "lvCap" ? "capitan" : "portero";
       if (e.target.value) m.alineacion[k] = e.target.value;
       else delete m.alineacion[k];
-      db.from("futbol_personal_partidos")
-        .update({ alineacion: JSON.stringify(m.alineacion) })
-        .eq("id", m.id)
-        .then((r) => r.error && note(r.error.message));
+      pendMarcaM(m, true);
+      pendPartido(m);
       render();
     }
     if (e.target.id === "lvVent") {
@@ -14523,10 +15567,8 @@
       if (!m) return;
       if (!m.alineacion || typeof m.alineacion !== "object") m.alineacion = {};
       m.alineacion.vent = e.target.checked ? VENT_N : 0;
-      db.from("futbol_personal_partidos")
-        .update({ alineacion: JSON.stringify(m.alineacion) })
-        .eq("id", m.id)
-        .then((r) => r.error && note(r.error.message));
+      pendMarcaM(m, true);
+      pendPartido(m);
       note(e.target.checked ? `Ventanas de cambios activadas: ${VENT_N} por parte.` : "Sin ventanas de cambios en este partido.", true);
       render();
     }
@@ -18968,6 +20010,11 @@
     $("login").classList.add("hidden");
     $("app").classList.remove("hidden");
     sesAviso(true);
+    /* v11.90: con la copia del móvil se puede seguir con el directo aunque no se haya podido cargar nada */
+    if (!appCargada && copiaUsa()) {
+      render();
+      directoReabre();
+    } else pendPinta();
     if (!sesTimer) sesTimer = setTimeout(sesRecupera, 1500);
   }
   window.addEventListener("online", () => sesPerdida && sesRecupera());
@@ -19063,7 +20110,11 @@
         setTimeout(() => {
           /* Vuelve la conexión: se guarda lo que se apuntó sin cobertura en el directo */
           let x = state.live && liveRows[state.live];
-          if (x) liveSave(x, () => liveMatch(x, null, 0));
+          if (state.deCopia) load().catch(() => {});
+          else {
+            if (x) liveSave(x, () => liveMatch(x, null, 0), true);
+            pendEnvia();
+          }
         }, 0);
     } else {
       let copia = sesCopia();

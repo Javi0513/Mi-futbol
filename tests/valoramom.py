@@ -1,4 +1,4 @@
-# v11.89: pedir la valoración de Google Play en un buen momento (partido ganado o resumen compartido), sin ser pesado
+# v11.92: pedir la valoración de Google Play en un buen momento (partido ganado o resumen compartido), sin ser pesado
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *
 import http.server,threading,functools,json,datetime,time
@@ -91,7 +91,7 @@ with sync_playwright() as p:
     check('el primer día de uso no pregunta',not sale(pg))
     pg.context.close()
     pg=abrir(b,{'dias':[AYER]},ua=IOS);guarda(pg)
-    check('v11.89: en iPhone, al ganar, pide la reseña en Trustpilot',sale(pg) and 'trustpilot.com' in (pg.locator('#info [data-valora=si]').get_attribute('href') or ''))
+    check('v11.92: en iPhone, al ganar, pide la reseña en Trustpilot',sale(pg) and 'trustpilot.com' in (pg.locator('#info [data-valora=si]').get_attribute('href') or ''))
     pg.context.close()
     D3=[(datetime.date.today()-datetime.timedelta(days=k)).isoformat() for k in (3,1)]
     pg=abrir(b,{'dias':D3,'ult':ahora-86400000})

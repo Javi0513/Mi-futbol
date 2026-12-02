@@ -3,7 +3,7 @@
      si no hay conexión, usa la copia guardada (la app abre sin internet).
    - Letras, iconos y librería: primero la copia guardada (no cambian).
    - Las llamadas a Supabase NO se tocan nunca. */
-const VERSION = "11.89";
+const VERSION = "11.92";
 const CACHE = "jv32-" + VERSION;
 const SHELL = [
   "./",
@@ -131,7 +131,7 @@ self.addEventListener("fetch", (e) => {
   }
 });
 
-/* v11.89: avisos al móvil (notificaciones push). El servidor manda {t: título, b: texto, u: enlace, g: etiqueta}.
+/* v11.88: avisos al móvil (notificaciones push). El servidor manda {t: título, b: texto, u: enlace, g: etiqueta}.
    Al tocar el aviso se abre (o se trae delante) la app en ese enlace. */
 self.addEventListener("push", (e) => {
   let d = {};
