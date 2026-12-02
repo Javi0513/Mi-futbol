@@ -768,6 +768,7 @@
     ).join("")}</div><p class="muted tr-pie">${S.F} goles a favor y ${S.C} en contra con minuto, en ${S.n} ${S.n === 1 ? "partido" : "partidos"} · 1ª parte ${gkPct(h1, S.F)} % de vuestros goles, 2ª parte ${S.F ? 100 - gkPct(h1, S.F) : 0} %. El último tramo de cada parte incluye el descuento.</p>${sinTxt}</section>`;
   }
   function render() {
+    if (valoraPend) valoraLuego();
     directoRecuerda();
     pendPinta();
     lvLocSync();
@@ -5156,6 +5157,7 @@
       m = rsFind(q[0]);
     if (!m) return;
     if (!envPuede("rj", rjId)) return e.preventDefault();
+    valoraMomento("resumen");
     if (k === "wa") return;
     if (k === "img") return rjImgExport(m, q[1]).catch((x) => note(x.message || String(x)));
     if (k === "share") {
@@ -5184,6 +5186,7 @@
       return;
     }
     if (!envPuede("rs", rsId)) return e.preventDefault();
+    valoraMomento("resumen");
     if (k === "wa") return;
     if (k === "img") return m && rsImgExport(m).catch((x) => note(x.message || String(x)));
     if (k === "share") {
@@ -10355,6 +10358,10 @@
     state.draft = null;
     state.editing = null;
     note("Partido, formación y posiciones guardados.", true);
+    {
+      let r = payload.alineacion && JSON.parse(payload.alineacion).resultado;
+      if (r && r.gf > r.gc) valoraMomento("victoria");
+    }
     await load();
     if (gid) peTrasGuardar(gid);
   }
@@ -11388,20 +11395,74 @@
       localStorage.setItem(VAL_KEY, JSON.stringify(v));
     } catch (e) {}
   }
+  /* v11.92: también se pide en un buen momento (partido ganado o resumen compartido), sin ser pesado:
+     como mucho una vez cada 14 días (VAL_GAP), nunca más de VAL_MAX veces en total, nunca si ya
+     valoró o dijo «No, gracias», y nunca encima de otra ventana, del Directo o de un partido a medias. */
+  const VAL_GAP = 14 * 864e5,
+    VAL_MAX = 4;
+  /* var: render() los mira y puede ejecutarse antes de llegar aquí */
+  var valoraPend = "",
+    valoraMot = "",
+    valoraT = 0;
+  function valoraPuede(v, dias) {
+    if (navigator.webdriver && !window.__probarValora) return false;
+    if (viendo) return false;
+    if (v.hecho || (v.veces || 0) >= VAL_MAX) return false;
+    if (v.otra && Date.now() < v.otra) return false;
+    if (v.ult && Date.now() < v.ult + VAL_GAP) return false;
+    return (v.dias || []).length >= dias && !!state.matches.length;
+  }
+  function valoraMuestra(mot) {
+    if ($("tut") || !$("info").classList.contains("hidden")) return false;
+    let v = valoraLee();
+    v.ult = Date.now();
+    v.veces = (v.veces || 0) + 1;
+    valoraGuarda(v);
+    valoraMot = mot || "";
+    /* que el aviso verde de «guardado» no tape los botones */
+    if ($("message").querySelector(".message.ok")) $("message").innerHTML = "";
+    showInfo("valora");
+    return true;
+  }
   function valoraRevisa() {
     if (navigator.webdriver && !window.__probarValora) return;
-    if (!/Android/i.test(navigator.userAgent || "") || viendo) return;
+    if (viendo) return;
     let v = valoraLee();
     if (v.hecho) return;
     let hoy = new Date().toISOString().slice(0, 10);
     v.dias = (v.dias || []).filter((d) => d !== hoy).concat(hoy).slice(-5);
     valoraGuarda(v);
-    if (v.dias.length < 3 || !state.matches.length) return;
-    if (v.otra && Date.now() < v.otra) return;
-    if ($("tut") || !$("info").classList.contains("hidden")) return;
-    showInfo("valora");
+    if (!valoraPuede(v, 3)) return;
+    valoraMuestra("");
   }
+  /* mot: "victoria" o "resumen". Se apunta y sale cuando el entrenador termina lo que está haciendo
+     (cierra el resumen, sale del Directo o vuelve de WhatsApp). Basta con 2 días de uso. */
+  function valoraMomento(mot) {
+    if (!valoraPuede(valoraLee(), 2)) return;
+    valoraPend = mot;
+    valoraLuego();
+  }
+  function valoraLuego() {
+    if (!valoraPend) return;
+    clearTimeout(valoraT);
+    valoraT = setTimeout(valoraTrata, 1200);
+  }
+  function valoraTrata() {
+    if (!valoraPend || document.hidden || state.live || state.draft || state.busy) return;
+    if ($("tut") || !$("info").classList.contains("hidden")) return;
+    let mot = valoraPend;
+    valoraPend = "";
+    if (valoraPuede(valoraLee(), 2)) valoraMuestra(mot);
+  }
+  document.addEventListener("visibilitychange", () => !document.hidden && valoraLuego());
+  if (window.MutationObserver)
+    new MutationObserver(() => $("info").classList.contains("hidden") && valoraLuego()).observe($("info"), { attributes: true, attributeFilter: ["class"] });
+  /* v11.92: en Android se valora en Google Play; en iPhone, iPad y ordenador (no hay app en la
+     App Store) se deja la reseña en Trustpilot */
+  const TRUSTPILOT = "https://es.trustpilot.com/evaluate/monetizaplus.com";
+  const valoraPlay = () => /Android/i.test(navigator.userAgent || "");
   function valoraUrl() {
+    if (!valoraPlay()) return TRUSTPILOT;
     let web = "https://play.google.com/store/apps/details?id=" + PLAY_ID;
     try {
       if (sessionStorage.getItem("mf_twa") === "1" || /^android-app:/.test(document.referrer))
@@ -11767,7 +11828,7 @@
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
         { texto: "<b>Dónde se paga:</b> el Pro y los packs de club se contratan en la web, en «Mi cuenta». Una vez contratado, el Pro funciona en todos tus dispositivos, también en la app de Android.", soloWeb: true },
-        "<b>Valorar la app</b>: en Android, cuando ya llevas unos días usándola, la app te pregunta una vez si quieres valorarla en Google Play. Puedes decir «Ahora no» (vuelve a preguntar en 2 semanas) o «No, gracias» (no vuelve a preguntar).",
+        "<b>Valorar la app</b>: la app te pregunta si quieres dejar tu reseña (en Android, en <b>Google Play</b>; en iPhone, iPad u ordenador, en <b>Trustpilot</b>) cuando ya llevas unos días usándola, o justo después de <b>ganar un partido</b> o de <b>compartir un resumen</b> (al terminar lo que estás haciendo, nunca en mitad del Directo). Como mucho una vez cada 2 semanas y unas pocas veces en total. Puedes decir «Ahora no» (vuelve a preguntar en 2 semanas) o «No, gracias» (no vuelve a preguntar).",
         "<b>Dispositivos</b>: en «Mi cuenta › Mis dispositivos» ves dónde tienes abierta la app y puedes quitar alguno. Al cerrar sesión, ese dispositivo deja su sitio libre. Si entras en un 4º dispositivo con el plan gratuito, la app te pide cerrar la sesión en otro.",
         { texto: "El plan Pro cuesta <b>39,99 € al año</b> (IVA incluido), unos 3,33 € al mes. Si prefieres pagar <b>mes a mes</b>, también puedes: <b>4,99 € al mes</b>, sin permanencia. Al año el mensual sale a 59,88 €, así que con el anual ahorras un 33 %. Se contrata y se cancela desde «Mi cuenta».", soloWeb: true },
         { texto: "<b>Cómo se paga:</b> en «Mi cuenta › Pasar a Pro» elige <b>«Pro anual»</b> o <b>«Pro mensual»</b>. Pagas con tarjeta en <b>Stripe</b>, de forma segura (nosotros nunca vemos tu tarjeta). Al volver a la app, el plan Pro se activa solo. El anual se renueva cada año y el mensual cada mes; en «Gestionar o cancelar mi suscripción» ves tus facturas, cambias la tarjeta o cancelas, y sigues con el Pro hasta el final del año o del mes pagado. Si un cobro mensual falla, Stripe lo reintenta unos días y, si no se paga, vuelves al plan gratuito sin perder nada.", soloWeb: true },
@@ -12692,8 +12753,10 @@
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
     } else if (k === "valora") {
-      t = "¿Nos ayudas?";
-      h = `<p>Mi Fútbol JV32 lo hace una sola persona y acaba de salir en <b>Google Play</b>. Si la app te está siendo útil, una <b>valoración</b> con un par de palabras ayuda muchísimo a que otros entrenadores la encuentren.</p><p class="muted">Tarda 10 segundos. Gracias.</p><div class="stack"><a class="primary" href="${esc(valoraUrl())}" target="_blank" rel="noopener" data-valora="si">Valorar en Google Play</a><button type="button" class="secondary" data-valora="luego">Ahora no</button><button type="button" class="secondary" data-valora="no">No, gracias</button></div>`;
+      let play = valoraPlay(),
+        donde = play ? "Google Play" : "Trustpilot";
+      t = valoraMot === "victoria" ? "¡Enhorabuena por la victoria! 🏆" : valoraMot === "resumen" ? "¡Resumen enviado! 📲" : "¿Nos echas una mano? 🙏";
+      h = `${valoraMot === "victoria" ? "<p>¡Qué buen partido! Si la app os ha ayudado a prepararlo y a llevarlo, nos haría muchísima ilusión que lo contaras.</p>" : valoraMot === "resumen" ? "<p>Así las familias y quien no tiene la app se enteran de cómo fue el partido.</p>" : ""}<p>Mi Fútbol JV32 lo hace <b>una sola persona</b>, con mucho cariño y pensando en entrenadores como tú. Tu opinión en <b>${donde}</b> es lo que más ayuda a que otros entrenadores la encuentren y a que la app siga creciendo.</p><p>${play ? "Toca las estrellas y, si te apetece, escribe un par de palabras" : "Elige las estrellas y escribe un par de palabras sobre la app"}: <b>no cuesta nada y se hace en 1 minuto</b>.</p><p class="muted">¡Gracias de corazón por hacernos el favor! 💚</p><div class="stack"><a class="primary" href="${esc(valoraUrl())}" target="_blank" rel="noopener" data-valora="si">⭐ Dejar mi reseña en ${donde}</a><button type="button" class="secondary" data-valora="luego">Ahora no</button><button type="button" class="secondary" data-valora="no">No, gracias</button></div>`;
     } else if (k === "codigo") {
       t = "Código promocional";
       h = codigoHtml();
@@ -15460,6 +15523,7 @@
       if (k === "end") {
         livePause(x);
         x.estado = "FIN";
+        if (x.gf > x.gc) valoraMomento("victoria");
       }
       if (k === "reopen") x.estado = "2T";
       if (k === "m-" || k === "m+") {
