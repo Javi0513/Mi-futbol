@@ -768,6 +768,7 @@
     ).join("")}</div><p class="muted tr-pie">${S.F} goles a favor y ${S.C} en contra con minuto, en ${S.n} ${S.n === 1 ? "partido" : "partidos"} · 1ª parte ${gkPct(h1, S.F)} % de vuestros goles, 2ª parte ${S.F ? 100 - gkPct(h1, S.F) : 0} %. El último tramo de cada parte incluye el descuento.</p>${sinTxt}</section>`;
   }
   function render() {
+    if (valoraPend) valoraLuego();
     directoRecuerda();
     pendPinta();
     lvLocSync();
@@ -2287,7 +2288,7 @@
       { n: "Goles por minutos", rows: T, w: [10, 12, 14, 11, 16, 13], nf: 1 },
     ];
   }
-  /* v11.92 iPhone/iPad: Safari solo abre «Compartir» justo después de un toque. Si preparar la imagen o el
+  /* v11.94 iPhone/iPad: Safari solo abre «Compartir» justo después de un toque. Si preparar la imagen o el
      archivo tarda (iPad o iPhone antiguos), Safari lo rechaza (NotAllowedError) y antes se descargaba a
      Archivos sin avisar. Ahora sale «✅ Ya está listo» con un botón para compartir con un toque nuevo. */
   const shIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -5197,6 +5198,7 @@
       m = rsFind(q[0]);
     if (!m) return;
     if (!envPuede("rj", rjId)) return e.preventDefault();
+    valoraMomento("resumen");
     if (k === "wa") return;
     if (k === "img") return rjImgExport(m, q[1]).catch((x) => note(x.message || String(x)));
     if (k === "share") {
@@ -5225,6 +5227,7 @@
       return;
     }
     if (!envPuede("rs", rsId)) return e.preventDefault();
+    valoraMomento("resumen");
     if (k === "wa") return;
     if (k === "img") return m && rsImgExport(m).catch((x) => note(x.message || String(x)));
     if (k === "share") {
@@ -5582,7 +5585,7 @@
   const pushIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const pushInstalada = () => !!((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true);
   const pushVale = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  /* v11.92 iPhone/iPad: por qué no se puede y qué hacer (instalada pero iOS antiguo, abierta desde otra app…) */
+  /* v11.94 iPhone/iPad: por qué no se puede y qué hacer (instalada pero iOS antiguo, abierta desde otra app…) */
   const pushIOSVer = () => {
     let m = /OS (\d+)_(\d+)/.exec(navigator.userAgent || "");
     return m && /iPhone|iPad|iPod/.test(navigator.userAgent) ? +m[1] + +m[2] / 100 : 0;
@@ -10403,6 +10406,10 @@
     state.draft = null;
     state.editing = null;
     note("Partido, formación y posiciones guardados.", true);
+    {
+      let r = payload.alineacion && JSON.parse(payload.alineacion).resultado;
+      if (r && r.gf > r.gc) valoraMomento("victoria");
+    }
     await load();
     if (gid) peTrasGuardar(gid);
   }
@@ -11436,20 +11443,74 @@
       localStorage.setItem(VAL_KEY, JSON.stringify(v));
     } catch (e) {}
   }
+  /* v11.92: también se pide en un buen momento (partido ganado o resumen compartido), sin ser pesado:
+     como mucho una vez cada 14 días (VAL_GAP), nunca más de VAL_MAX veces en total, nunca si ya
+     valoró o dijo «No, gracias», y nunca encima de otra ventana, del Directo o de un partido a medias. */
+  const VAL_GAP = 14 * 864e5,
+    VAL_MAX = 4;
+  /* var: render() los mira y puede ejecutarse antes de llegar aquí */
+  var valoraPend = "",
+    valoraMot = "",
+    valoraT = 0;
+  function valoraPuede(v, dias) {
+    if (navigator.webdriver && !window.__probarValora) return false;
+    if (viendo) return false;
+    if (v.hecho || (v.veces || 0) >= VAL_MAX) return false;
+    if (v.otra && Date.now() < v.otra) return false;
+    if (v.ult && Date.now() < v.ult + VAL_GAP) return false;
+    return (v.dias || []).length >= dias && !!state.matches.length;
+  }
+  function valoraMuestra(mot) {
+    if ($("tut") || !$("info").classList.contains("hidden")) return false;
+    let v = valoraLee();
+    v.ult = Date.now();
+    v.veces = (v.veces || 0) + 1;
+    valoraGuarda(v);
+    valoraMot = mot || "";
+    /* que el aviso verde de «guardado» no tape los botones */
+    if ($("message").querySelector(".message.ok")) $("message").innerHTML = "";
+    showInfo("valora");
+    return true;
+  }
   function valoraRevisa() {
     if (navigator.webdriver && !window.__probarValora) return;
-    if (!/Android/i.test(navigator.userAgent || "") || viendo) return;
+    if (viendo) return;
     let v = valoraLee();
     if (v.hecho) return;
     let hoy = new Date().toISOString().slice(0, 10);
     v.dias = (v.dias || []).filter((d) => d !== hoy).concat(hoy).slice(-5);
     valoraGuarda(v);
-    if (v.dias.length < 3 || !state.matches.length) return;
-    if (v.otra && Date.now() < v.otra) return;
-    if ($("tut") || !$("info").classList.contains("hidden")) return;
-    showInfo("valora");
+    if (!valoraPuede(v, 3)) return;
+    valoraMuestra("");
   }
+  /* mot: "victoria" o "resumen". Se apunta y sale cuando el entrenador termina lo que está haciendo
+     (cierra el resumen, sale del Directo o vuelve de WhatsApp). Basta con 2 días de uso. */
+  function valoraMomento(mot) {
+    if (!valoraPuede(valoraLee(), 2)) return;
+    valoraPend = mot;
+    valoraLuego();
+  }
+  function valoraLuego() {
+    if (!valoraPend) return;
+    clearTimeout(valoraT);
+    valoraT = setTimeout(valoraTrata, 1200);
+  }
+  function valoraTrata() {
+    if (!valoraPend || document.hidden || state.live || state.draft || state.busy) return;
+    if ($("tut") || !$("info").classList.contains("hidden")) return;
+    let mot = valoraPend;
+    valoraPend = "";
+    if (valoraPuede(valoraLee(), 2)) valoraMuestra(mot);
+  }
+  document.addEventListener("visibilitychange", () => !document.hidden && valoraLuego());
+  if (window.MutationObserver)
+    new MutationObserver(() => $("info").classList.contains("hidden") && valoraLuego()).observe($("info"), { attributes: true, attributeFilter: ["class"] });
+  /* v11.92: en Android se valora en Google Play; en iPhone, iPad y ordenador (no hay app en la
+     App Store) se deja la reseña en Trustpilot */
+  const TRUSTPILOT = "https://es.trustpilot.com/evaluate/monetizaplus.com";
+  const valoraPlay = () => /Android/i.test(navigator.userAgent || "");
   function valoraUrl() {
+    if (!valoraPlay()) return TRUSTPILOT;
     let web = "https://play.google.com/store/apps/details?id=" + PLAY_ID;
     try {
       if (sessionStorage.getItem("mf_twa") === "1" || /^android-app:/.test(document.referrer))
@@ -11475,7 +11536,7 @@
         "Arriba eliges la modalidad: <b>Fútbol 7</b>, <b>Fútbol 11</b> o <b>Fútbol sala</b>. Cada una tiene sus jugadores y partidos por separado.",
         "Añade a tus jugadores en <b>Plantilla</b> y luego crea tu primer partido en <b>Partidos</b>.",
         "Al abrir la app sale el <b>Inicio</b>: tu próximo partido con el botón «Empezar el Directo» (o «Volver al directo» si ya está en marcha), cómo va la temporada, accesos rápidos a todo, tus mejores jugadores, el próximo entreno con «Pasar lista» y la carga de la semana. Mientras empiezas, te marca los <b>primeros pasos</b> (nombre del equipo, 5 jugadores, primer partido y primer Directo), con lo que hace cada uno y «▶ Ver el tutorial». Mientras falte alguno, el botón «Inicio» de abajo lleva un número con los que quedan. «Ocultar» los quita; vuelven desde «Mi cuenta › Primeros pasos». Al terminarlos te sale «¡Tu equipo está listo!» con lo siguiente que puedes hacer. Si a los 3 días de registrarte aún no tienes ningún partido, te mandamos un correo (una sola vez) con un botón que te trae a estos pasos. Vuelves al Inicio con el botón «Inicio».",
-        "Cada vez que abres la app sale una animación de entrada de unos segundos. Tócala o pulsa «Saltar» si tienes prisa.",
+        "Cada vez que abres la app sale una animación de entrada muy corta (algo más de un segundo; en Navidad, con nieve). Si tienes prisa, tócala o pulsa «Saltar».",
         "Puedes volver a ver el tutorial de bienvenida en «Mi cuenta › Ver el tutorial».",
       ],
     },
@@ -11815,7 +11876,7 @@
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
         { texto: "<b>Dónde se paga:</b> el Pro y los packs de club se contratan en la web, en «Mi cuenta». Una vez contratado, el Pro funciona en todos tus dispositivos, también en la app de Android.", soloWeb: true },
-        "<b>Valorar la app</b>: en Android, cuando ya llevas unos días usándola, la app te pregunta una vez si quieres valorarla en Google Play. Puedes decir «Ahora no» (vuelve a preguntar en 2 semanas) o «No, gracias» (no vuelve a preguntar).",
+        "<b>Valorar la app</b>: la app te pregunta si quieres dejar tu reseña (en Android, en <b>Google Play</b>; en iPhone, iPad u ordenador, en <b>Trustpilot</b>) cuando ya llevas unos días usándola, o justo después de <b>ganar un partido</b> o de <b>compartir un resumen</b> (al terminar lo que estás haciendo, nunca en mitad del Directo). Como mucho una vez cada 2 semanas y unas pocas veces en total. Puedes decir «Ahora no» (vuelve a preguntar en 2 semanas) o «No, gracias» (no vuelve a preguntar).",
         "<b>Dispositivos</b>: en «Mi cuenta › Mis dispositivos» ves dónde tienes abierta la app y puedes quitar alguno. Al cerrar sesión, ese dispositivo deja su sitio libre. Si entras en un 4º dispositivo con el plan gratuito, la app te pide cerrar la sesión en otro.",
         { texto: "El plan Pro cuesta <b>39,99 € al año</b> (IVA incluido), unos 3,33 € al mes. Si prefieres pagar <b>mes a mes</b>, también puedes: <b>4,99 € al mes</b>, sin permanencia. Al año el mensual sale a 59,88 €, así que con el anual ahorras un 33 %. Se contrata y se cancela desde «Mi cuenta».", soloWeb: true },
         { texto: "<b>Cómo se paga:</b> en «Mi cuenta › Pasar a Pro» elige <b>«Pro anual»</b> o <b>«Pro mensual»</b>. Pagas con tarjeta en <b>Stripe</b>, de forma segura (nosotros nunca vemos tu tarjeta). Al volver a la app, el plan Pro se activa solo. El anual se renueva cada año y el mensual cada mes; en «Gestionar o cancelar mi suscripción» ves tus facturas, cambias la tarjeta o cancelas, y sigues con el Pro hasta el final del año o del mes pagado. Si un cobro mensual falla, Stripe lo reintenta unos días y, si no se paga, vuelves al plan gratuito sin perder nada.", soloWeb: true },
@@ -12752,8 +12813,10 @@
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
     } else if (k === "valora") {
-      t = "¿Nos ayudas?";
-      h = `<p>Mi Fútbol JV32 lo hace una sola persona y acaba de salir en <b>Google Play</b>. Si la app te está siendo útil, una <b>valoración</b> con un par de palabras ayuda muchísimo a que otros entrenadores la encuentren.</p><p class="muted">Tarda 10 segundos. Gracias.</p><div class="stack"><a class="primary" href="${esc(valoraUrl())}" target="_blank" rel="noopener" data-valora="si">Valorar en Google Play</a><button type="button" class="secondary" data-valora="luego">Ahora no</button><button type="button" class="secondary" data-valora="no">No, gracias</button></div>`;
+      let play = valoraPlay(),
+        donde = play ? "Google Play" : "Trustpilot";
+      t = valoraMot === "victoria" ? "¡Enhorabuena por la victoria! 🏆" : valoraMot === "resumen" ? "¡Resumen enviado! 📲" : "¿Nos echas una mano? 🙏";
+      h = `${valoraMot === "victoria" ? "<p>¡Qué buen partido! Si la app os ha ayudado a prepararlo y a llevarlo, nos haría muchísima ilusión que lo contaras.</p>" : valoraMot === "resumen" ? "<p>Así las familias y quien no tiene la app se enteran de cómo fue el partido.</p>" : ""}<p>Mi Fútbol JV32 lo hace <b>una sola persona</b>, con mucho cariño y pensando en entrenadores como tú. Tu opinión en <b>${donde}</b> es lo que más ayuda a que otros entrenadores la encuentren y a que la app siga creciendo.</p><p>${play ? "Toca las estrellas y, si te apetece, escribe un par de palabras" : "Elige las estrellas y escribe un par de palabras sobre la app"}: <b>no cuesta nada y se hace en 1 minuto</b>.</p><p class="muted">¡Gracias de corazón por hacernos el favor! 💚</p><div class="stack"><a class="primary" href="${esc(valoraUrl())}" target="_blank" rel="noopener" data-valora="si">⭐ Dejar mi reseña en ${donde}</a><button type="button" class="secondary" data-valora="luego">Ahora no</button><button type="button" class="secondary" data-valora="no">No, gracias</button></div>`;
     } else if (k === "codigo") {
       t = "Código promocional";
       h = codigoHtml();
@@ -15520,6 +15583,7 @@
       if (k === "end") {
         livePause(x);
         x.estado = "FIN";
+        if (x.gf > x.gc) valoraMomento("victoria");
       }
       if (k === "reopen") x.estado = "2T";
       if (k === "m-" || k === "m+") {
@@ -20036,12 +20100,20 @@
     $("app").classList.add("hidden");
     if (amode === "newpass" && !recovering) setAm("login");
   }
-  /* ===== Animación de entrada (v11.36) =====
-     Se dibuja el campo, entra el balón, aparece el logo y lo que hace la app; después sale el acceso o la app.
-     v11.37: sale al abrir la app aunque ya hayas iniciado sesión (en el iPhone casi nadie ve el acceso)
-     y antes del «Actualizando…», que espera a que termine. Una vez cada vez que se abre; se salta tocando.
-     APP_CONFIG.noIntro la quita. Devuelve true si se está viendo; despues() se llama al acabar. */
+  /* ===== Animación de entrada (v11.36, rápida desde v11.93) =====
+     v11.93: dura poco más de 1 segundo (antes ~3,7 s y casi todos la saltaban). Logo, nombre y lo que hace la app a la vez.
+     Navidad: mientras la fecha sea anterior o igual a APP_CONFIG.navidadHasta ('AAAA-MM-DD', en config.js) sale la versión
+     navideña (nieve, gorro y «¡Feliz Navidad!»). Pasada esa fecha, o quitando esa línea, vuelve sola la intro rápida normal.
+     Una vez cada vez que se abre; se salta tocando. APP_CONFIG.noIntro la quita. Devuelve true si se está viendo. */
   let introHecha = false;
+  function introNavidad() {
+    if (window.__probarNavidad != null) return !!window.__probarNavidad;
+    let h = c.navidadHasta;
+    if (!h) return false;
+    let d = new Date(),
+      hoy = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    return hoy <= String(h);
+  }
   function introPlay(despues) {
     if (introHecha) return false;
     introHecha = true;
@@ -20051,16 +20123,24 @@
       sessionStorage.setItem("mf_intro", "1");
     } catch (e) {}
     let corta = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches,
+      nav = introNavidad(),
       d = document.createElement("div"),
-      tit = "MI FÚTBOL",
-      F = ["Directo", "Pizarra", "Entrenos", "Estadísticas"];
+      F = ["Directo", "Pizarra", "Entrenos", "Estadísticas"],
+      nieve = "";
+    if (nav && !corta)
+      for (let i = 0; i < 18; i++)
+        nieve += `<i style="left:${((i * 37) % 100) + 1}%;animation-delay:${(-((i * 0.29) % 1.4)).toFixed(2)}s;animation-duration:${(1.5 + (i % 4) * 0.25).toFixed(2)}s;width:${3 + (i % 3) * 2}px;height:${3 + (i % 3) * 2}px"></i>`;
     d.id = "intro";
-    d.className = corta ? "corta" : "";
+    d.className = (corta ? "corta" : "") + (nav ? " navidad" : "");
     d.setAttribute("role", "img");
-    d.setAttribute("aria-label", "Mi Fútbol JV32");
-    d.innerHTML = `<svg class="in-campo" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path class="in-l" d="M16 16H184V284H16Z" pathLength="1"/><path class="in-l" d="M16 150H184" pathLength="1"/><path class="in-l" d="M100 120a30 30 0 1 1 0 60a30 30 0 1 1 0-60" pathLength="1"/><path class="in-l" d="M56 16v44h88V16" pathLength="1"/><path class="in-l" d="M56 284v-44h88v44" pathLength="1"/><path class="in-l" d="M80 16v16h40V16" pathLength="1"/><path class="in-l" d="M80 284v-16h40v16" pathLength="1"/></g></svg><div class="in-c"><div class="in-logo"><svg class="in-balon" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#fff"/><path d="M20 11l6.5 4.7-2.5 7.6h-8l-2.5-7.6z" fill="#0b1a12"/><g stroke="#0b1a12" stroke-width="1.6" fill="none"><path d="M20 11V3M26.5 15.7l7-3M24 23.3l5 6.5M16 23.3l-5 6.5M13.5 15.7l-7-3"/></g></svg><span class="mark xl in-mark" role="img" aria-label="Logo JV32"></span></div><h1 class="in-t" aria-hidden="true">${[...tit]
-      .map((ch, i) => `<span style="animation-delay:${(1.45 + i * 0.045).toFixed(2)}s">${ch === " " ? "&nbsp;" : ch}</span>`)
-      .join("")}&nbsp;<i style="animation-delay:1.95s">JV32</i></h1><p class="in-f">${F.map((x, i) => `<span style="animation-delay:${(2.15 + i * 0.22).toFixed(2)}s">${x}</span>`).join("<b>·</b>")}</p></div><div class="in-bar"><i></i></div><button type="button" class="in-skip">Saltar</button>`;
+    d.setAttribute("aria-label", nav ? "Mi Fútbol JV32 · ¡Feliz Navidad!" : "Mi Fútbol JV32");
+    d.innerHTML = `${nav ? `<div class="in-nieve" aria-hidden="true">${nieve}</div>` : ""}<div class="in-c"><div class="in-logo"><span class="mark xl in-mark" role="img" aria-label="Logo JV32"></span>${
+      nav
+        ? '<svg class="in-gorro" viewBox="0 0 64 52" aria-hidden="true"><path d="M8 40C14 18 30 4 50 8c6 1 9 6 8 12-4-4-9-5-13-3-6 4-8 14-9 23z" fill="#d62839"/><path d="M50 8c6 1 9 6 8 12" fill="none" stroke="#a81d2c" stroke-width="2"/><rect x="2" y="36" width="40" height="11" rx="5.5" fill="#fff"/><circle cx="58" cy="22" r="6" fill="#fff"/></svg>'
+        : ""
+    }</div><h1 class="in-t" aria-hidden="true">MI FÚTBOL <i>JV32</i></h1>${
+      nav ? '<p class="in-nav" aria-hidden="true">🎄 ¡Feliz Navidad! 🎄</p>' : ""
+    }<p class="in-f">${F.join("<b>·</b>")}</p></div><button type="button" class="in-skip">Saltar</button>`;
     document.body.appendChild(d);
     document.body.classList.add("intro-on");
     let fin = () => {
@@ -20068,12 +20148,12 @@
       d.classList.add("fuera");
       document.body.classList.remove("intro-on");
       $("login").classList.add("login-in");
-      setTimeout(() => d.remove(), 600);
-      setTimeout(() => $("login").classList.remove("login-in"), 1400);
-      if (despues) setTimeout(despues, 300);
+      setTimeout(() => d.remove(), 320);
+      setTimeout(() => $("login").classList.remove("login-in"), 1000);
+      if (despues) setTimeout(despues, 150);
     };
     d.addEventListener("click", fin);
-    setTimeout(fin, corta ? 1300 : 3700);
+    setTimeout(fin, corta ? 600 : nav ? 1500 : 1200);
     return true;
   }
   db.auth.onAuthStateChange((event, session) => {

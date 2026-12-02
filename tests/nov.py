@@ -59,7 +59,7 @@ with sync_playwright() as p:
     check('y las de la v11.45 (campo desde la federación)',all(tiene(body,x) for x in de('11.45')))
     check('y las de la v11.48 (si te llaman no se corta nada)',all(w in body for w in ('Si te llaman, no se corta nada','Cámara o sonido en pausa','No molestar')))
     check('y las de la v11.49 (mapa de calor después del partido)',all(w in body for w in ('Mapa de calor también después del partido','Dónde fue cada acción','2 partidos al mes')))
-    check('v11.92: todo revisado para iPhone y iPad',all(w in body for w in ('Todo revisado para iPhone y iPad','Ya está listo','iOS anterior a 16.4','En iPhone y iPad')))
+    check('v11.94: todo revisado para iPhone y iPad',all(w in body for w in ('Todo revisado para iPhone y iPad','Ya está listo','iOS anterior a 16.4','En iPhone y iPad')))
     check('v11.91: informe de temporada en PDF con su tutorial',all(w in body for w in ('Informe de temporada en PDF','Estadísticas','asistencia a los entrenos','1 informe')) and pg.locator('#infoBody [data-ftut=informe]').count()>=1)
     check('v11.90: primeros pasos más fáciles y correo a los 3 días',all(w in body for w in ('Primeros pasos más fáciles','Ver el tutorial','Ocultar','Tu equipo está listo','a los 3 días')))
     check('v11.89: el Directo funciona sin cobertura',all(w in body for w in ('funciona sin cobertura','pendientes de enviar','Todo enviado','Enviar ahora')))
