@@ -3652,14 +3652,14 @@
   });
   /* --- Límites del plan gratuito (v11.4) ---
      Lo nuevo tiene un tope en el plan gratuito y es ilimitado con el plan Pro. */
-  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3 };
+  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4 };
   /* Con Pro no hay tope de pasos: este es solo de seguridad (la pizarra se guarda en el móvil) */
   const PASOS_MAX = 200;
   const esPro = () => plan === "pro";
   function proLimite(txt) {
     ciOpen(
       "Plan Pro",
-      `<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${clubLinkBtn()}</div>`,
+      `<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${clubLinkBtn()}</div>`,
     );
     $("infoBody").scrollTop = 0;
     return false;
@@ -4819,6 +4819,7 @@
       }),
       videos: espVids(e),
       pideEsf: !e || !e.datos || e.datos.pideEsf !== false,
+      avisos: !e || !e.datos || e.datos.avisos !== false,
       ...(espEsfOn(e) ? { esf: espEsfLista() } : {}),
       ...(state.cgOk && e && e.codigo_pf ? { cg: espCgDatos() } : {}),
     };
@@ -4871,11 +4872,12 @@
         `<p>Un enlace para el grupo de WhatsApp de <b>${esc(teamName())}</b>. Los jugadores lo abren <b>sin crearse cuenta</b>, eligen su nombre y ven:</p><ul class="esp-ul"><li>📋 La <b>convocatoria</b> del próximo partido (hora, citación y lugar)</li><li>🏃 Los <b>próximos entrenos</b> con la hora y qué se va a trabajar</li><li>🎬 Los <b>vídeos de las jugadas</b>, para repasarlas antes del partido</li></ul><p>Y en cada entreno y partido pueden decir <b>«Voy»</b> o <b>«No puedo ir»</b> con el motivo. Tú lo ves aquí, en el entreno y en la convocatoria.</p>${esPro() ? "" : `<p class="muted lim-q">Plan gratuito: el próximo partido, los ${LIM.espTr} próximos entrenos y ${LIM.espVid} vídeos. Con Pro, ilimitado.</p>`}<div class="stack"><button type="button" class="primary" data-esp="crear">${ic("link", 20)}Crear el enlace del equipo</button></div>`,
       );
     await espResp();
+    await pushResumen();
     let V = espVids(e),
       wa = "https://wa.me/?text=" + encodeURIComponent(espTextoWa(e));
     ciOpen(
       "Enlace del equipo",
-      `<p class="muted">Compártelo en el grupo de <b>${esc(teamName())}</b>. Se pone al día solo cada vez que cambias la convocatoria o los entrenos.</p><input class="esp-url" readonly value="${esc(espUrl(e))}" aria-label="Enlace del equipo"><div class="stack"><a class="primary" href="${wa}" target="_blank" rel="noopener">${ic("share", 20)}Enviar por WhatsApp</a><button type="button" class="secondary" data-esp="copiar">Copiar el enlace</button><a class="secondary" href="${esc(espUrl(e))}" target="_blank" rel="noopener">${ic("eye", 20)}Ver lo que ven los jugadores</a></div>${esPro() ? "" : `<p class="muted lim-q">Plan gratuito: los jugadores ven el próximo partido y los ${LIM.espTr} próximos entrenos, y puedes compartir ${LIM.espVid} vídeos. Con Pro, todos los entrenos y vídeos ilimitados.</p>`}<h3 class="ci-h3">Quién va y quién no puede</h3><div class="esp-av">${espAvisosHtml(e)}</div>${espEsfHtml(e)}<h3 class="ci-h3">Vídeos de jugadas para el equipo</h3><p class="muted">Sube el vídeo de una jugada (por ejemplo, la que preparas en el ordenador) y los jugadores la ven desde el enlace. Máximo ${ESP_VID_MB} MB cada uno. Se borran solos a los ${ESP_VID_DIAS} días.</p><label class="primary vj-up">${ic("plus", 20)}Subir un vídeo<input type="file" accept="video/*" data-espf hidden></label>${
+      `<p class="muted">Compártelo en el grupo de <b>${esc(teamName())}</b>. Se pone al día solo cada vez que cambias la convocatoria o los entrenos.</p><input class="esp-url" readonly value="${esc(espUrl(e))}" aria-label="Enlace del equipo"><div class="stack"><a class="primary" href="${wa}" target="_blank" rel="noopener">${ic("share", 20)}Enviar por WhatsApp</a><button type="button" class="secondary" data-esp="copiar">Copiar el enlace</button><a class="secondary" href="${esc(espUrl(e))}" target="_blank" rel="noopener">${ic("eye", 20)}Ver lo que ven los jugadores</a></div>${esPro() ? "" : `<p class="muted lim-q">Plan gratuito: los jugadores ven el próximo partido y los ${LIM.espTr} próximos entrenos, y puedes compartir ${LIM.espVid} vídeos. Con Pro, todos los entrenos y vídeos ilimitados.</p>`}<h3 class="ci-h3">Quién va y quién no puede</h3><div class="esp-av">${espAvisosHtml(e)}</div>${espPushHtml(e)}${espEsfHtml(e)}<h3 class="ci-h3">Vídeos de jugadas para el equipo</h3><p class="muted">Sube el vídeo de una jugada (por ejemplo, la que preparas en el ordenador) y los jugadores la ven desde el enlace. Máximo ${ESP_VID_MB} MB cada uno. Se borran solos a los ${ESP_VID_DIAS} días.</p><label class="primary vj-up">${ic("plus", 20)}Subir un vídeo<input type="file" accept="video/*" data-espf hidden></label>${
         V.length
           ? `<div class="vj-list">${V.map(
               (v) =>
@@ -4886,6 +4888,156 @@
     );
     $("infoBody").scrollTop = 0;
   }
+  /* --- Avisos al móvil (v11.88, supabase-push.sql + función «push-avisos») ---
+     Notificaciones push. Jugadores y familias las activan en el enlace del equipo (convocatoria,
+     empieza el directo y, con Pro, el recordatorio de la tarde antes) o en el enlace del directo
+     (empieza el partido). El entrenador (Pro) las activa en «Mi cuenta › Avisos en este móvil»:
+     quién va y quién no puede, y entreno o partido mañana. Qué se manda lo decide el servidor;
+     el plan gratuito tiene LIM.push avisos al mes a jugadores y familias. */
+  let pushRes = null,
+    pushResOk = false;
+  const pushIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const pushInstalada = () => !!((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true);
+  const pushVale = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  function pushB64(s) {
+    s = String(s).replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    let t = atob(s),
+      b = new Uint8Array(t.length);
+    for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i);
+    return b;
+  }
+  async function pushReg() {
+    let r = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register("sw.js"));
+    if (r.active) return r;
+    return Promise.race([navigator.serviceWorker.ready, new Promise((ok, ko) => setTimeout(() => ko(new Error("el navegador no ha preparado la app; recarga la página")), 15000))]);
+  }
+  async function pushSus(crear) {
+    let reg = await pushReg(),
+      s = await reg.pushManager.getSubscription();
+    if (s || !crear) return s;
+    let k = await db.rpc("push_clave_publica");
+    if (k.error || !k.data) throw new Error("los avisos se están activando en el servidor. Prueba en un rato");
+    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushB64(k.data) });
+  }
+  /* Qué avisos tiene este móvil: [{tipo, ref, j}] */
+  async function pushMios() {
+    if (!pushVale() || Notification.permission !== "granted") return [];
+    try {
+      let s = await pushSus(false);
+      if (!s) return [];
+      let r = await db.rpc("push_mios", { p_endpoint: s.endpoint });
+      return r.error || !Array.isArray(r.data) ? [] : r.data;
+    } catch (e) {
+      return [];
+    }
+  }
+  const pushTiene = (L, tipo, ref) => L.some((x) => x.tipo === tipo && x.ref === ref);
+  /* Pide el permiso (tiene que ser lo primero tras el toque, por Safari) y apunta este móvil */
+  async function pushActivar(tipo, ref, jug, callado) {
+    if (!pushVale()) {
+      note(pushIOS() && !pushInstalada() ? "En iPhone y iPad, primero añade esta página a la pantalla de inicio y ábrela desde el icono." : "Este navegador no permite avisos. Prueba con Chrome o con Safari actualizado.");
+      return false;
+    }
+    let p = Notification.permission;
+    if (p !== "granted") p = await Notification.requestPermission();
+    if (p !== "granted") {
+      note(p === "denied" ? "Has bloqueado los avisos de esta web. Actívalos en los ajustes del navegador (Notificaciones) y vuelve a probar." : "No se han activado los avisos.");
+      return false;
+    }
+    try {
+      let j = (await pushSus(true)).toJSON(),
+        r = await db.rpc("push_alta", { p_tipo: tipo, p_ref: ref, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_jugador: jug || "" });
+      if (r.error) throw new Error(r.error.message);
+      if (!callado) note("🔔 Avisos activados en este móvil.", true);
+      return true;
+    } catch (e) {
+      note("No se pudieron activar los avisos: " + (e.message || e));
+      return false;
+    }
+  }
+  async function pushQuitar(tipo, ref) {
+    try {
+      let s = await pushSus(false);
+      if (!s) return true;
+      let r = await db.rpc("push_baja", { p_endpoint: s.endpoint, p_tipo: tipo, p_ref: ref });
+      if (r.error) throw new Error(r.error.message);
+      let q = await db.rpc("push_mios", { p_endpoint: s.endpoint });
+      if (!q.error && Array.isArray(q.data) && !q.data.length) await s.unsubscribe().catch(() => {});
+      note("Avisos quitados de este móvil.", true);
+      return true;
+    } catch (e) {
+      note("No se pudieron quitar los avisos: " + (e.message || e));
+      return false;
+    }
+  }
+  /* Caja «Avisos en el móvil». on: true/false; null = aún no se sabe */
+  function pushCaja(on, txtOff, txtOn) {
+    let h = (cls, t, p, b) => `<div class="push-box${cls}"><b>${t}</b><p class="muted">${p}</p>${b || ""}</div>`;
+    if (!pushVale())
+      return pushIOS() && !pushInstalada()
+        ? h(
+            "",
+            "🔔 Avisos en el móvil",
+            `${txtOff}</p><p class="muted push-ios">En <b>iPhone y iPad</b> los avisos llegan si añades esta página a la pantalla de inicio: toca <b>Compartir</b> (el cuadrado con la flecha ⬆️) › <b>«Añadir a pantalla de inicio»</b>. Ábrela desde el icono nuevo y pulsa aquí «Activar avisos». Hace falta iOS 16.4 o más.`,
+          )
+        : h("", "🔔 Avisos en el móvil", "Este navegador no permite avisos. Ábrelo con Chrome (Android u ordenador) o, en iPhone, con Safari añadido a la pantalla de inicio.");
+    if (Notification.permission === "denied")
+      return h("", "🔕 Avisos bloqueados", "Has bloqueado los avisos de esta web en este móvil. Para recibirlos, actívalos en los ajustes del navegador (Configuración del sitio › Notificaciones) y recarga la página.");
+    if (on === null) return h("", "🔔 Avisos en el móvil", "Comprobando…");
+    return on
+      ? h(" on", "🔔 Avisos activados en este móvil", txtOn, '<button type="button" class="linkbtn" data-push="off">Quitar los avisos de este móvil</button>')
+      : h("", "🔔 ¿Te avisamos al móvil?", txtOff, `<button type="button" class="primary small" data-push="on">🔔 Activar avisos</button>`);
+  }
+  /* Para el entrenador: móviles con avisos en cada enlace y avisos gastados este mes */
+  async function pushResumen() {
+    let r;
+    try {
+      r = await db.rpc("push_resumen");
+    } catch (e) {
+      r = { error: e };
+    }
+    pushResOk = !r.error && r.data && typeof r.data === "object";
+    pushRes = pushResOk ? r.data : null;
+    return pushRes;
+  }
+  const pushUsadosTxt = () =>
+    pushRes ? (esPro() ? "Con Pro los avisos no tienen límite." : `Plan gratuito: <b>${Math.min(pushRes.usados || 0, LIM.push)} de ${LIM.push}</b> avisos usados este mes (convocatorias y directos). Con Pro, sin límite y también el recordatorio de la tarde antes.`) : "";
+  /* Bloque dentro de «Enlace del equipo» */
+  function espPushHtml(e) {
+    let h = `<h3 class="ci-h3">🔔 Avisos al móvil</h3>`;
+    if (!pushResOk) return h + '<p class="muted">Los avisos al móvil se están activando en el servidor. Vuelve a mirar en un rato.</p>';
+    let n = (pushRes.equipos || {})[e.id] || 0,
+      on = !e.datos || e.datos.avisos !== false;
+    h += `<label class="chk esp-push"><input type="checkbox" data-esp="avisos"${on ? " checked" : ""}><span>Mandar <b>avisos al móvil</b> a los jugadores y familias que los activen en el enlace</span></label>`;
+    if (!on) return h + '<p class="muted">Ahora no les llega ningún aviso. Pueden seguir mirando el enlace.</p>';
+    h += `<p class="muted">Les llega un aviso cuando publicas o cambias la <b>convocatoria</b> (a cada uno le dice si está convocado) y cuando <b>empieza el partido en directo</b>${esPro() ? ", y la <b>tarde antes</b> de cada entreno o partido" : ""}. Lo activan ellos en el enlace con «🔔 Activar avisos».</p><p class="push-n">📱 <b>${n}</b> ${n === 1 ? "móvil tiene" : "móviles tienen"} los avisos activados</p><p class="muted lim-q">${pushUsadosTxt()}</p>`;
+    return h;
+  }
+  /* «Mi cuenta › Avisos en este móvil» (entrenador) */
+  async function pushPanel() {
+    ciOpen("Avisos en este móvil", '<p class="muted">Cargando…</p>');
+    await pushResumen();
+    let mios = await pushMios(),
+      on = pushTiene(mios, "entrenador", curUser),
+      h = `<p>Te avisamos al móvil aunque tengas la app cerrada:</p><ul class="esp-ul"><li>📣 Cuando un jugador dice en el enlace del equipo si <b>va o no puede ir</b> (con el motivo)</li><li>⏰ La <b>tarde antes</b> de cada entreno o partido (a las 18:00)</li></ul>`;
+    if (!pushResOk) h += '<p class="muted">Los avisos al móvil se están activando en el servidor. Vuelve a mirar en un rato.</p>';
+    else if (!esPro() && !on)
+      h += `<p class="muted lim-q">Los avisos para ti son del <b>plan Pro</b>. En el plan gratuito, tus jugadores y familias reciben ${LIM.push} avisos al mes (convocatorias y directos) desde el enlace del equipo.</p><div class="stack"><button type="button" class="primary" data-info="pro">Pasar a Pro</button></div>`;
+    else h += pushCaja(on, "Actívalos en cada móvil o tablet donde uses la app.", "Te llegarán aquí. Si usas la app en otro móvil, actívalos también allí.");
+    h += `<h3 class="ci-h3">Avisos a tus jugadores y familias</h3><p class="muted">Se activan en el <b>enlace del equipo</b> (Plantilla › Enlace del equipo): ellos pulsan «🔔 Activar avisos» y les llega la convocatoria, cuándo empieza el directo${esPro() ? " y el recordatorio de la tarde antes" : ""}.</p>${pushResOk ? `<p class="muted lim-q">${pushUsadosTxt()}</p>` : ""}${pushIOS() && !pushInstalada() ? '<p class="muted push-ios">En iPhone y iPad los avisos solo llegan con la app añadida a la pantalla de inicio (iOS 16.4 o más).</p>' : ""}`;
+    ciOpen("Avisos en este móvil", h);
+    $("infoBody").scrollTop = 0;
+  }
+  document.addEventListener("click", async (e) => {
+    let b = e.target.closest("#info [data-push]");
+    if (!b || !curUser) return;
+    b.disabled = true;
+    if (b.dataset.push === "on") await pushActivar("entrenador", curUser);
+    else await pushQuitar("entrenador", curUser);
+    b.disabled = false;
+    if (!$("info").classList.contains("hidden") && $("infoTitle").textContent === "Avisos en este móvil") pushPanel();
+  });
   /* v11.6: esfuerzo que anotan los jugadores y enlace para el preparador físico */
   function espEsfHtml(e) {
     if (!state.cgOk) return "";
@@ -4986,6 +5138,15 @@
       let y = $("infoBody").scrollTop;
       espAbre().then(() => ($("infoBody").scrollTop = y));
       return note(b.checked ? "Listo: los jugadores podrán anotar su esfuerzo en el enlace." : "Ya no se pide el esfuerzo en el enlace.", true);
+    }
+    if (k === "avisos") {
+      if (viendo) return note(SOLO_VER);
+      e.datos = { ...(e.datos || {}), avisos: !!b.checked };
+      delete espPub[e.id];
+      await espSube(e);
+      let y = $("infoBody").scrollTop;
+      espAbre().then(() => ($("infoBody").scrollTop = y));
+      return note(b.checked ? "Listo: les llegarán los avisos al móvil." : "Ya no se mandan avisos al móvil a este equipo.", true);
     }
     if (k === "pf-crear" || k === "pf-quitar") {
       if (viendo) return note(SOLO_VER);
@@ -10296,7 +10457,7 @@
     if (k === "privacy")
       return [
         "Política de privacidad",
-        `<p>Última actualización: noviembre de 2026.</p><h3>Quién es el responsable</h3><p>${id}. Contacto: ${ct}.</p><h3>Qué datos tratamos</h3><p>Tu email y contraseña (la contraseña se guarda cifrada), tu foto de perfil y tu nombre si decides ponerlos, y el contenido que introduces: jugadores (nombre y foto opcional), partidos, alineaciones, resultados y estadísticas. Los dibujos de la pizarra se guardan en tu dispositivo y, si usas «Mis jugadas» en la pizarra, también en tu cuenta. Si creas el <b>enlace del equipo</b>, quien tenga ese enlace ve el nombre del equipo, el nombre y dorsal de los jugadores, la convocatoria, los próximos entrenos y los vídeos que compartas; las respuestas «Voy» / «No puedo ir» y su motivo se guardan en tu cuenta (el motivo solo lo ves tú) y se borran a los 120 días. Si pides el esfuerzo, el número del 1 al 10 que anota cada jugador se guarda igual (120 días) y solo lo ves tú y, si creas su enlace, el preparador físico; los demás solo ven que ya lo ha anotado. Quien tenga el <b>enlace del preparador físico</b> ve el nombre y dorsal de los jugadores, su esfuerzo y su carga física (minutos × esfuerzo), sin poder cambiar nada. Puedes desactivar los enlaces cuando quieras.</p><h3>Para qué y con qué base</h3><p>Solo para darte el servicio de la app (art. 6.1.b RGPD, ejecución del contrato). No hacemos publicidad, no vendemos datos ni elaboramos perfiles.</p><h3>Con quién se comparten</h3><p>Con nuestros proveedores técnicos: <b>Supabase</b> (base de datos y autenticación, servidores en la Unión Europea), <b>GitHub Pages</b> (alojamiento de la web), <b>Resend</b> (envío de correo) y <b>Stripe</b> (cobro del plan Pro: los datos de la tarjeta los trata Stripe directamente, nosotros nunca los vemos).${c.turnstileSiteKey ? " Y <b>Cloudflare</b> (verificación anti-robots)." : ""} No se ceden datos a otros terceros salvo obligación legal.</p><h3>Lista de avisos del plan Pro</h3><p>Si pulsas «Avísame cuando esté disponible», guardamos tu email en una lista para avisarte una sola vez cuando el plan Pro esté disponible. Puedes pedirnos que te quitemos cuando quieras; se borra también si eliminas tu cuenta.</p><h3>Plan para clubes</h3><p>Si te unes a un club con su código, el encargado del club ve tu email y la fecha en que te uniste, para poder gestionar las plazas. Si pones tu foto de perfil y tu nombre en «Mi cuenta», además de ti solo los ve el supervisor del club, para saber de quién es cada cuenta; puedes quitarlos cuando quieras. El escudo que sube el encargado lo ven todos los entrenadores del club. Los demás entrenadores del club no ven nada tuyo. Solo si lo aceptas (al unirte o después, en «Mi cuenta › Plan para clubes»), el <b>supervisor del club</b> (el encargado y las personas del club que él nombre supervisoras) puede <b>ver, sin poder cambiarlos</b>, tus equipos, jugadores, partidos, alineaciones, convocatorias y entrenamientos, mientras el club esté pagado. Nunca ve tu contraseña, tu plan ni tus pagos. Puedes dejar de compartirlos cuando quieras desde el mismo sitio. El encargado puede quitarte del club (pierdes el plan Pro del club, pero conservas tu cuenta y tus datos) y tú puedes salir cuando quieras.</p><h3>Directo de partidos</h3><p>Si activas el directo de un partido, se crea un enlace secreto. Cualquiera que tenga ese enlace puede ver, sin cuenta, los nombres de los dos equipos, el marcador, el minuto, y el nombre y dorsal de quien marca cada gol, de los jugadores que entran y salen en los cambios y de quien recibe una tarjeta en ese partido, también los del rival que apuntes (nada más). Tú decides con quién compartirlo y puedes desactivarlo cuando quieras; también se borra si borras el partido o tu cuenta.</p><h3>Vídeo del partido</h3><p>Si usas la cámara del directo, el vídeo se graba en tu móvil y se guarda solo en tu dispositivo: no lo subimos a ningún sitio. Si además pulsas «Emitir», el vídeo y el sonido se envían en vivo, a través de <b>Cloudflare</b> (que solo los reparte y no los guarda), a quien abra el enlace del directo, mientras emites. No grabamos ni conservamos esa emisión. Si en el vídeo aparecen menores, eres responsable de contar con la autorización de sus tutores antes de grabar o emitir.</p><h3>Cuánto tiempo</h3><p>Mientras mantengas la cuenta. Si la borras desde «Mi cuenta», se eliminan tus datos de forma definitiva.</p><h3>Tus derechos</h3><p>Puedes acceder, rectificar, suprimir, portar, limitar u oponerte al tratamiento. Desde «Mi cuenta» puedes descargar y borrar tus datos tú mismo; también puedes escribirnos. Si no estás conforme, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</p><h3>Datos de jugadores y menores</h3><p>La app es para entrenadores y responsables adultos. Si introduces datos de otras personas, y en especial de menores, eres responsable de contar con su autorización (o la de sus tutores). Te recomendamos usar solo el nombre de pila y subir fotos solo con permiso. En relación con esos datos de terceros, tú eres quien decide para qué se usan y nosotros actuamos como encargados del tratamiento: los guardamos solo para prestarte el servicio, no los usamos para ningún otro fin y los borramos cuando borras la cuenta o el dato.</p><h3>Almacenamiento en tu dispositivo</h3><p>Usamos únicamente almacenamiento técnico necesario (sesión y pizarra). Si activas «Entrar con Face ID / huella», la comprobación de tu cara o tu huella la hace tu propio dispositivo: nunca recibimos ni guardamos esos datos, solo se guarda en tu dispositivo un identificador de la llave creada. No usamos cookies de publicidad ni de analítica.${c.turnstileSiteKey ? " Para evitar registros automáticos, al crear la cuenta o entrar se usa la verificación anti-robots de <b>Cloudflare Turnstile</b>, que puede tratar datos técnicos del navegador." : ""}</p>`,
+        `<p>Última actualización: noviembre de 2026.</p><h3>Quién es el responsable</h3><p>${id}. Contacto: ${ct}.</p><h3>Qué datos tratamos</h3><p>Tu email y contraseña (la contraseña se guarda cifrada), tu foto de perfil y tu nombre si decides ponerlos, y el contenido que introduces: jugadores (nombre y foto opcional), partidos, alineaciones, resultados y estadísticas. Los dibujos de la pizarra se guardan en tu dispositivo y, si usas «Mis jugadas» en la pizarra, también en tu cuenta. Si creas el <b>enlace del equipo</b>, quien tenga ese enlace ve el nombre del equipo, el nombre y dorsal de los jugadores, la convocatoria, los próximos entrenos y los vídeos que compartas; las respuestas «Voy» / «No puedo ir» y su motivo se guardan en tu cuenta (el motivo solo lo ves tú) y se borran a los 120 días. Si pides el esfuerzo, el número del 1 al 10 que anota cada jugador se guarda igual (120 días) y solo lo ves tú y, si creas su enlace, el preparador físico; los demás solo ven que ya lo ha anotado. Quien tenga el <b>enlace del preparador físico</b> ve el nombre y dorsal de los jugadores, su esfuerzo y su carga física (minutos × esfuerzo), sin poder cambiar nada. Puedes desactivar los enlaces cuando quieras.</p><h3>Para qué y con qué base</h3><p>Solo para darte el servicio de la app (art. 6.1.b RGPD, ejecución del contrato). No hacemos publicidad, no vendemos datos ni elaboramos perfiles.</p><h3>Con quién se comparten</h3><p>Con nuestros proveedores técnicos: <b>Supabase</b> (base de datos y autenticación, servidores en la Unión Europea), <b>GitHub Pages</b> (alojamiento de la web), <b>Resend</b> (envío de correo) y <b>Stripe</b> (cobro del plan Pro: los datos de la tarjeta los trata Stripe directamente, nosotros nunca los vemos).${c.turnstileSiteKey ? " Y <b>Cloudflare</b> (verificación anti-robots)." : ""} No se ceden datos a otros terceros salvo obligación legal.</p><h3>Lista de avisos del plan Pro</h3><p>Si pulsas «Avísame cuando esté disponible», guardamos tu email en una lista para avisarte una sola vez cuando el plan Pro esté disponible. Puedes pedirnos que te quitemos cuando quieras; se borra también si eliminas tu cuenta.</p><h3>Plan para clubes</h3><p>Si te unes a un club con su código, el encargado del club ve tu email y la fecha en que te uniste, para poder gestionar las plazas. Si pones tu foto de perfil y tu nombre en «Mi cuenta», además de ti solo los ve el supervisor del club, para saber de quién es cada cuenta; puedes quitarlos cuando quieras. El escudo que sube el encargado lo ven todos los entrenadores del club. Los demás entrenadores del club no ven nada tuyo. Solo si lo aceptas (al unirte o después, en «Mi cuenta › Plan para clubes»), el <b>supervisor del club</b> (el encargado y las personas del club que él nombre supervisoras) puede <b>ver, sin poder cambiarlos</b>, tus equipos, jugadores, partidos, alineaciones, convocatorias y entrenamientos, mientras el club esté pagado. Nunca ve tu contraseña, tu plan ni tus pagos. Puedes dejar de compartirlos cuando quieras desde el mismo sitio. El encargado puede quitarte del club (pierdes el plan Pro del club, pero conservas tu cuenta y tus datos) y tú puedes salir cuando quieras.</p><h3>Directo de partidos</h3><p>Si activas el directo de un partido, se crea un enlace secreto. Cualquiera que tenga ese enlace puede ver, sin cuenta, los nombres de los dos equipos, el marcador, el minuto, y el nombre y dorsal de quien marca cada gol, de los jugadores que entran y salen en los cambios y de quien recibe una tarjeta en ese partido, también los del rival que apuntes (nada más). Tú decides con quién compartirlo y puedes desactivarlo cuando quieras; también se borra si borras el partido o tu cuenta.</p><h3>Vídeo del partido</h3><p>Si usas la cámara del directo, el vídeo se graba en tu móvil y se guarda solo en tu dispositivo: no lo subimos a ningún sitio. Si además pulsas «Emitir», el vídeo y el sonido se envían en vivo, a través de <b>Cloudflare</b> (que solo los reparte y no los guarda), a quien abra el enlace del directo, mientras emites. No grabamos ni conservamos esa emisión. Si en el vídeo aparecen menores, eres responsable de contar con la autorización de sus tutores antes de grabar o emitir.</p><h3>Avisos al móvil</h3><p>Si activas los avisos al móvil (tú, o un jugador o familiar desde el enlace del equipo o del directo), guardamos la dirección técnica que da el navegador para entregar avisos a ese móvil y, si eligió su nombre en el enlace, qué jugador es. No guardamos el número de teléfono ni ningún otro dato. Los avisos los entrega el servicio de notificaciones del propio navegador (Google, Apple o Mozilla), cifrados de extremo a extremo. Se dejan de mandar al pulsar «Quitar los avisos», al quitar el permiso en el navegador, al desactivar el enlace o al borrar la cuenta.</p><h3>Cuánto tiempo</h3><p>Mientras mantengas la cuenta. Si la borras desde «Mi cuenta», se eliminan tus datos de forma definitiva.</p><h3>Tus derechos</h3><p>Puedes acceder, rectificar, suprimir, portar, limitar u oponerte al tratamiento. Desde «Mi cuenta» puedes descargar y borrar tus datos tú mismo; también puedes escribirnos. Si no estás conforme, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</p><h3>Datos de jugadores y menores</h3><p>La app es para entrenadores y responsables adultos. Si introduces datos de otras personas, y en especial de menores, eres responsable de contar con su autorización (o la de sus tutores). Te recomendamos usar solo el nombre de pila y subir fotos solo con permiso. En relación con esos datos de terceros, tú eres quien decide para qué se usan y nosotros actuamos como encargados del tratamiento: los guardamos solo para prestarte el servicio, no los usamos para ningún otro fin y los borramos cuando borras la cuenta o el dato.</p><h3>Almacenamiento en tu dispositivo</h3><p>Usamos únicamente almacenamiento técnico necesario (sesión y pizarra). Si activas «Entrar con Face ID / huella», la comprobación de tu cara o tu huella la hace tu propio dispositivo: nunca recibimos ni guardamos esos datos, solo se guarda en tu dispositivo un identificador de la llave creada. No usamos cookies de publicidad ni de analítica.${c.turnstileSiteKey ? " Para evitar registros automáticos, al crear la cuenta o entrar se usa la verificación anti-robots de <b>Cloudflare Turnstile</b>, que puede tratar datos técnicos del navegador." : ""}</p>`,
       ];
     return [
       "Términos de uso",
@@ -10720,6 +10881,19 @@
       ],
     },
     {
+      t: "Avisos al móvil",
+      p: [
+        "Tus jugadores y sus familias pueden recibir <b>avisos en el móvil</b> (notificaciones), aunque no tengan la página abierta. Los activan ellos en el <b>enlace del equipo</b>: eligen su nombre y pulsan <b>«🔔 Activar avisos»</b>. Pueden activarlos en varios móviles (por ejemplo, el del jugador y el de su madre o su padre).",
+        "Les llega: 📋 la <b>convocatoria</b> cuando la publicas o la cambias (a cada uno le dice si está convocado o no; la app espera 2 minutos sin cambios para mandar un solo aviso) y 🔴 cuando <b>empieza el partido en directo</b>, con el enlace para seguirlo. Con Pro, también ⏰ la <b>tarde antes</b> (a las 18:00) de cada entreno y partido; al partido, solo a los convocados, y al entreno no se le avisa a quien ya dijo que no puede ir.",
+        "Las familias que solo tienen el <b>enlace del directo</b> ven antes del partido «🔔 Avísame cuando empiece».",
+        "<b>En iPhone y iPad</b> (iOS 16.4 o más) los avisos solo llegan si la página está añadida a la pantalla de inicio: botón Compartir › «Añadir a pantalla de inicio», abrirla desde el icono y pulsar «Activar avisos». En Android y en el ordenador funcionan en Chrome sin instalar nada.",
+        "En el enlace del equipo (botón «Enlace»), el apartado <b>«🔔 Avisos al móvil»</b> te dice cuántos móviles los tienen activados y tiene un interruptor para no mandar avisos a ese equipo.",
+        "<b>Avisos para ti</b> (Pro): en «Mi cuenta › 🔔 Avisos en este móvil» pulsa «Activar avisos». Te avisa cuando un jugador dice en el enlace si <b>va o no puede ir</b> (con el motivo; junta en un aviso las respuestas de unos minutos) y la <b>tarde antes</b> de cada entreno o partido. Actívalo en cada móvil o tablet donde uses la app.",
+        "Para dejar de recibirlos, «Quitar los avisos de este móvil» en el mismo sitio, o quita el permiso de notificaciones en el navegador.",
+        "Plan gratuito: <b>4 avisos al mes</b> a tus jugadores y familias (cada convocatoria o directo cuenta uno, lleguen a los móviles que lleguen). Con Pro, sin límite, con los recordatorios de la tarde antes y los avisos para ti.",
+      ],
+    },
+    {
       t: "Partidos y alineaciones",
       p: [
         "Pulsa «+ Partido»: pon la fecha y el rival, marca convocados y titulares y elige la formación.",
@@ -10923,8 +11097,8 @@
       t: "Plan gratuito y plan Pro",
       p: [
         "El plan gratuito tiene un límite de jugadores, partidos y entrenamientos en cada modalidad y un equipo por modalidad. En «Mi cuenta» ves cuánto llevas. Jugadores: <b>10 en fútbol 7</b>, <b>10 en fútbol sala</b> y <b>16 en fútbol 11</b>. Si ya tenías más antes de este cambio, no se borra ninguno: los sigues viendo y usando, pero para añadir otro necesitas el plan Pro.",
-        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
-        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
+        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>4 avisos al móvil</b> al mes a tus jugadores y familias, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
+        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, avisos al móvil a jugadores y familias (también el recordatorio de la tarde antes) y para ti, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
         { texto: "<b>Dónde se paga:</b> el Pro y los packs de club se contratan en la web, en «Mi cuenta». Una vez contratado, el Pro funciona en todos tus dispositivos, también en la app de Android.", soloWeb: true },
@@ -11124,6 +11298,46 @@
     ftBorrador = true;
   }
   const FTUT = {
+    avisos: {
+      t: "Avisos al móvil",
+      v: "11.88",
+      p: "Tus jugadores y familias reciben un aviso en el móvil con la convocatoria y cuando empieza el directo. Y tú, quién va y quién no puede.",
+      pasos: [
+        {
+          t: "Avisos al móvil",
+          p: "Te enseño cómo llegan los avisos al móvil a tus jugadores, a las familias y a ti. No se activa ni se manda nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "plantilla";
+            render();
+          },
+        },
+        {
+          el: '[data-esp="abrir"].esp-b',
+          t: "1. Enlace del equipo",
+          p: "Los avisos van por el enlace del equipo. Ábrelo aquí: dentro, en «🔔 Avisos al móvil», ves cuántos móviles los tienen y puedes apagarlos para ese equipo.",
+        },
+        {
+          t: "2. Lo activan ellos",
+          p: "Cada jugador o familiar abre el enlace, elige su nombre y pulsa «🔔 Activar avisos». En iPhone, antes tiene que añadir la página a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y abrirla desde el icono.",
+        },
+        {
+          t: "3. Qué les llega",
+          p: "📋 La convocatoria cuando la publicas o la cambias (a cada uno le dice si está convocado) y 🔴 cuando empieza el partido en directo. Con Pro, también ⏰ la tarde antes de cada entreno o partido. Las familias con el enlace del directo pueden pulsar «Avísame cuando empiece».",
+        },
+        {
+          el: "#acct",
+          t: "4. Avisos para ti",
+          p: "En «Mi cuenta › 🔔 Avisos en este móvil» (Pro): te avisa cuando un jugador dice si va o no puede ir, con el motivo, y la tarde antes de cada entreno o partido.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Plan gratuito: 4 avisos al mes a tus jugadores y familias (convocatorias y directos). Con Pro, sin límite, con los recordatorios de la tarde antes y los avisos para ti.",
+        },
+      ],
+    },
     importar: {
       t: "Importar la plantilla desde Excel",
       v: "11.87",
@@ -11756,6 +11970,7 @@
   /* v11.18: «Pasar a Pro» desde Mi cuenta o desde el aviso no es por haber llegado al límite */
   let proElegido = false;
   function showInfo(k) {
+    if (k === "avisos") return pushPanel();
     let t, h;
     if (k === "proteam") {
       t = "Plan Pro";
@@ -11772,7 +11987,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>` : ""}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>` : ""}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -16051,10 +16266,31 @@
   }
   /* El vídeo de la cámara externa va en su sitio fijo (#pubExt): no se vuelve a cargar cada 10 s */
   function pubPinta(arriba, abajo) {
-    if (!$("pubTop")) $("pubData").innerHTML = '<div id="pubTop"></div><div id="pubExt" class="pub-ext hidden"></div><div id="pubMore"></div>';
+    if (!$("pubTop")) $("pubData").innerHTML = '<div id="pubTop"></div><div id="pubExt" class="pub-ext hidden"></div><div id="pubMore"></div><div id="pubPush"></div>';
     $("pubTop").innerHTML = arriba;
     $("pubMore").innerHTML = abajo;
     pubExtPon(pubRow && pubRow.video_ext);
+    pubPushPon();
+  }
+  /* v11.88: antes de empezar, «Avísame cuando empiece» (aviso al móvil) */
+  let pubPushOn = null,
+    pubPushVisto = false;
+  const pubPushHtml = () =>
+    pushCaja(pubPushOn, "¿No quieres estar mirando la pantalla? Activa los avisos y te avisamos al móvil en cuanto <b>empiece el partido</b>.", "Te avisaremos en cuanto empiece el partido. Toca el aviso y vuelves aquí.");
+  function pubPushPon() {
+    let box = $("pubPush");
+    if (!box) return;
+    let ver = !!(pubRow && pubRow.estado === "pre" && !esTrLive(pubRow));
+    box.classList.toggle("hidden", !ver);
+    if (!ver) return;
+    if (!box.innerHTML) box.innerHTML = pubPushHtml();
+    if (!pubPushVisto) {
+      pubPushVisto = true;
+      pushMios().then((L) => {
+        pubPushOn = pushTiene(L, "directo", PUB);
+        box.innerHTML = pubPushHtml();
+      });
+    }
   }
   function pubExtPon(u) {
     let box = $("pubExt"),
@@ -16087,7 +16323,15 @@
     box.innerHTML = pubShell(
       '<div id="pubVid" class="pub-vid hidden"><video playsinline autoplay muted controls aria-label="Vídeo del partido en directo"></video><button class="secondary small" data-pubsound>🔊 Activar sonido</button><p class="pub-gira muted">Gira el móvil para verlo en grande.</p></div><p id="pubLleno" class="pro-fin hidden">El vídeo ya lo están viendo 25 personas, que es el máximo por directo. Sigue aquí el marcador; el vídeo te entrará solo en cuanto quede un sitio libre.</p><p id="pubViendo" class="lv-viendo" role="status" aria-live="polite"></p><div id="pubData"><p class="muted">Cargando el directo…</p></div>',
     );
-    box.addEventListener("click", (e) => {
+    box.addEventListener("click", async (e) => {
+      let pb = e.target.closest("[data-push]");
+      if (pb) {
+        pb.disabled = true;
+        let ok = pb.dataset.push === "on" ? await pushActivar("directo", PUB) : await pushQuitar("directo", PUB);
+        if (ok) pubPushOn = pb.dataset.push === "on";
+        if ($("pubPush")) $("pubPush").innerHTML = pubPushHtml();
+        return;
+      }
       let b = e.target.closest("[data-pubsound]");
       if (!b) return;
       let v = box.querySelector("#pubVid video");
@@ -16138,6 +16382,23 @@
     eqErr = false,
     eqUlt = "";
   const eqYoKey = () => "mf_eq_yo:" + EQ;
+  /* v11.88: avisos al móvil desde el enlace del equipo (null = aún no se sabe) */
+  let eqPushOn = null;
+  const eqPushHtml = () =>
+    pushCaja(
+      eqPushOn,
+      "Te avisamos cuando salga o cambie la <b>convocatoria</b> (y si estás convocado), cuando <b>empiece el partido en directo</b> y, si tu entrenador lo tiene, la <b>tarde antes</b> de cada entreno o partido.",
+      "Te llegará la convocatoria, cuándo empieza el partido en directo y, si tu entrenador lo tiene, el recordatorio de la tarde antes. Si alguien más de la familia quiere avisos, que lo active en su móvil.",
+    );
+  async function eqPushMira() {
+    let L = await pushMios();
+    eqPushOn = pushTiene(L, "equipo", EQ);
+    /* Si cambió de nombre en este móvil, se pone al día en los avisos */
+    let m = L.find((x) => x.tipo === "equipo" && x.ref === EQ);
+    if (m && eqYo && eqYo !== "-" && m.j !== eqYo) pushActivar("equipo", EQ, eqYo, true);
+    let b = $("eqPush");
+    if (b) b.innerHTML = eqPushHtml();
+  }
   /* Esfuerzo que ha anotado este jugador en este móvil (el servidor solo dice si ya lo anotó) */
   function eqEsfLee() {
     try {
@@ -16212,6 +16473,7 @@
     }
     h += `<p class="muted eq-hola">${yo ? `Hola, <b>${esc(yo.n)}</b>.` : "Estás mirando sin elegir jugador."} <button type="button" class="linkbtn" data-eqyo="">${yo ? "No soy yo" : "Elegir mi nombre"}</button></p>`;
     h += eqEsfHtml(d, yo);
+    h += `<section class="eq-sec eq-push" id="eqPush">${eqPushHtml()}</section>`;
     let p = d.partido;
     h += `<section class="eq-sec"><h3 class="ci-h3">⚽ Próximo partido</h3>`;
     if (p) {
@@ -16252,12 +16514,22 @@
     } catch (e) {}
     box.innerHTML = `<div class="pub-in"><div class="brand"><span class="mark" role="img" aria-label="Logo JV32"></span><span class="word">Mi Fútbol <i>JV32</i></span></div><section class="panel"><div id="eqData"><p class="muted">Cargando…</p></div></section><p class="legal-links"><a href="${esc(location.pathname)}">¿Eres entrenador? Lleva tu equipo con Mi Fútbol JV32</a></p></div>`;
     box.addEventListener("click", async (e) => {
+      let pb = e.target.closest("[data-push]");
+      if (pb) {
+        pb.disabled = true;
+        let ok = pb.dataset.push === "on" ? await pushActivar("equipo", EQ, eqYo === "-" ? "" : eqYo) : await pushQuitar("equipo", EQ);
+        if (ok) eqPushOn = pb.dataset.push === "on";
+        let b = $("eqPush");
+        if (b) b.innerHTML = eqPushHtml();
+        return;
+      }
       let y = e.target.closest("[data-eqyo]");
       if (y) {
         eqYo = y.dataset.eqyo;
         try {
           localStorage.setItem(eqYoKey(), eqYo);
         } catch (x) {}
+        if (eqPushOn && eqYo) pushActivar("equipo", EQ, eqYo === "-" ? "" : eqYo, true);
         eqPinta();
         return window.scrollTo(0, 0);
       }
@@ -16306,6 +16578,7 @@
       eqLoad();
     });
     eqLoad();
+    eqPushMira();
     /* Se pone al día al volver a la página y cada minuto (si no hay un vídeo en marcha) */
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") eqLoad();
