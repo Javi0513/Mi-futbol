@@ -3,7 +3,7 @@
      si no hay conexión, usa la copia guardada (la app abre sin internet).
    - Letras, iconos y librería: primero la copia guardada (no cambian).
    - Las llamadas a Supabase NO se tocan nunca. */
-const VERSION = "11.83";
+const VERSION = "11.89";
 const CACHE = "jv32-" + VERSION;
 const SHELL = [
   "./",
@@ -129,4 +129,42 @@ self.addEventListener("fetch", (e) => {
       ),
     );
   }
+});
+
+/* v11.88: avisos al móvil (notificaciones push). El servidor manda {t: título, b: texto, u: enlace, g: etiqueta}.
+   Al tocar el aviso se abre (o se trae delante) la app en ese enlace. */
+self.addEventListener("push", (e) => {
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch (x) {
+    d = { b: e.data ? e.data.text() : "" };
+  }
+  const u = new URL(d.u || "./", self.registration.scope).href;
+  e.waitUntil(
+    self.registration.showNotification(d.t || "Mi Fútbol JV32", {
+      body: d.b || "",
+      icon: "icon-192.png",
+      badge: "favicon.png",
+      tag: d.g || undefined,
+      renotify: !!d.g,
+      data: { u },
+    }),
+  );
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const u = (e.notification.data && e.notification.data.u) || self.registration.scope;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((L) => {
+      for (const c of L) {
+        if (c.url === u && "focus" in c) return c.focus();
+      }
+      for (const c of L) {
+        if ("navigate" in c && new URL(c.url).origin === self.location.origin)
+          return c.focus().then(() => c.navigate(u)).catch(() => self.clients.openWindow(u));
+      }
+      return self.clients.openWindow(u);
+    }),
+  );
 });
