@@ -3,7 +3,7 @@
   "short_name": "JV32",
   "description": "Alineaciones, minutos y estadísticas de tu equipo.",
   "lang": "es",
-  "start_url": "./",
+  "id": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

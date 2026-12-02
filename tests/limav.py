@@ -3,7 +3,7 @@ from paths import *
 import http.server,threading,functools,json,datetime
 from playwright.sync_api import sync_playwright
 from fake2 import FAKE2
-# v11.82: al llegar al tope gratis la app avisa «Has usado X/Y», la ventana del Pro enseña la cuenta con una barra,
+# v11.94: al llegar al tope gratis la app avisa «Has usado X/Y», la ventana del Pro enseña la cuenta con una barra,
 # los botones de pago (solo web) y el código JV32PLAY (7 días de Pro gratis) mientras no caduque ni se haya usado.
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',8815),functools.partial(type('Q',(http.server.SimpleHTTPRequestHandler,),{'log_message':lambda *a:None}),directory=APP));threading.Thread(target=srv.serve_forever,daemon=True).start()
 res=[];errs=[]
