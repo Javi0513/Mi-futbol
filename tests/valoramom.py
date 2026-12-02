@@ -1,4 +1,4 @@
-# v11.81: pedir la valoración de Google Play en un buen momento (partido ganado o resumen compartido), sin ser pesado
+# v11.89: pedir la valoración de Google Play en un buen momento (partido ganado o resumen compartido), sin ser pesado
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *
 import http.server,threading,functools,json,datetime,time
