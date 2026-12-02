@@ -1,5 +1,5 @@
 -- =====================================================================
--- Mi Fútbol JV32 · AVISOS AL MÓVIL (notificaciones push) · v11.85
+-- Mi Fútbol JV32 · AVISOS AL MÓVIL (notificaciones push) · v11.88
 -- Ejecutar en Supabase → SQL Editor. Se puede repetir sin riesgo.
 --
 -- Quién recibe qué:

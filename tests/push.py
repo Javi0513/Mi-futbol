@@ -2,7 +2,7 @@ import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *
 import http.server,threading,functools,json,datetime
 from playwright.sync_api import sync_playwright
-# v11.85: avisos al móvil (notificaciones push): enlace del equipo, enlace del directo,
+# v11.88: avisos al móvil (notificaciones push): enlace del equipo, enlace del directo,
 # entrenador (Mi cuenta) y el service worker que enseña el aviso.
 src=open(TESTS+'/entrenos.py',encoding='utf-8').read();FAKE=src.split('FAKE=r"""')[1].split('"""')[0]
 FAKE=FAKE.replace('order(){return o},','order(){return o},limit(){return o},',1)
@@ -47,7 +47,7 @@ def pagina(b,sd,extra='',ua=None):
     ctx=b.new_context(viewport={'width':390,'height':844},service_workers='block',**({'user_agent':ua} if ua else {}));pg=ctx.new_page()
     pg.on('pageerror',lambda e:errs.append('PAGEERR '+str(e)));pg.on('console',lambda m:errs.append(m.text) if m.type=='error' and '404' not in m.text else None)
     pg.on('dialog',lambda d:d.accept())
-    pg.add_init_script('window.__seed='+json.dumps(sd)+';'+extra+';try{localStorage.setItem("mf_tut_done","1");["avisos","porteros","prevencion","jugadas","jlink","enviar","sigue","lente","camext","anograb","entdir","mapa","campo","liga"].forEach(k=>localStorage.setItem("mf_ftut:"+k,"1"))}catch(e){};'+PUSHMOCK)
+    pg.add_init_script('window.__seed='+json.dumps(sd)+';'+extra+';try{localStorage.setItem("mf_tut_done","1");["avisos","importar","porteros","prevencion","jugadas","jlink","enviar","sigue","lente","camext","anograb","entdir","mapa","campo","liga"].forEach(k=>localStorage.setItem("mf_ftut:"+k,"1"))}catch(e){};'+PUSHMOCK)
     pg.route('**/supabase.js',lambda r:r.fulfill(content_type='application/javascript',body=FAKE))
     return ctx,pg
 def subs(pg):return pg.evaluate("window.__db.push_subs||[]")

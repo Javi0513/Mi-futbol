@@ -1,4 +1,4 @@
-// Mi Fútbol JV32 · Avisos al móvil (notificaciones push) · v11.85
+// Mi Fútbol JV32 · Avisos al móvil (notificaciones push) · v11.88
 // Edge function «push-avisos» de Supabase (sin «Verify JWT»: la llama la base de datos
 // con su clave interna, x-push-clave). Manda a cada móvil los avisos que están listos
 // en la cola (push_cola). Lo que se manda y a quién lo decide la base de datos
