@@ -486,8 +486,12 @@
   }
   async function load() {
     if (viendo) return render();
-    /* Sin conexión con la cuenta no se carga nada: se dejaría la plantilla y el directo vacíos */
-    if (sesPerdida) return render();
+    /* Sin conexión con la cuenta no se carga nada: se dejaría la plantilla y el directo vacíos.
+       Si aún no hay nada cargado, se usa la copia guardada en este móvil (v11.89) */
+    if (sesPerdida) {
+      copiaUsa();
+      return render();
+    }
     let [{ data: ps, error: pe }, { data: ms, error: me }, tr, en, ci, cg, ej, eg, lu] = await Promise.all([
       db
         .from("futbol_personal_jugadores")
@@ -547,7 +551,15 @@
         }
       })(),
     ]);
-    if (pe || me) throw pe || me;
+    if (pe || me) {
+      /* Sin cobertura: se sigue con lo que hay (o con la copia del móvil) en vez de dar error */
+      if (redFallo(pe || me)) {
+        copiaUsa();
+        pendRed = true;
+        return render();
+      }
+      throw pe || me;
+    }
     state.teamsOk = !tr.error;
     state.teams = tr.data || [];
     state.trOk = !en.error;
@@ -578,6 +590,11 @@
     }));
     await Promise.all([espCarga(), jgCarga()]);
     await loadLive();
+    state.deCopia = false;
+    /* Lo que quedó sin enviar del directo vuelve a su sitio (y se envía) */
+    pendRestaura();
+    if (!pendMios().length) pendRed = false;
+    copiaGuarda();
     render();
     jlPendiente();
   }
@@ -752,6 +769,7 @@
   }
   function render() {
     directoRecuerda();
+    pendPinta();
     lvLocSync();
     try {
       finProAviso();
@@ -2259,7 +2277,7 @@
       if (q) q.outerHTML = xlQuedan() || "<span></span>";
     }
   }
-  /* ===== Informe de temporada en PDF (v11.89) =====
+  /* ===== Informe de temporada en PDF (v11.90) =====
      Un PDF del equipo elegido para el club, la directiva o las familias: resultados, goles,
      minutos, titularidades, asistencia a los entrenos, tarjetas y porteros. Se dibuja cada página
      en un canvas (A4 a 150 ppp) y se mete como imagen JPEG en un PDF hecho a mano, sin librerías,
@@ -10536,6 +10554,8 @@
   async function loadPlan() {
     try {
       let r = await db.from("perfiles").select("*");
+      /* Sin cobertura se queda el plan que ya había (o el de la copia del móvil) */
+      if (r.error && redFallo(r.error)) throw r.error;
       let f = (r.data && r.data[0]) || {};
       plan = f.plan || "gratis";
       proHasta = f.pro_hasta || null;
@@ -10809,7 +10829,12 @@
      (Chrome / Android System WebView antiguo o un archivo que no carga) en vez de no hacer nada. */
   window.MF_LISTO = true;
   async function doLogout() {
+    {
+      let n = pendCuenta();
+      if (n && !confirm(`Tienes ${n === 1 ? "1 cambio" : n + " cambios"} del Directo sin enviar (no hay cobertura). Si cierras la sesión, se enviarán cuando vuelvas a entrar en este móvil con tu cuenta. ¿Cerrar la sesión igualmente?`)) return;
+    }
     saliendo = true;
+    copiaBorra();
     try {
       localStorage.removeItem("mf_sesion_copia");
       localStorage.removeItem("mf_directo_abierto");
@@ -11556,6 +11581,8 @@
         "En el <b>descanso</b>, el anotador apunta los cambios con «🔄 Cambio del descanso» y no gastan ventana. Si se le olvidó, en la 2ª parte tiene el botón «🔄 Cambio del descanso (no gasta ventana)».",
         "En tu móvil el marcador, los goleadores y el marcador del vídeo se actualizan solos en unos segundos, y todo se guarda en el partido y en las estadísticas. El anotador puede quitar con la ✕ lo que haya apuntado él. Con «Quitar el anotador» su enlace deja de funcionar. Con el plan gratuito, el anotador se puede usar en 3 partidos al mes; con Pro, sin límite.",
         "<b>Sin cobertura en el campo</b>: la sesión ya no se cierra sola. Si se pierde la conexión, arriba sale «Sin conexión con tu cuenta»; sigue apuntando con normalidad y, en cuanto vuelva la cobertura, se guarda todo solo. Si el móvil cierra la app (por ejemplo al usar la cámara), al abrirla otra vez vuelves directamente al directo del partido.",
+        "<b>El Directo funciona sin conexión</b>: goles, cambios, tarjetas, estadísticas y el reloj se guardan primero en tu móvil. Si no hay cobertura, debajo del título sale «📴 Sin conexión · N cambios pendientes de enviar»: sigue apuntando con normalidad. En cuanto vuelve la cobertura se envía todo solo («⏳ Enviando…» y luego «✓ Todo enviado»), aunque hayas cerrado la app entretanto. También puedes pulsar «Enviar ahora». Si sales del Directo con cambios sin enviar, abajo te lo recuerda.",
+        "Puedes <b>abrir la app y empezar el Directo sin cobertura</b>: usa la última copia de tu plantilla y tus partidos guardada en el móvil (la de la última vez que la abriste con conexión). Mientras no haya conexión, la familia y el anotador no ven lo nuevo; lo ven en cuanto se envía. No cierres la sesión con cambios sin enviar.",
       ],
     },
     {
@@ -11879,7 +11906,7 @@
   const FTUT = {
     informe: {
       t: "Informe de temporada en PDF",
-      v: "11.89",
+      v: "11.90",
       p: "Todo el equipo en un PDF: resultados, goles, minutos, asistencia a entrenos, tarjetas y porteros.",
       pasos: [
         {
@@ -13205,6 +13232,8 @@
         localStorage.removeItem("mf_sesion_copia");
         localStorage.removeItem("mf_directo_abierto");
         localStorage.removeItem(BIO_KEY);
+        localStorage.removeItem(COPIA_KEY);
+        localStorage.removeItem(PEND_KEY);
       } catch (e) {}
       await db.auth.signOut();
       loginNote("Tu cuenta y tus datos se han borrado.", true);
@@ -13464,6 +13493,292 @@
       /directos|does not exist|schema cache|ver_directo/i.test(t || "")
         ? "El directo aún no está activado en la base de datos (falta ejecutar supabase-directo.sql en Supabase)."
         : t;
+  /* ===== Directo sin cobertura (v11.89) =====
+     Todo lo que se apunta en el Directo (goles, cambios, tarjetas, estadísticas y el reloj) se guarda
+     primero en este móvil (localStorage mf_dir_pend) y después se envía. Si no hay cobertura se queda
+     «pendiente de enviar» y se manda solo en cuanto vuelve la conexión, aunque la app se haya cerrado
+     entretanto. Además se guarda una copia de la plantilla y los partidos (mf_copia_datos) para poder
+     abrir la app y el Directo sin cobertura. */
+  const PEND_KEY = "mf_dir_pend",
+    COPIA_KEY = "mf_copia_datos";
+  let pend = (() => {
+      try {
+        let o = JSON.parse(localStorage.getItem(PEND_KEY) || "{}");
+        return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+      } catch (e) {
+        return {};
+      }
+    })(),
+    pendSeq = {},
+    pendRed = false,
+    pendTimer = null,
+    pendEspera = 5000,
+    pendYendo = false,
+    pendOkHasta = 0;
+  function pendGuarda() {
+    try {
+      if (Object.keys(pend).length) localStorage.setItem(PEND_KEY, JSON.stringify(pend));
+      else localStorage.removeItem(PEND_KEY);
+    } catch (e) {}
+  }
+  /* El directo tal cual para guardarlo en el móvil (los Set se pasan a listas) */
+  function liveSer(x) {
+    let o = {};
+    for (let k in x) if (k[0] !== "_") o[k] = x[k];
+    if (x._clk !== undefined) o._clk = x._clk;
+    o._seen = x._seen ? [...x._seen] : [];
+    if (x._del && x._del.size) o._del = [...x._del];
+    if (x._nuevo) o._nuevo = 1;
+    if (x._offl) o._offl = 1;
+    return o;
+  }
+  function liveDeser(o) {
+    let x = { ...o };
+    x._seen = new Set(Array.isArray(o._seen) ? o._seen : []);
+    x._del = Array.isArray(o._del) && o._del.length ? new Set(o._del) : null;
+    x._nuevo = !!o._nuevo;
+    x._offl = !!o._offl;
+    return x;
+  }
+  const pendDe = (id) => {
+      let p = pend[id];
+      if (!p || p.u !== curUser) p = pend[id] = { u: curUser, n: 0 };
+      return p;
+    },
+    pendMios = () => Object.keys(pend).filter((id) => pend[id] && pend[id].u === curUser && (pend[id].d || pend[id].m)),
+    pendCuenta = () => pendMios().reduce((s, id) => s + Math.max(1, Number(pend[id].n) || 0), 0),
+    /* ¿Ha fallado por no tener cobertura (o la cuenta sin conectar) y no por otra cosa? */
+    redFallo = (e) =>
+      sesPerdida ||
+      navigator.onLine === false ||
+      !e ||
+      e.status === 0 ||
+      /fetch|network|load failed|internet|timed? ?out|abort|offline|conexi|jwt/i.test(String((e && (e.message || e.error_description || e.name)) || e));
+  /* Antes de enviar se apunta en el móvil: si la app se cierra a mitad o no hay cobertura, no se pierde */
+  function pendMarcaD(x, cuenta) {
+    let k = "d" + x.partido_id,
+      p = pendDe(x.partido_id);
+    p.d = liveSer(x);
+    if (cuenta) p.n = (Number(p.n) || 0) + 1;
+    p.t = Date.now();
+    pendGuarda();
+    return (pendSeq[k] = (pendSeq[k] || 0) + 1);
+  }
+  function pendMarcaM(m, cuenta) {
+    let k = "m" + m.id,
+      p = pendDe(m.id);
+    p.m = { participaciones: entries(m), alineacion: m.alineacion };
+    if (cuenta) p.n = (Number(p.n) || 0) + 1;
+    p.t = Date.now();
+    pendGuarda();
+    return (pendSeq[k] = (pendSeq[k] || 0) + 1);
+  }
+  /* Guardado en el servidor: se quita de pendientes (si no se ha apuntado nada más entretanto) */
+  function pendOk(t, id, sq) {
+    let p = pend[id];
+    if (p && pendSeq[t + id] === sq) {
+      delete p[t];
+      if (!p.d && !p.m) delete pend[id];
+      pendGuarda();
+    }
+    if (pendRed && !pendCuenta()) {
+      pendRed = false;
+      pendEspera = 5000;
+      pendOkHasta = Date.now() + 4000;
+      setTimeout(pendPinta, 4100);
+    }
+    pendPinta();
+  }
+  function pendFalla(e, msg) {
+    if (redFallo(e)) pendRed = true;
+    else note(msg || (e && e.message) || String(e));
+    pendPinta();
+    pendProgramar();
+  }
+  function pendProgramar() {
+    if (pendTimer || !pendMios().length) return;
+    pendTimer = setTimeout(() => {
+      pendTimer = null;
+      pendEnvia();
+    }, pendEspera);
+    pendEspera = Math.min(60000, pendEspera * 2);
+  }
+  /* Envía lo pendiente: al volver la cobertura, al abrir la app y cada poco mientras quede algo */
+  function pendEnvia() {
+    if (pendYendo || !curUser) return;
+    let L = pendMios();
+    if (!L.length) return pendPinta();
+    if (sesPerdida || navigator.onLine === false) {
+      pendRed = true;
+      pendPinta();
+      return pendProgramar();
+    }
+    pendYendo = true;
+    pendPinta();
+    L.forEach((id) => {
+      let p = pend[id],
+        x = liveRows[id],
+        m = state.matches.find((z) => z.id === id);
+      if (p.d && x) liveSave(x, () => liveMatch(x, null, 0), true);
+      else if (p.m && m) pendPartido(m);
+      else if (appCargada && !state.deCopia && !m) {
+        /* El partido ya no existe (se borró): no hay a dónde enviarlo */
+        delete pend[id];
+        pendGuarda();
+      }
+    });
+    liveQ.then(() => {
+      pendYendo = false;
+      if (pendMios().length) pendProgramar();
+      pendPinta();
+    });
+  }
+  /* Guarda el partido (estadísticas, cambios, tarjetas) en el servidor, en orden con el directo */
+  function pendPartido(m) {
+    let sq = pendMarcaM(m);
+    liveQ = liveQ
+      .then(async () => {
+        let r;
+        try {
+          r = await db
+            .from("futbol_personal_partidos")
+            .update({
+              participaciones: JSON.stringify(entries(m)),
+              alineacion: JSON.stringify(m.alineacion),
+            })
+            .eq("id", m.id);
+        } catch (e) {
+          r = { error: e };
+        }
+        if (r.error) pendFalla(r.error);
+        else pendOk("m", m.id, sq);
+      })
+      .catch(() => {});
+    return liveQ;
+  }
+  /* Lo que quedó pendiente en el móvil (aunque se cerrara la app) vuelve al directo y al partido */
+  function pendRestaura() {
+    Object.keys(pend).forEach((id) => {
+      let p = pend[id];
+      if (!p || p.u !== curUser) return;
+      /* El directo abierto en este móvil ya es lo más nuevo */
+      if (p.d && !(state.live === id && liveRows[id])) liveRows[id] = { ...liveDeser(p.d), _offl: true };
+      let m = p.m && state.matches.find((z) => z.id === id);
+      if (m) {
+        m.participaciones = Array.isArray(p.m.participaciones) ? p.m.participaciones : m.participaciones;
+        m.alineacion = p.m.alineacion && typeof p.m.alineacion === "object" ? p.m.alineacion : m.alineacion;
+      }
+    });
+    if (pendMios().length) setTimeout(pendEnvia, 0);
+  }
+  /* Copia de la plantilla, los partidos y los directos para abrir la app sin cobertura */
+  function copiaGuarda() {
+    if (!curUser) return;
+    try {
+      localStorage.setItem(
+        COPIA_KEY,
+        JSON.stringify({
+          u: curUser,
+          t: Date.now(),
+          players: state.players,
+          matches: state.matches,
+          teams: state.teams,
+          teamsOk: state.teamsOk,
+          live: Object.values(liveRows).map(liveSer),
+          plan,
+          proHasta,
+          pruebaHasta,
+          club,
+        }),
+      );
+    } catch (e) {
+      try {
+        localStorage.removeItem(COPIA_KEY);
+      } catch (e2) {}
+    }
+  }
+  /* Sin cobertura y sin nada cargado: se usa la última copia de este móvil. Devuelve true si se ha usado. */
+  function copiaUsa() {
+    if (state.players.length || state.matches.length) return false;
+    let o;
+    try {
+      o = JSON.parse(localStorage.getItem(COPIA_KEY) || "null");
+    } catch (e) {}
+    if (!o || o.u !== curUser || !Array.isArray(o.matches)) return false;
+    state.players = Array.isArray(o.players) ? o.players : [];
+    state.matches = o.matches;
+    state.teams = Array.isArray(o.teams) ? o.teams : [];
+    state.teamsOk = !!o.teamsOk;
+    liveRows = {};
+    (o.live || []).forEach((r) => {
+      if (r && r.partido_id) liveRows[r.partido_id] = liveDeser(r);
+    });
+    if (plan === "gratis" && o.plan) {
+      plan = o.plan;
+      proHasta = o.proHasta || null;
+      pruebaHasta = o.pruebaHasta || null;
+    }
+    if (!club && o.club) club = o.club;
+    state.deCopia = true;
+    pendRestaura();
+    pendRed = true;
+    return true;
+  }
+  function copiaBorra() {
+    try {
+      localStorage.removeItem(COPIA_KEY);
+    } catch (e) {}
+  }
+  function pendHtml() {
+    let n = pendCuenta(),
+      off = navigator.onLine === false || sesPerdida || pendRed,
+      cosas = n === 1 ? "1 cambio" : n + " cambios";
+    if (n && off)
+      return `<div id="pendRed" class="pend-red off" role="status"><span><b>📴 Sin conexión · ${cosas} pendiente${n === 1 ? "" : "s"} de enviar</b><small>Tranquilo: todo lo que apuntes se guarda en este móvil y se envía solo en cuanto vuelva la cobertura.</small></span><button type="button" class="secondary small" data-pend="ya">Enviar ahora</button></div>`;
+    if (n && pendYendo) return `<div id="pendRed" class="pend-red env" role="status"><span><b>⏳ Enviando ${cosas}…</b></span></div>`;
+    if (off)
+      return `<div id="pendRed" class="pend-red off" role="status"><span><b>📴 Sin conexión</b><small>Puedes seguir apuntando: se guarda en este móvil y se envía al volver la cobertura.</small></span></div>`;
+    if (Date.now() < pendOkHasta) return `<div id="pendRed" class="pend-red ok" role="status"><span><b>✓ Todo enviado</b><small>Lo apuntado sin cobertura ya está guardado en tu cuenta.</small></span></div>`;
+    return '<div id="pendRed" class="pend-red hidden"></div>';
+  }
+  function pendPinta() {
+    let e = $("pendRed");
+    if (e) e.outerHTML = pendHtml();
+    let g = $("pendAviso"),
+      n = pendCuenta();
+    if (!n || state.live || !curUser || $("sesAviso") || $("app").classList.contains("hidden")) return g && g.remove();
+    if (!g) {
+      g = document.createElement("div");
+      g.id = "pendAviso";
+      g.setAttribute("role", "status");
+      document.body.appendChild(g);
+    }
+    g.innerHTML = `<span><b>📴 Directo: ${n === 1 ? "1 cambio pendiente" : n + " cambios pendientes"} de enviar</b><small>${pendYendo ? "Enviando…" : "Está guardado en este móvil. Se envía solo al volver la cobertura."}</small></span><button type="button" class="secondary small" data-pend="ya">Enviar ahora</button>`;
+  }
+  document.addEventListener("click", (e) => {
+    if (!(e.target.closest && e.target.closest('[data-pend="ya"]'))) return;
+    pendEspera = 5000;
+    clearTimeout(pendTimer);
+    pendTimer = null;
+    if (sesPerdida) sesRecupera();
+    else if (state.deCopia && appCargada) load().catch(() => {});
+    else pendEnvia();
+  });
+  window.addEventListener("online", () => {
+    pendEspera = 5000;
+    if (!pendMios().length) pendRed = false;
+    pendPinta();
+    if (sesPerdida) return;
+    if (state.deCopia && appCargada) load().catch(() => {});
+    else pendEnvia();
+  });
+  window.addEventListener("offline", () => {
+    pendRed = true;
+    pendPinta();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !sesPerdida && pendMios().length) pendEnvia();
+  });
   async function loadLive() {
     try {
       let r = await db.from("directos").select("*");
@@ -13787,7 +14102,7 @@
       capgk = ids.length
         ? `<div class="formgrid lv-cg"><label>Capitán<select id="lvCap">${so(al.capitan || "", "Sin capitán")}</select></label><label>Portero<select id="lvGk">${so(gk, "—")}</select></label></div>`
         : "";
-    return `<section class="panel live"><div class="bar"><div><div class="kicker">Directo</div><h2>${MN()}</h2><p class="muted">${jorTxt(m.alineacion) ? esc(jorTxt(m.alineacion)) + " · " : ""}${esc(fmtDate(m.fecha))}</p></div><button class="secondary small" data-live="close">${ic("back", 18)}Volver</button></div>${liveBoard(x, serverNow(), true)}${viendoHtml(x.id)}<div class="lv-ctl">${ctl}</div>${adj}<div class="lv-ctl">${B("cam", ic("live", 18) + "Cámara: grabar el partido", "secondary lv-cam")}</div>${x.anotador ? `<div class="lv-ctl">${B("tri", "📱 Dejar en el trípode: el anotador abre la cámara", "secondary lv-cam")}</div>` : ""}${vextHtml(x)}<div class="lv-goals">${B("gf", ic("plus", 18) + "Gol nuestro", "primary")}${B("gc", ic("plus", 18) + "Gol rival")}</div>${ids.length ? ventPanel(m, x) : ""}${ids.length ? `<div class="lv-ctl lv-more">${B("sub", "🔄 Cambio")}${B("ta", '<i class="tj a"></i>Amarilla')}${B("tr", '<i class="tj r"></i>Roja')}</div>` : ""}${pick}${capgk}${liveStats(m, x)}<h3 class="lv-h">Goles, cambios y tarjetas</h3>${liveEvents(x, true)}${anotHtml(x)}<div class="lv-share"><h3>Enlace para compartir</h3><p class="muted">Quien tenga el enlace verá los equipos, el marcador, el minuto, los goleadores, los cambios, las tarjetas y las faltas acumuladas, sin necesidad de cuenta. Las estadísticas de cada jugador solo las ves tú. Se actualiza solo.</p><input id="lvUrl" readonly value="${esc(liveUrl(x))}" aria-label="Enlace del directo"><div class="lv-ctl">${B("share", ic("share", 18) + "Compartir enlace", "primary")}${B("off", "Desactivar enlace", "danger")}</div></div></section>`;
+    return `<section class="panel live"><div class="bar"><div><div class="kicker">Directo</div><h2>${MN()}</h2><p class="muted">${jorTxt(m.alineacion) ? esc(jorTxt(m.alineacion)) + " · " : ""}${esc(fmtDate(m.fecha))}</p></div><button class="secondary small" data-live="close">${ic("back", 18)}Volver</button></div>${pendHtml()}${liveBoard(x, serverNow(), true)}${viendoHtml(x.id)}<div class="lv-ctl">${ctl}</div>${adj}<div class="lv-ctl">${B("cam", ic("live", 18) + "Cámara: grabar el partido", "secondary lv-cam")}</div>${x.anotador ? `<div class="lv-ctl">${B("tri", "📱 Dejar en el trípode: el anotador abre la cámara", "secondary lv-cam")}</div>` : ""}${vextHtml(x)}<div class="lv-goals">${B("gf", ic("plus", 18) + "Gol nuestro", "primary")}${B("gc", ic("plus", 18) + "Gol rival")}</div>${ids.length ? ventPanel(m, x) : ""}${ids.length ? `<div class="lv-ctl lv-more">${B("sub", "🔄 Cambio")}${B("ta", '<i class="tj a"></i>Amarilla')}${B("tr", '<i class="tj r"></i>Roja')}</div>` : ""}${pick}${capgk}${liveStats(m, x)}<h3 class="lv-h">Goles, cambios y tarjetas</h3>${liveEvents(x, true)}${anotHtml(x)}<div class="lv-share"><h3>Enlace para compartir</h3><p class="muted">Quien tenga el enlace verá los equipos, el marcador, el minuto, los goleadores, los cambios, las tarjetas y las faltas acumuladas, sin necesidad de cuenta. Las estadísticas de cada jugador solo las ves tú. Se actualiza solo.</p><input id="lvUrl" readonly value="${esc(liveUrl(x))}" aria-label="Enlace del directo"><div class="lv-ctl">${B("share", ic("share", 18) + "Compartir enlace", "primary")}${B("off", "Desactivar enlace", "danger")}</div></div></section>`;
   }
   /* Estadísticas en directo: eliges qué apuntar (robo, pérdida, tiro…) y tocas al jugador */
   function liveStats(m, x) {
@@ -13866,21 +14181,10 @@
   /* Guarda los datos del partido poco después del último toque (sin una petición por toque) */
   let lvStT = null;
   function liveStatSave(m) {
+    /* Se apunta ya en el móvil (v11.89) y se envía poco después; sin cobertura queda pendiente */
+    pendMarcaM(m, true);
     clearTimeout(lvStT);
-    lvStT = setTimeout(() => {
-      liveQ = liveQ
-        .then(async () => {
-          let r = await db
-            .from("futbol_personal_partidos")
-            .update({
-              participaciones: JSON.stringify(entries(m)),
-              alineacion: JSON.stringify(m.alineacion),
-            })
-            .eq("id", m.id);
-          if (r.error) note(r.error.message);
-        })
-        .catch((e) => note(e.message));
-    }, 400);
+    lvStT = setTimeout(() => pendPartido(m), 400);
   }
   /* ===== Ventanas de cambios (v11.11) =====
      Desde juvenil (fútbol 11) hay 3 ventanas de cambios por parte y en cada una
@@ -14135,10 +14439,23 @@
         desde: null,
         eventos: [],
       },
+      r;
+    try {
       r = await db.from("directos").insert(row).select();
+    } catch (e) {
+      r = { error: e };
+    }
     if (r.error) {
-      note(liveErr(r.error.message));
-      return null;
+      if (!redFallo(r.error)) {
+        note(liveErr(r.error.message));
+        return null;
+      }
+      /* Sin cobertura: el directo se crea en este móvil y se envía al volver la conexión */
+      x = liveRows[id] = { ...row, _nuevo: true, _offl: true, _seen: new Set() };
+      x._clk = liveClk(x);
+      pendMarcaD(x, true);
+      pendFalla(r.error);
+      return x;
     }
     x = liveRows[id] = (r.data && r.data[0]) || row;
     x._seen = new Set((Array.isArray(x.eventos) ? x.eventos : []).map((e) => e.id));
@@ -14229,9 +14546,18 @@
     window.scrollTo(0, 0);
   }
   /* Guarda en orden (una petición detrás de otra) para que no se pisen */
-  function liveSave(x, after) {
+  function liveSave(x, after, reenvio) {
+    /* Primero se apunta en el móvil (v11.89): sin cobertura se queda pendiente de enviar */
+    let sq = pendMarcaD(x, !reenvio);
     liveQ = liveQ
       .then(async () => {
+        /* Si lo último no llegó al servidor y el reloj está en marcha, se manda el tiempo ya jugado
+           y la hora de ahora (el servidor pone su hora al arrancar: si no, el reloj iría atrasado) */
+        if (x._offl && x.desde) {
+          let t = serverNow();
+          x.acum_ms = liveElapsed(x, t);
+          x.desde = new Date(t).toISOString();
+        }
         let datos = () => ({
             equipo: x.equipo,
             rival: x.rival,
@@ -14246,12 +14572,35 @@
           r,
           ch = [],
           env = null;
-        if (x.anotador) {
+        if (x._nuevo) {
+          /* Directo creado sin cobertura: ahora sí se crea en el servidor */
+          let w;
+          try {
+            w = await db
+              .from("directos")
+              .insert({ id: x.id, owner_id: x.owner_id || curUser, partido_id: x.partido_id, modalidad: x.modalidad, ...datos() })
+              .select();
+          } catch (e) {
+            w = { error: e };
+          }
+          if (w.error && !/duplicate|23505/i.test(String(w.error.code) + " " + w.error.message)) {
+            x._offl = true;
+            return pendFalla(w.error, liveErr(w.error.message));
+          }
+          x._nuevo = false;
+          if (!w.error) r = w;
+        }
+        if (x.anotador && !r) {
           /* Con anotador, otra persona también apunta goles: antes de guardar se juntan
              sus goles con los de aquí, y solo se guarda si nadie ha tocado nada entretanto */
           for (let i = 0; i < 3 && !r; i++) {
-            let q = await db.from("directos").select("*").eq("id", x.id),
-              s = q.data && q.data[0];
+            let q;
+            try {
+              q = await db.from("directos").select("*").eq("id", x.id);
+            } catch (e) {
+              q = { error: e };
+            }
+            let s = q.data && q.data[0];
             if (!s) break;
             ch = ch.concat(liveMerge(x, s));
             env = liveClk(x);
@@ -14263,9 +14612,18 @@
         }
         if (!r) {
           env = liveClk(x);
-          r = await db.from("directos").update(datos()).eq("id", x.id).select();
+          try {
+            r = await db.from("directos").update(datos()).eq("id", x.id).select();
+          } catch (e) {
+            r = { error: e };
+          }
         }
-        if (r.error) return note(liveErr(r.error.message));
+        if (r.error) {
+          x._offl = true;
+          return pendFalla(r.error, liveErr(r.error.message));
+        }
+        x._offl = false;
+        pendOk("d", x.partido_id, sq);
         let s = r.data && r.data[0];
         if (s) {
           liveSync(s);
@@ -14295,7 +14653,10 @@
         }
         if (after) await after();
       })
-      .catch((e) => note(e.message));
+      .catch((e) => {
+        x._offl = true;
+        pendFalla(e);
+      });
     return liveQ;
   }
   /* Junta los goles que ha apuntado el anotador (en el servidor) con lo de este móvil.
@@ -14473,14 +14834,21 @@
       let mins = calcMin(entries(m), mdList(al, "cambios"), mdList(al, "tarjetas"), (Number(x.parte_min) || 30) * 2);
       entries(m).forEach((z) => (z.minutes = Math.round(mins[z.id] || 0)));
     }
-    let r = await db
-      .from("futbol_personal_partidos")
-      .update({
-        participaciones: JSON.stringify(entries(m)),
-        alineacion: JSON.stringify(m.alineacion),
-      })
-      .eq("id", m.id);
-    if (r.error) note(r.error.message);
+    let sq = pendMarcaM(m),
+      r;
+    try {
+      r = await db
+        .from("futbol_personal_partidos")
+        .update({
+          participaciones: JSON.stringify(entries(m)),
+          alineacion: JSON.stringify(m.alineacion),
+        })
+        .eq("id", m.id);
+    } catch (e) {
+      r = { error: e };
+    }
+    if (r.error) pendFalla(r.error);
+    else pendOk("m", m.id, sq);
   }
   const livePause = (x) => {
       x.acum_ms = liveElapsed(x, serverNow());
@@ -15062,10 +15430,8 @@
       let k = e.target.id === "lvCap" ? "capitan" : "portero";
       if (e.target.value) m.alineacion[k] = e.target.value;
       else delete m.alineacion[k];
-      db.from("futbol_personal_partidos")
-        .update({ alineacion: JSON.stringify(m.alineacion) })
-        .eq("id", m.id)
-        .then((r) => r.error && note(r.error.message));
+      pendMarcaM(m, true);
+      pendPartido(m);
       render();
     }
     if (e.target.id === "lvVent") {
@@ -15073,10 +15439,8 @@
       if (!m) return;
       if (!m.alineacion || typeof m.alineacion !== "object") m.alineacion = {};
       m.alineacion.vent = e.target.checked ? VENT_N : 0;
-      db.from("futbol_personal_partidos")
-        .update({ alineacion: JSON.stringify(m.alineacion) })
-        .eq("id", m.id)
-        .then((r) => r.error && note(r.error.message));
+      pendMarcaM(m, true);
+      pendPartido(m);
       note(e.target.checked ? `Ventanas de cambios activadas: ${VENT_N} por parte.` : "Sin ventanas de cambios en este partido.", true);
       render();
     }
@@ -19518,6 +19882,11 @@
     $("login").classList.add("hidden");
     $("app").classList.remove("hidden");
     sesAviso(true);
+    /* v11.89: con la copia del móvil se puede seguir con el directo aunque no se haya podido cargar nada */
+    if (!appCargada && copiaUsa()) {
+      render();
+      directoReabre();
+    } else pendPinta();
     if (!sesTimer) sesTimer = setTimeout(sesRecupera, 1500);
   }
   window.addEventListener("online", () => sesPerdida && sesRecupera());
@@ -19613,7 +19982,11 @@
         setTimeout(() => {
           /* Vuelve la conexión: se guarda lo que se apuntó sin cobertura en el directo */
           let x = state.live && liveRows[state.live];
-          if (x) liveSave(x, () => liveMatch(x, null, 0));
+          if (state.deCopia) load().catch(() => {});
+          else {
+            if (x) liveSave(x, () => liveMatch(x, null, 0), true);
+            pendEnvia();
+          }
         }, 0);
     } else {
       let copia = sesCopia();
