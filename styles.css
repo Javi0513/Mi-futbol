@@ -6821,7 +6821,7 @@ img.ini-esc {
     animation: none;
   }
 }
-/* ===== Animación de entrada antes de iniciar sesión (v11.36) ===== */
+/* ===== Animación de entrada (v11.36; rápida y con versión navideña desde v11.93) ===== */
 #intro {
   position: fixed;
   top: 0;
@@ -6838,32 +6838,13 @@ img.ini-esc {
     radial-gradient(520px 380px at 50% 42%, rgba(43, 227, 106, 0.2), transparent 70%),
     radial-gradient(900px 500px at 100% 0, #12382a, transparent 70%),
     var(--bg);
-  transition: opacity 0.55s var(--ease), transform 0.55s var(--ease);
+  transition: opacity 0.3s var(--ease), transform 0.3s var(--ease);
   cursor: pointer;
 }
 #intro.fuera {
   opacity: 0;
-  transform: scale(1.06);
+  transform: scale(1.04);
   pointer-events: none;
-}
-.in-campo {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.22;
-}
-.in-l {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: inDibuja 1.3s var(--ease) forwards;
-}
-.in-l:nth-child(2) { animation-delay: 0.15s; }
-.in-l:nth-child(3) { animation-delay: 0.3s; }
-.in-l:nth-child(n + 4) { animation-delay: 0.45s; }
-@keyframes inDibuja {
-  to { stroke-dashoffset: 0; }
 }
 .in-c {
   position: relative;
@@ -6876,109 +6857,49 @@ img.ini-esc {
   height: 132px;
   margin: 0 auto;
 }
-.in-balon {
-  position: absolute;
-  left: 41px;
-  top: 41px;
-  width: 50px;
-  height: 50px;
-  opacity: 0;
-  animation: inBalon 1.25s cubic-bezier(0.3, 0.6, 0.3, 1) 0.25s forwards;
-}
-@keyframes inBalon {
-  0% { opacity: 1; transform: translateX(-70vw) rotate(-720deg); }
-  70% { opacity: 1; transform: translateX(0) rotate(0) scale(1); }
-  85% { opacity: 1; transform: scale(1.25); }
-  100% { opacity: 0; transform: scale(2.4); }
-}
 .in-mark {
   opacity: 0;
-  transform: scale(0.3);
-  animation: inLogo 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) 1.2s forwards;
+  -webkit-transform: scale(0.5);
+  transform: scale(0.5);
+  -webkit-animation: inLogo 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) forwards;
+  animation: inLogo 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) forwards;
 }
-@keyframes inLogo {
-  to { opacity: 1; transform: scale(1); }
-}
-.in-logo:after {
-  /* onda al aparecer el logo */
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 140px;
-  height: 140px;
-  margin: -70px 0 0 -70px;
-  border: 2px solid var(--lime);
-  border-radius: 50%;
-  opacity: 0;
-  animation: inOnda 1s ease-out 1.25s;
-}
-@keyframes inOnda {
-  0% { opacity: 0.8; transform: scale(0.6); }
-  100% { opacity: 0; transform: scale(2.2); }
-}
+@-webkit-keyframes inLogo { to { opacity: 1; -webkit-transform: scale(1); transform: scale(1); } }
+@keyframes inLogo { to { opacity: 1; -webkit-transform: scale(1); transform: scale(1); } }
 .in-t {
-  margin: 18px 0 0;
+  margin: 16px 0 0;
   color: var(--ink);
   font: 800 clamp(40px, 12vw, 64px) / 1 var(--fd);
   letter-spacing: 0.03em;
   white-space: nowrap;
-}
-.in-t span,
-.in-t i {
-  display: inline-block;
-  opacity: 0;
-  transform: translateY(26px);
-  animation: inLetra 0.5s var(--ease) forwards;
 }
 .in-t i {
   font-style: normal;
   color: var(--lime);
   text-shadow: 0 0 22px rgba(43, 227, 106, 0.55);
 }
-@keyframes inLetra {
-  to { opacity: 1; transform: none; }
-}
+.in-t,
+.in-nav,
 .in-f {
-  margin: 16px 0 0;
+  opacity: 0;
+  -webkit-animation: inSube 0.35s var(--ease) 0.15s forwards;
+  animation: inSube 0.35s var(--ease) 0.15s forwards;
+}
+.in-nav { -webkit-animation-delay: 0.3s; animation-delay: 0.3s; }
+.in-f { -webkit-animation-delay: 0.35s; animation-delay: 0.35s; }
+@-webkit-keyframes inSube { from { opacity: 0; -webkit-transform: translateY(14px); transform: translateY(14px); } to { opacity: 1; -webkit-transform: none; transform: none; } }
+@keyframes inSube { from { opacity: 0; -webkit-transform: translateY(14px); transform: translateY(14px); } to { opacity: 1; -webkit-transform: none; transform: none; } }
+.in-f {
+  margin: 14px 0 0;
   color: var(--mut);
   font: 700 clamp(12px, 3.3vw, 15px) / 1.4 var(--fb);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
 }
-.in-f span {
-  display: inline-block;
-  opacity: 0;
-  animation: inLetra 0.45s var(--ease) forwards;
-  transform: translateY(10px);
-}
 .in-f b {
   margin: 0 6px;
   color: var(--lime);
-}
-.in-bar {
-  position: absolute;
-  left: 50%;
-  bottom: calc(44px + env(safe-area-inset-bottom));
-  width: 140px;
-  height: 3px;
-  margin-left: -70px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-}
-.in-bar i {
-  display: block;
-  height: 100%;
-  width: 100%;
-  background: var(--lime);
-  transform: scaleX(0);
-  transform-origin: left;
-  animation: inBar 3.5s linear forwards;
-}
-@keyframes inBar {
-  to { transform: scaleX(1); }
 }
 .in-skip {
   position: absolute;
@@ -6991,18 +6912,68 @@ img.ini-esc {
   color: var(--mut);
   font: 600 14px/1 var(--fb);
 }
+/* Navidad: nieve, gorro en el logo y «¡Feliz Navidad!» (APP_CONFIG.navidadHasta) */
+#intro.navidad {
+  background:
+    radial-gradient(520px 380px at 50% 42%, rgba(214, 40, 57, 0.22), transparent 70%),
+    radial-gradient(700px 420px at 0 100%, rgba(43, 227, 106, 0.14), transparent 70%),
+    radial-gradient(900px 500px at 100% 0, #12382a, transparent 70%),
+    var(--bg);
+}
+.in-nieve {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.in-nieve i {
+  position: absolute;
+  top: -10px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.85;
+  -webkit-animation: inNieve 1.8s linear infinite;
+  animation: inNieve 1.8s linear infinite;
+}
+@-webkit-keyframes inNieve { to { -webkit-transform: translate3d(14px, 105vh, 0); transform: translate3d(14px, 105vh, 0); } }
+@keyframes inNieve { to { -webkit-transform: translate3d(14px, 105vh, 0); transform: translate3d(14px, 105vh, 0); } }
+.in-gorro {
+  position: absolute;
+  top: -30px;
+  right: -14px;
+  width: 78px;
+  height: 64px;
+  -webkit-transform: rotate(18deg);
+  transform: rotate(18deg);
+  opacity: 0;
+  -webkit-animation: inGorro 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) 0.25s forwards;
+  animation: inGorro 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) 0.25s forwards;
+}
+@-webkit-keyframes inGorro { from { opacity: 0; -webkit-transform: translateY(-30px) rotate(0); transform: translateY(-30px) rotate(0); } to { opacity: 1; -webkit-transform: rotate(18deg); transform: rotate(18deg); } }
+@keyframes inGorro { from { opacity: 0; -webkit-transform: translateY(-30px) rotate(0); transform: translateY(-30px) rotate(0); } to { opacity: 1; -webkit-transform: rotate(18deg); transform: rotate(18deg); } }
+.in-nav {
+  margin: 12px 0 0;
+  color: #ffd166;
+  font: 800 clamp(18px, 5.4vw, 26px) / 1.2 var(--fd);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
 body.intro-on {
   overflow: hidden;
 }
 /* el acceso entra suave después */
 .login.login-in > * {
-  animation: iniUp 0.6s var(--ease) both;
+  animation: iniUp 0.45s var(--ease) both;
 }
-.login.login-in > :nth-child(2) { animation-delay: 0.12s; }
-.login.login-in > :nth-child(3) { animation-delay: 0.22s; }
+.login.login-in > :nth-child(2) { animation-delay: 0.08s; }
+.login.login-in > :nth-child(3) { animation-delay: 0.15s; }
 #intro.corta *,
 #intro.corta *:after {
+  -webkit-animation-duration: 0.01s !important;
   animation-duration: 0.01s !important;
+  -webkit-animation-delay: 0s !important;
   animation-delay: 0s !important;
 }
 /* Clasificación de la liga (v11.41) */
