@@ -7819,6 +7819,7 @@ body.tri-on {
 }
 .jgp-cta .ci-h3 {
   margin-top: 4px;
+}
 /* Importar jugadores desde Excel o CSV (v11.87) */
 .imp-tb {
   margin: 4px 0 10px;
@@ -7945,6 +7946,7 @@ label.imp-file input {
 }
 .fi-nac {
   margin-top: 2px;
+}
 
 /* v11.88: avisos al móvil */
 .push-box {
@@ -8032,4 +8034,67 @@ label.imp-file input {
   color: #fff;
   font: 700 11px/18px var(--fb, sans-serif);
   text-align: center;
+}
+/* Directo sin cobertura (v11.89): sin conexión / pendiente de enviar */
+.pend-red {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 10px 10px 10px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+.pend-red.hidden {
+  display: none;
+}
+.pend-red span,
+#pendAviso span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pend-red small,
+#pendAviso small {
+  opacity: 0.85;
+  font-size: 13px;
+}
+.pend-red button,
+#pendAviso button {
+  flex: none;
+}
+.pend-red.off {
+  background: #2d2205;
+  border: 1px solid #8a6a12;
+  color: #ffe9a8;
+}
+.pend-red.env {
+  background: #0d2233;
+  border: 1px solid #2a6a9a;
+  color: #cfe8ff;
+}
+.pend-red.ok {
+  background: #0d2a18;
+  border: 1px solid #2f8a4f;
+  color: #c9f5d6;
+}
+#pendAviso {
+  position: fixed;
+  z-index: 95;
+  left: 12px;
+  right: 12px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  max-width: 560px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 14px;
+  background: #2d2205;
+  border: 1px solid #8a6a12;
+  color: #ffe9a8;
+  font-size: 14px;
+  box-shadow: 0 10px 30px #000a;
 }
