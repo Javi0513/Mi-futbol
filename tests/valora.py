@@ -58,7 +58,10 @@ with sync_playwright() as p:
     check('sin ningún partido aún no pregunta',not sale(pg))
     pg.context.close()
     pg=abrir(b,IOS,{'dias':D})
-    check('en iPhone no pregunta (no hay Google Play)',not sale(pg))
+    check('v11.89: en iPhone también pregunta',sale(pg))
+    href=pg.locator('#info [data-valora=si]').get_attribute('href') or ''
+    check('v11.89: en iPhone lleva a Trustpilot','https://es.trustpilot.com/evaluate/monetizaplus.com'==href and 'trustpilot' in pg.locator('#info [data-valora=si]').inner_text().lower(),href)
+    check('v11.89: el texto dice que no cuesta nada y es 1 minuto','1 minuto' in pg.locator('#infoBody').inner_text())
     pg.context.close()
     b.close()
 print('PASS' if all(res) and not errs else 'FAIL',sum(res),'/',len(res),errs)
