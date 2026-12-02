@@ -3817,7 +3817,8 @@
       if (r.error) return note(r.error.message);
       state.trainings.push(row);
       render();
-      return note("Entrenamiento creado. Marca quién ha venido.", true);
+      note("Entrenamiento creado. Marca quién ha venido.", true);
+      return limTras("e");
     }
     if (!t) return;
     if (k === "mark") {
@@ -4065,7 +4066,7 @@
     $("info").classList.remove("hidden");
   }
   function ciLimiteHtml() {
-    return `<p>En el plan gratuito puedes guardar <b>${CI_MAX} circuitos</b> en «Mis circuitos». Puedes seguir poniendo circuitos en tus entrenos y usar todas las plantillas y la biblioteca.</p><p>Con el <b>plan Pro</b> guardas <b>todos los circuitos que quieras</b>, además de jugadores, partidos y entrenamientos ilimitados y varios equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${codBtn()}${clubLinkBtn()}</div>`;
+    return `<p>En el plan gratuito puedes guardar <b>${CI_MAX} circuitos</b> en «Mis circuitos». Puedes seguir poniendo circuitos en tus entrenos y usar todas las plantillas y la biblioteca.</p><p>Con el <b>plan Pro</b> guardas <b>todos los circuitos que quieras</b>, además de jugadores, partidos y entrenamientos ilimitados y varios equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`;
   }
   function ciBloque(t) {
     if (!state.ciOk) return "";
@@ -4297,10 +4298,69 @@
   /* Con Pro no hay tope de pasos: este es solo de seguridad (la pizarra se guarda en el móvil) */
   const PASOS_MAX = 200;
   const esPro = () => plan === "pro";
-  function proLimite(txt) {
+  /* v11.94: cuando llegas al tope gratis, la app te dice cuánto has usado («5/5 partidos»), con el pago del
+     Pro a mano y el código JV32PLAY (7 días de Pro gratis, sin tarjeta) mientras no caduque. */
+  const PROMO = { cod: "JV32PLAY", dias: 7, fin: Date.parse("2026-12-31T23:59:59+01:00"), finTxt: "31 de diciembre de 2026" };
+  const promoKey = () => "mf_promo_usado:" + (curUser || "");
+  function promoVivo() {
+    if (plan === "pro" || (club && club.activo) || viendo || !curUser || Date.now() > PROMO.fin) return false;
+    try {
+      return !localStorage.getItem(promoKey());
+    } catch (e) {
+      return true;
+    }
+  }
+  function promoHtml() {
+    if (!promoVivo()) return "";
+    let d = Math.max(1, Math.ceil((PROMO.fin - Date.now()) / 864e5));
+    return `<div class="promo-cod"><p>🎁 <b>¿Prefieres probarlo antes?</b> Con el código <b class="promo-c">${PROMO.cod}</b> tienes el <b>plan Pro gratis ${PROMO.dias} días</b>, sin tarjeta. Al acabar vuelves solo al plan gratuito sin perder nada.</p><p class="promo-fin">El código caduca el <b>${PROMO.finTxt}</b>${d <= 31 ? ` (${d === 1 ? "queda 1 día" : "quedan " + d + " días"})` : ""}.</p><button type="button" class="secondary" data-acct="promo-canjear">Probar Pro gratis ${PROMO.dias} días</button><p class="muted" id="codMsg" role="status"></p></div>`;
+  }
+  /* Medidor «has usado X/Y» del plan gratuito */
+  function limUso(n, max, que) {
+    let pc = Math.min(100, Math.round((100 * n) / Math.max(1, max)));
+    return `<div class="lim-uso${n >= max ? " lleno" : ""}"><p>Has usado <b>${n}/${max}</b> ${que}</p><div class="lim-bar" aria-hidden="true"><i style="width:${pc}%"></i></div></div>`;
+  }
+  /* Jugadores (p), partidos (m) y entrenamientos (e) de la modalidad y el equipo que tienes abiertos */
+  function limCuenta(k) {
+    let M = MODES[state.mode];
+    return k === "p"
+      ? { n: roster().length, max: M.maxP, que: "jugadores" }
+      : k === "m"
+      ? { n: games().length, max: M.maxM, que: "partidos" }
+      : { n: state.trainings.filter((x) => x.modalidad === state.mode).length, max: M.maxE, que: "entrenamientos" };
+  }
+  const limUsoDe = (k) => {
+    let x = limCuenta(k);
+    return limUso(x.n, x.max, `${x.que} del plan gratuito en <b>${esc(MN())}</b>`);
+  };
+  /* Aviso justo al llegar al tope (no al pasarlo): una sola vez por cada tope */
+  let limAvAcc = null;
+  function limAviso(txt, clave, acc) {
+    if (esPro() || viendo) return;
+    let k = `mf_limav:${curUser || ""}:${clave}`;
+    try {
+      if (localStorage.getItem(k)) return;
+      localStorage.setItem(k, "1");
+    } catch (e) {}
+    limAvAcc = acc;
+    clearTimeout(noteT);
+    $("message").innerHTML = `<div class="message lim-av" role="status"><span>📊 ${txt} <b>Lo siguiente ya es del plan Pro.</b></span><button type="button" class="lim-av-ver" data-limav>Ver Pro</button><button class="x" data-dismiss aria-label="Cerrar aviso">${ic("x", 18)}</button></div>`;
+  }
+  /* Tras guardar un jugador, partido o entreno nuevo: si con él llegas justo al tope, se avisa */
+  function limTras(k) {
+    if (esPro() || viendo) return;
+    let x = limCuenta(k);
+    if (x.n !== x.max) return;
+    limAviso(
+      `Has usado <b>${x.n}/${x.max} ${x.que}</b> del plan gratuito en ${esc(MN())}.`,
+      `${k}:${state.mode}:${curTeam() || ""}:${x.max}`,
+      () => (k === "e" ? showInfo("proentreno") : ((proPor = k), showInfo("pro"))),
+    );
+  }
+  function proLimite(txt, uso) {
     ciOpen(
       "Plan Pro",
-      `<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${clubLinkBtn()}</div>`,
+      `${uso || ""}<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`,
     );
     $("infoBody").scrollTop = 0;
     return false;
@@ -4322,7 +4382,8 @@
     let x = envLee(),
       L = x[tipo] || [];
     if (L.includes(clave)) return true;
-    if (L.length >= LIM[tipo])
+    if (L.length >= LIM[tipo]) {
+      let uso = limUso(L.length, LIM[tipo], (ENV_NOM[tipo] || "envíos") + " de este mes del plan gratuito");
       return proLimite(
         tipo === "pe"
           ? `En el plan gratuito puedes preparar los <b>enlaces del directo antes del partido en ${LIM.pe} partidos al mes</b> y este mes ya los has usado. Puedes sacarlos igual en el Directo, cuando vayas a empezar. El mes que viene vuelves a tener ${LIM.pe}.`
@@ -4349,14 +4410,30 @@
           : tipo === "cv"
           ? `En el plan gratuito puedes enviar <b>${LIM.cv} convocatorias al mes</b> y este mes ya las has usado. El mes que viene vuelves a tener ${LIM.cv}.`
           : `En el plan gratuito puedes enviar <b>${LIM.tr} entrenos al mes</b> a tus jugadores y este mes ya los has usado. El mes que viene vuelves a tener ${LIM.tr}.`,
+        uso,
       );
+    }
     L.push(clave);
     x[tipo] = L;
     try {
       localStorage.setItem(envKey(), JSON.stringify(x));
     } catch (e) {}
+    if (L.length === LIM[tipo]) {
+      let n = LIM[tipo];
+      /* después del aviso de «enviado» de cada función */
+      setTimeout(
+        () =>
+          limAviso(
+            `Has usado <b>${n}/${n} ${ENV_NOM[tipo] || "envíos"}</b> de este mes del plan gratuito.`,
+            `env:${tipo}:${envKey()}`,
+            () => ((proElegido = true), showInfo("pro")),
+          ),
+        1200,
+      );
+    }
     return true;
   }
+  const ENV_NOM = { pe: "partidos con los enlaces preparados", an: "partidos con anotador", lg: "días de pegar la liga", rj: "resúmenes de jugador compartidos", rs: "resúmenes compartidos", ext: "partidos o entrenos con cámara externa", sig: "partidos o entrenos con «Seguir la jugada»", lente: "partidos o entrenos con la lente 0,5x", je: "jugadas enviadas", etv: "entrenos emitidos", cv: "convocatorias", tr: "envíos de entreno" };
   const envQuedan = (tipo) =>
     esPro() ? "" : `<p class="muted lim-q">Plan gratuito: te quedan ${Math.max(0, LIM[tipo] - envUsados(tipo))} de ${LIM[tipo]} ${tipo === "cv" ? "convocatorias" : tipo === "rs" ? "resúmenes para compartir" : "envíos de entreno"} este mes. Con Pro, ilimitados.</p>`;
 
@@ -6527,7 +6604,7 @@
       if (viendo) return note(SOLO_VER);
       if (!cv.rival.trim() || !cv.fecha) return note("Pon el rival y el día para crear el partido.");
       $("info").classList.add("hidden");
-      if (full("m")) return showInfo("pro");
+      if (full("m")) return (proPor = "m"), showInfo("pro");
       state.tab = "partidos";
       state.editing = null;
       resetDraft();
@@ -7573,7 +7650,7 @@
     let k = b.dataset.cg;
     if (k === "info") return ciOpen("Carga física", cgInfoHtml());
     if (k === "pro")
-      return ciOpen("Plan Pro", `<p>Con el <b>plan Pro</b> ves el <b>gráfico de carga</b> de las últimas 6 semanas de cada jugador y del equipo, y un <b>aviso de sobrecarga</b> cuando alguien sube demasiado de golpe. Anotar el esfuerzo y ver la carga de la semana es gratis.</p><p>Además: jugadores, partidos y entrenamientos ilimitados, varios equipos, vídeo en directo y circuitos guardados sin límite.</p>${precioProHtml()}<div class="stack">${proBtn()}${clubLinkBtn()}</div>`);
+      return ciOpen("Plan Pro", `<p>Con el <b>plan Pro</b> ves el <b>gráfico de carga</b> de las últimas 6 semanas de cada jugador y del equipo, y un <b>aviso de sobrecarga</b> cuando alguien sube demasiado de golpe. Anotar el esfuerzo y ver la carga de la semana es gratis.</p><p>Además: jugadores, partidos y entrenamientos ilimitados, varios equipos, vídeo en directo y circuitos guardados sin límite.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`);
     if (viendo) return note(SOLO_VER);
     if (k === "tr") {
       let t = state.trainings.find((x) => x.id === b.dataset.id);
@@ -10199,6 +10276,7 @@
     if (!original && curTeam()) payload.equipo_id = curTeam();
     if (!original && full("p")) {
       $("modal").classList.add("hidden");
+      proPor = "p";
       showInfo("pro");
       return;
     }
@@ -10247,6 +10325,7 @@
           : "Jugador guardado.",
       !sinDorsal && !sinFicha,
     );
+    if (!original && !sinDorsal && !sinFicha) limTras("p");
   }
   async function resize(file) {
     if (!file.type.startsWith("image/"))
@@ -10338,7 +10417,7 @@
       ),
       alineacion: JSON.stringify(d.alineacion),
     };
-    if (!state.editing && full("m")) return showInfo("pro");
+    if (!state.editing && full("m")) return (proPor = "m"), showInfo("pro");
     if (!state.editing) {
       payload.id = d._mid || crypto.randomUUID();
       payload.owner_id = (await db.auth.getUser()).data.user.id;
@@ -10364,6 +10443,7 @@
     }
     await load();
     if (gid) peTrasGuardar(gid);
+    else limTras("m");
   }
   async function remove(table, id) {
     if (!confirm("¿Borrar este registro?")) return;
@@ -11826,6 +11906,7 @@
         "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>4 avisos al móvil</b> al mes a tus jugadores y familias, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, <b>1 informe de temporada en PDF al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
         "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, avisos al móvil a jugadores y familias (también el recordatorio de la tarde antes) y para ti, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, informes de temporada en PDF, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
+        "<b>Cuando llegas al tope gratis</b>: al guardar el último jugador, partido o entreno que entra en el plan gratuito (o al usar el último envío del mes de una función con tope), te sale un aviso abajo, una sola vez, con lo que has usado, por ejemplo «Has usado <b>5/5 partidos</b>», y el botón «Ver Pro». Si intentas pasar del tope, la ventana del plan Pro te enseña la misma cuenta con una barra y cómo pasar a Pro. Mientras no lo hayas usado, ahí mismo tienes también el código <b>JV32PLAY</b> (7 días de Pro gratis, sin tarjeta, caduca el <b>31 de diciembre de 2026</b>) con el botón «Probar Pro gratis 7 días», que lo canjea sin tener que escribirlo.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
         { texto: "<b>Dónde se paga:</b> el Pro y los packs de club se contratan en la web, en «Mi cuenta». Una vez contratado, el Pro funciona en todos tus dispositivos, también en la app de Android.", soloWeb: true },
         "<b>Valorar la app</b>: la app te pregunta si quieres dejar tu reseña (en Android, en <b>Google Play</b>; en iPhone, iPad u ordenador, en <b>Trustpilot</b>) cuando ya llevas unos días usándola, o justo después de <b>ganar un partido</b> o de <b>compartir un resumen</b> (al terminar lo que estás haciendo, nunca en mitad del Directo). Como mucho una vez cada 2 semanas y unas pocas veces en total. Puedes decir «Ahora no» (vuelve a preguntar en 2 semanas) o «No, gracias» (no vuelve a preguntar).",
@@ -12729,22 +12810,27 @@
     if (tutI >= 0) tutPinta();
   });
   /* v11.18: «Pasar a Pro» desde Mi cuenta o desde el aviso no es por haber llegado al límite */
-  let proElegido = false;
+  let proElegido = false,
+    proPor = "";
   function showInfo(k) {
     if (k === "avisos") return pushPanel();
     let t, h;
     if (k === "proteam") {
       t = "Plan Pro";
-      h = `<p>En el plan gratuito tienes <b>un equipo</b> en cada modalidad.</p><p>Con el <b>plan Pro</b> puedes llevar <b>varios equipos</b> en Fútbol 7, Fútbol 11 y Fútbol sala, cada uno con su plantilla y sus partidos, y además jugadores y partidos ilimitados.</p>${precioProHtml()}<div class="stack">${proBtn()}${codBtn()}${clubLinkBtn()}</div>`;
+      h = `${limUso(1, 1, `equipo del plan gratuito en <b>${esc(MN())}</b>`)}<p>En el plan gratuito tienes <b>un equipo</b> en cada modalidad.</p><p>Con el <b>plan Pro</b> puedes llevar <b>varios equipos</b> en Fútbol 7, Fútbol 11 y Fútbol sala, cada uno con su plantilla y sus partidos, y además jugadores y partidos ilimitados.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`;
     } else if (k === "proentreno") {
       t = "Plan Pro";
-      h = `<p>En el plan gratuito puedes guardar hasta <b>${MODES[state.mode].maxE} entrenamientos</b> en cada modalidad. Para hacer sitio, borra alguno antiguo.</p><p>Con el <b>plan Pro</b> tienes <b>entrenamientos ilimitados</b> para llevar la asistencia de toda la temporada, además de jugadores y partidos ilimitados y varios equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${codBtn()}${clubLinkBtn()}</div>`;
+      h = `${limUsoDe("e")}<p>En el plan gratuito puedes guardar hasta <b>${MODES[state.mode].maxE} entrenamientos</b> en cada modalidad. Para hacer sitio, borra alguno antiguo.</p><p>Con el <b>plan Pro</b> tienes <b>entrenamientos ilimitados</b> para llevar la asistencia de toda la temporada, además de jugadores y partidos ilimitados y varios equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`;
     } else if (k === "pro") {
       let M = MODES[state.mode];
       t = "Plan Pro";
-      let porLimite = !proElegido;
+      let porLimite = !proElegido,
+        por = proPor;
       proElegido = false;
-      h = `${porLimite ? `<p>Has llegado al límite del plan gratuito en <b>${esc(MN())}</b>: hasta ${M.maxP} jugadores y ${M.maxM} partidos.${plan !== "pro" && roster().length > M.maxP ? " Tus " + roster().length + " jugadores se quedan guardados, pero con el plan gratuito no puedes añadir más." : ""}</p>` : `<p>Puedes pagarlo <b>al año</b> (lo que más ahorra) o <b>al mes</b>, sin permanencia.</p>`}<p>Con el <b>plan Pro</b> tienes <b>jugadores y partidos ilimitados</b> y <b>varios equipos</b> en Fútbol 7, Fútbol 11 y Fútbol sala, y todas las novedades.</p>${precioProHtml()}<div class="stack">${proBtn()}${codBtn()}${clubLinkBtn()}</div>`;
+      proPor = "";
+      /* v11.94: qué tope has alcanzado (jugadores o partidos), con su medidor */
+      if (porLimite && !por) por = full("m") && !full("p") ? "m" : full("p") ? "p" : "";
+      h = `${porLimite && por ? limUsoDe(por) : ""}${porLimite ? `<p>Has llegado al límite del plan gratuito en <b>${esc(MN())}</b>: hasta ${M.maxP} jugadores y ${M.maxM} partidos.${plan !== "pro" && roster().length > M.maxP ? " Tus " + roster().length + " jugadores se quedan guardados, pero con el plan gratuito no puedes añadir más." : ""}</p>` : `<p>Puedes pagarlo <b>al año</b> (lo que más ahorra) o <b>al mes</b>, sin permanencia.</p>`}<p>Con el <b>plan Pro</b> tienes <b>jugadores y partidos ilimitados</b> y <b>varios equipos</b> en Fútbol 7, Fútbol 11 y Fútbol sala, y todas las novedades.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`;
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
@@ -12813,9 +12899,9 @@
     ya_usado: "Ya usaste este código con tu cuenta. Cada código solo se puede usar una vez.",
     ya_pro: "Ya tienes el plan Pro, no hace falta el código.",
   };
-  async function canjearCodigo(btn) {
+  async function canjearCodigo(btn, fijo) {
     let inp = $("codPro"), msg = $("codMsg");
-    let cod = ((inp && inp.value) || "").replace(/\s+/g, "").toUpperCase();
+    let cod = (fijo || (inp && inp.value) || "").replace(/\s+/g, "").toUpperCase();
     if (!cod) {
       if (msg) msg.textContent = "Escribe el código.";
       if (inp) inp.focus();
@@ -12834,8 +12920,14 @@
       if (msg) msg.textContent = "No se ha podido comprobar el código. Revisa tu conexión y vuelve a probar.";
       return;
     }
+    /* v11.94: el código de la promoción ya no se vuelve a ofrecer a quien lo ha usado */
+    if (cod === PROMO.cod && (d.r === "ok" || d.r === "ya_usado" || d.r === "caducado"))
+      try {
+        localStorage.setItem(promoKey(), "1");
+      } catch (e) {}
     if (d.r !== "ok") {
       if (msg) msg.textContent = COD_MSG[d.r] || COD_MSG.no_existe;
+      if (fijo && d.r === "ya_usado") btn.disabled = true;
       return;
     }
     await loadPlan();
@@ -13278,6 +13370,7 @@
       return showInfo("account");
     }
     if (w === "codigo-canjear") return canjearCodigo(ac);
+    if (w === "promo-canjear") return canjearCodigo(ac, PROMO.cod);
     if (w === "novedades-ok") {
       $("info").classList.add("hidden");
       return;
@@ -13409,6 +13502,13 @@
       $("message").innerHTML = "";
       return;
     }
+    if (e.target.closest("[data-limav]")) {
+      $("message").innerHTML = "";
+      let f = limAvAcc;
+      limAvAcc = null;
+      if (f) f();
+      return;
+    }
     if (e.target.id === "modal") {
       $("modal").classList.add("hidden");
       return;
@@ -13454,6 +13554,7 @@
       let id = a.dataset.id;
       if (a.dataset.action === "add-player") {
         if (full("p")) {
+          proPor = "p";
           showInfo("pro");
           return;
         }
@@ -13468,6 +13569,7 @@
         remove("futbol_personal_jugadores", id);
       if (a.dataset.action === "add-match") {
         if (full("m")) {
+          proPor = "m";
           showInfo("pro");
           return;
         }
@@ -19047,7 +19149,7 @@
   function estProHtml(e) {
     estLib();
     let qu = state.mode === "fs" ? "estrategia" : "jugada";
-    return `<p><b>${esc(e.n)}</b></p><p>${esc(e.d)}</p><p>Esta ${qu} es del <b>plan Pro</b>. En el plan gratuito tienes las ${EST.list.filter((x) => x.top).length} más usadas; con el plan Pro, <b>las ${EST.list.length}</b>, además de jugadores, partidos y entrenamientos ilimitados y varios equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${clubLinkBtn()}<button type="button" class="secondary" data-estlib="1">Volver a la lista</button></div>`;
+    return `<p><b>${esc(e.n)}</b></p><p>${esc(e.d)}</p><p>Esta ${qu} es del <b>plan Pro</b>. En el plan gratuito tienes las ${EST.list.filter((x) => x.top).length} más usadas; con el plan Pro, <b>las ${EST.list.length}</b>, además de jugadores, partidos y entrenamientos ilimitados y varios equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}<button type="button" class="secondary" data-estlib="1">Volver a la lista</button></div>`;
   }
   function estLoad(id) {
     let e = estDe(id);

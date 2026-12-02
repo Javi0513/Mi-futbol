@@ -7949,6 +7949,7 @@ label.imp-file input {
 }
 #pubPush {
   margin-top: 10px;
+}
 /* v11.73 primeros pasos: para qué sirve cada paso, pie, aviso en Inicio, ¡listo! */
 .ini-por {
   display: block;
@@ -8068,4 +8069,76 @@ label.imp-file input {
   color: #ffe9a8;
   font-size: 14px;
   box-shadow: 0 10px 30px #000a;
+}
+/* v11.94: «Has usado 5/5» + código JV32PLAY en las ventanas del plan Pro */
+.lim-uso {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--s2);
+}
+.lim-uso p {
+  margin: 0 0 8px;
+}
+.lim-uso b:first-child {
+  font: 800 20px/1 var(--fd);
+  color: var(--lime);
+}
+.lim-uso.lleno b:first-child {
+  color: var(--draw);
+}
+.lim-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--s3);
+  overflow: hidden;
+}
+.lim-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--lime);
+}
+.lim-uso.lleno .lim-bar i {
+  background: var(--draw);
+}
+.promo-cod {
+  margin: 4px 0;
+  padding: 12px;
+  border: 1px dashed var(--draw);
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.07);
+}
+.promo-cod p {
+  margin: 0 0 8px;
+}
+.promo-cod .promo-c {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--draw);
+  color: #1f1300;
+  letter-spacing: 0.04em;
+}
+.promo-cod .promo-fin {
+  font-size: 13px;
+  color: var(--mut);
+}
+.promo-cod button {
+  width: 100%;
+}
+.promo-cod #codMsg:empty {
+  display: none;
+}
+.message.lim-av {
+  border-color: var(--draw);
+}
+.lim-av-ver {
+  pointer-events: auto;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--lime);
+  color: var(--on-lime);
+  font-weight: 700;
 }
