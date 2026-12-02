@@ -1,4 +1,4 @@
-# Informe de temporada en PDF (v11.84): resultados, goles, minutos, asistencia a entrenos, tarjetas y porteros.
+# Informe de temporada en PDF (v11.89): resultados, goles, minutos, asistencia a entrenos, tarjetas y porteros.
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *
 import http.server,threading,functools,json,re,datetime
