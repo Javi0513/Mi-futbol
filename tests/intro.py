@@ -1,4 +1,4 @@
-# Animación de entrada antes de iniciar sesión (v11.36; rápida y navideña v11.90)
+# Animación de entrada antes de iniciar sesión (v11.36; rápida y navideña v11.93)
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *
 import http.server,threading,functools
@@ -21,10 +21,10 @@ with sync_playwright() as p:
     check('al abrir sin sesión sale la animación',pg.locator('#intro').is_visible())
     check('lleva el logo, el nombre y lo que hace la app',pg.locator('#intro .in-mark').count()==1 and 'Directo' in pg.locator('#intro .in-f').text_content() and 'JV32' in pg.locator('#intro .in-t').text_content())
     check('se puede saltar',pg.locator('#intro .in-skip').count()==1)
-    check('v11.90: sin Navidad no hay nieve ni gorro',pg.locator('#intro .in-nieve, #intro .in-gorro, #intro .in-nav').count()==0)
+    check('v11.93: sin Navidad no hay nieve ni gorro',pg.locator('#intro .in-nieve, #intro .in-gorro, #intro .in-nav').count()==0)
     pg.wait_for_timeout(300);pg.screenshot(path=os.path.join(OUT,'intro-1.png'))
     pg.wait_for_timeout(1000)
-    check('v11.90: es rápida, en ~1,2 s deja el acceso',pg.locator('#intro').count()==0 and pg.locator('#login').is_visible())
+    check('v11.93: es rápida, en ~1,2 s deja el acceso',pg.locator('#intro').count()==0 and pg.locator('#login').is_visible())
     check('no bloquea el scroll después',not pg.evaluate("document.body.classList.contains('intro-on')"))
     pg.reload();pg.wait_for_timeout(500)
     check('no se repite en la misma sesión',pg.locator('#intro').count()==0)
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     check('en tablet también cabe',pg.evaluate("document.querySelector('.in-t').getBoundingClientRect().right<=innerWidth"))
     pg.screenshot(path=os.path.join(OUT,'intro-tablet.png'))
     ctx.close()
-    # v11.90: versión navideña (APP_CONFIG.navidadHasta)
+    # v11.93: versión navideña (APP_CONFIG.navidadHasta)
     ctx=b.new_context(viewport={'width':390,'height':844},service_workers='block',device_scale_factor=2)
     pg=pagina(ctx,nav=True);pg.goto(URL);pg.wait_for_timeout(700)
     check('Navidad: nieve, gorro en el logo y «¡Feliz Navidad!»',pg.locator('#intro.navidad .in-nieve i').count()>=10 and pg.locator('#intro .in-gorro').count()==1 and 'Feliz Navidad' in pg.locator('#intro .in-nav').text_content())

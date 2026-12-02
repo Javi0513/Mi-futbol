@@ -8,7 +8,7 @@ window.APP_CONFIG={
   // v11.29: la app ya es pública en Google Play: allí no se puede cobrar con Stripe (norma de pagos de Google).
   // El Pro se paga en la web. Para volver a mostrar el pago en Android, quita esta línea.
   ocultarPagoAndroid:true,
-  // v11.90: intro navideña hasta esta fecha (incluida). Después vuelve sola la intro rápida normal.
+  // v11.93: intro navideña hasta esta fecha (incluida). Después vuelve sola la intro rápida normal.
   // Para quitar la Navidad antes, borra esta línea.
   navidadHasta:'2027-01-07',
   proUrl:'https://buy.stripe.com/00w4gz4S06fBaMC2NAcbC00',

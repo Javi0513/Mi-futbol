@@ -6821,7 +6821,7 @@ img.ini-esc {
     animation: none;
   }
 }
-/* ===== Animación de entrada (v11.36; rápida y con versión navideña desde v11.90) ===== */
+/* ===== Animación de entrada (v11.36; rápida y con versión navideña desde v11.93) ===== */
 #intro {
   position: fixed;
   top: 0;
@@ -7949,6 +7949,62 @@ label.imp-file input {
 }
 #pubPush {
   margin-top: 10px;
+/* v11.73 primeros pasos: para qué sirve cada paso, pie, aviso en Inicio, ¡listo! */
+.ini-por {
+  display: block;
+  margin-top: 2px;
+  color: var(--mut);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.ini-pie {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.ini-ocu {
+  color: var(--mut);
+}
+.ini-pasos.ini-luz {
+  box-shadow: 0 0 0 3px var(--lime), 0 0 26px rgba(43, 227, 106, 0.45);
+  transition: box-shadow 0.4s;
+}
+.ini-listo {
+  text-align: center;
+  border-color: rgba(43, 227, 106, 0.5);
+  background: linear-gradient(135deg, rgba(43, 227, 106, 0.16), var(--s1) 65%);
+}
+.ini-fiesta {
+  font-size: 40px;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+.ini-sig {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+#iniTab {
+  position: relative;
+}
+.ini-badge {
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 22px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #ff4d4f;
+  color: #fff;
+  font: 700 11px/18px var(--fb, sans-serif);
+  text-align: center;
 }
 /* Directo sin cobertura (v11.89): sin conexión / pendiente de enviar */
 .pend-red {
