@@ -487,7 +487,7 @@
   async function load() {
     if (viendo) return render();
     /* Sin conexión con la cuenta no se carga nada: se dejaría la plantilla y el directo vacíos.
-       Si aún no hay nada cargado, se usa la copia guardada en este móvil (v11.86) */
+       Si aún no hay nada cargado, se usa la copia guardada en este móvil (v11.89) */
     if (sesPerdida) {
       copiaUsa();
       return render();
@@ -1041,7 +1041,7 @@
   }
   function players() {
     let r = roster();
-    return `<section class="panel"><div class="bar"><div><div class="kicker">Plantilla</div><h2>${MN()}</h2><p class="muted">${r.length}${plan === "pro" ? "" : " / " + MODES[state.mode].maxP} ${r.length === 1 ? "jugador" : "jugadores"}</p></div><button class="primary" data-action="add-player">${ic("plus")}Jugador</button></div>${plan !== "pro" && r.length > MODES[state.mode].maxP ? `<p class="muted lim-q" data-lim-jug>El plan gratuito permite ${MODES[state.mode].maxP} jugadores en ${esc(MN().toLowerCase())}. Conservas tus ${r.length} jugadores, pero para añadir más necesitas el <b>plan Pro</b>.</p>` : ""}${
+    return `<section class="panel"><div class="bar"><div><div class="kicker">Plantilla</div><h2>${MN()}</h2><p class="muted">${r.length}${plan === "pro" ? "" : " / " + MODES[state.mode].maxP} ${r.length === 1 ? "jugador" : "jugadores"}</p></div><button class="primary" data-action="add-player">${ic("plus")}Jugador</button></div>${viendo ? "" : `<div class="btools imp-tb"><button type="button" class="secondary small" data-imp="abrir">${ic("download", 18)}Importar desde Excel</button></div>`}${plan !== "pro" && r.length > MODES[state.mode].maxP ? `<p class="muted lim-q" data-lim-jug>El plan gratuito permite ${MODES[state.mode].maxP} jugadores en ${esc(MN().toLowerCase())}. Conservas tus ${r.length} jugadores, pero para añadir más necesitas el <b>plan Pro</b>.</p>` : ""}${
       r.length
         ? r
             .map((p) => {
@@ -1052,7 +1052,7 @@
         : empty(
             "users",
             "Todavía no hay jugadores.",
-            "Añade a tu plantilla con nombre y foto.",
+            "Añade a tu plantilla con nombre y foto, o impórtala de una vez desde Excel.",
           )
     }</section>`;
   }
@@ -1410,6 +1410,7 @@
     f.posicion.innerHTML = op(posL(mod), p && p.posicion, "Sin indicar");
     f.posicion2.innerHTML = op(posL(mod), p && p.posicion2, "Ninguna");
     f.pie.innerHTML = op(PIE, p && p.pie, "Sin indicar");
+    if (f.nacimiento) f.nacimiento.value = (p && p.fecha_nacimiento) || "";
   }
   const posChip = (p) =>
     p && posNom(p.modalidad, p.posicion)
@@ -1457,7 +1458,7 @@
       tile = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`,
       ver = esPro() ? P : P.slice(0, FICHA_GRATIS),
       res = (r) => (r ? (r.gf > r.gc ? ["w", "V"] : r.gf < r.gc ? ["l", "D"] : ["d", "E"]) : ["", "·"]);
-    let cab = `<div class="fi-cab">${avatar(p)}<div><b class="fi-nom">${dorsal(p) ? `<span class="dor">${dorsal(p)}</span>` : ""}${esc(p.nombre)}</b><p class="muted">${pos ? "<b>" + esc(pos) + "</b>" : "Posición sin indicar"}${pos2 ? " · también " + esc(pos2.toLowerCase()) : ""}${pie ? " · " + esc(pie.toLowerCase()) : ""}</p></div></div>`;
+    let cab = `<div class="fi-cab">${avatar(p)}<div><b class="fi-nom">${dorsal(p) ? `<span class="dor">${dorsal(p)}</span>` : ""}${esc(p.nombre)}</b><p class="muted">${pos ? "<b>" + esc(pos) + "</b>" : "Posición sin indicar"}${pos2 ? " · también " + esc(pos2.toLowerCase()) : ""}${pie ? " · " + esc(pie.toLowerCase()) : ""}</p>${p.fecha_nacimiento && edadDe(p.fecha_nacimiento) !== null ? `<p class="muted fi-nac">Nació el ${esc(p.fecha_nacimiento.slice(8, 10) + "/" + p.fecha_nacimiento.slice(5, 7) + "/" + p.fecha_nacimiento.slice(0, 4))} · ${edadDe(p.fecha_nacimiento)} años</p>` : ""}</div></div>`;
     let base = `<div class="tstats fi-st">${[
       ["Partidos", t.games],
       ["Titular", t.starts],
@@ -2299,6 +2300,602 @@
       fichaAbre(f.dataset.ficha);
     }
   });
+  /* ===== Importar jugadores desde Excel o CSV (v11.87) =====
+     Para clubes y equipos con muchos jugadores: en «Plantilla › Importar desde Excel» se elige un
+     .xlsx (Excel, Google Sheets, Numbers) o un .csv, o se pegan las celdas copiadas. Columnas:
+     Nombre (o Nombre + Apellidos), Dorsal, Posición, Fecha de nacimiento y Pie, en cualquier orden
+     (se reconocen por la cabecera; sin cabecera, en ese orden). Se ve una vista previa con lo que se
+     va a importar, lo que tiene avisos (dorsal repetido, posición o fecha que no se entiende), lo que
+     ya está en la plantilla y lo que no cabe en el plan gratuito. Importar es gratis; el tope es el
+     de jugadores del plan gratuito (MODES[].maxP: 10 en F7 y sala, 16 en F11). Pro: sin límite.
+     El .xlsx se lee en el móvil sin librerías (inflate propio: iPad antiguo no tiene DecompressionStream).
+     Columna nueva futbol_personal_jugadores.fecha_nacimiento (supabase-importar.sql): sin ella se
+     importa el resto y se avisa. */
+  const IMP_MAX = 500;
+  /* Descomprime «deflate» (lo que usan los .xlsx por dentro) */
+  function inflateRaw(src) {
+    let buf = new Uint8Array(Math.max(4096, src.length * 4)),
+      op = 0,
+      pos = 0,
+      bb = 0,
+      bc = 0;
+    const put = (b) => {
+        if (op >= buf.length) {
+          let n = new Uint8Array(buf.length * 2);
+          n.set(buf);
+          buf = n;
+        }
+        buf[op++] = b;
+      },
+      bits = (n) => {
+        while (bc < n) {
+          if (pos >= src.length) throw Error("zip");
+          bb |= src[pos++] << bc;
+          bc += 8;
+        }
+        let v = bb & ((1 << n) - 1);
+        bb >>>= n;
+        bc -= n;
+        return v;
+      },
+      build = (lens) => {
+        let cnt = new Uint16Array(16),
+          off = new Uint16Array(16),
+          sym = new Uint16Array(lens.length);
+        lens.forEach((l) => cnt[l]++);
+        cnt[0] = 0;
+        for (let i = 1; i < 16; i++) off[i] = off[i - 1] + cnt[i - 1];
+        lens.forEach((l, s) => {
+          if (l) sym[off[l]++] = s;
+        });
+        return { cnt, sym };
+      },
+      dec = (h) => {
+        let code = 0,
+          first = 0,
+          idx = 0;
+        for (let l = 1; l < 16; l++) {
+          code |= bits(1);
+          let c = h.cnt[l];
+          if (code - c < first) return h.sym[idx + (code - first)];
+          idx += c;
+          first += c;
+          first <<= 1;
+          code <<= 1;
+        }
+        throw Error("zip");
+      },
+      LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258],
+      LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0],
+      DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577],
+      DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13],
+      ORD = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+    let last;
+    do {
+      last = bits(1);
+      let t = bits(2);
+      if (t === 0) {
+        bb = bc = 0;
+        let len = src[pos] | (src[pos + 1] << 8);
+        pos += 4;
+        if (pos + len > src.length) throw Error("zip");
+        for (let i = 0; i < len; i++) put(src[pos++]);
+        continue;
+      }
+      let L, D;
+      if (t === 1) {
+        let l = [];
+        for (let i = 0; i < 288; i++) l.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
+        L = build(l);
+        D = build(new Array(30).fill(5));
+      } else if (t === 2) {
+        let hl = bits(5) + 257,
+          hd = bits(5) + 1,
+          hc = bits(4) + 4,
+          cl = new Array(19).fill(0),
+          ls = [];
+        for (let i = 0; i < hc; i++) cl[ORD[i]] = bits(3);
+        let ch = build(cl);
+        while (ls.length < hl + hd) {
+          let s = dec(ch),
+            r;
+          if (s < 16) ls.push(s);
+          else if (s === 16) {
+            if (!ls.length) throw Error("zip");
+            let p = ls[ls.length - 1];
+            for (r = 3 + bits(2); r--; ) ls.push(p);
+          } else if (s === 17) for (r = 3 + bits(3); r--; ) ls.push(0);
+          else for (r = 11 + bits(7); r--; ) ls.push(0);
+        }
+        L = build(ls.slice(0, hl));
+        D = build(ls.slice(hl, hl + hd));
+      } else throw Error("zip");
+      for (;;) {
+        let s = dec(L);
+        if (s < 256) put(s);
+        else if (s === 256) break;
+        else {
+          s -= 257;
+          if (s > 28) throw Error("zip");
+          let len = LB[s] + bits(LE[s]),
+            ds = dec(D),
+            d = DB[ds] + bits(DE[ds]);
+          if (d > op) throw Error("zip");
+          for (let k = 0; k < len; k++) put(buf[op - d]);
+        }
+      }
+    } while (!last);
+    return buf.subarray(0, op);
+  }
+  /* Abre un .zip (un .xlsx es un zip): {nombre: () => bytes} */
+  function unzip(u8) {
+    let dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength),
+      e = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--)
+      if (dv.getUint32(i, true) === 0x06054b50) {
+        e = i;
+        break;
+      }
+    if (e < 0) throw Error("zip");
+    let n = dv.getUint16(e + 10, true),
+      p = dv.getUint32(e + 16, true),
+      td = new TextDecoder(),
+      out = {};
+    for (let k = 0; k < n; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw Error("zip");
+      let met = dv.getUint16(p + 10, true),
+        cs = dv.getUint32(p + 20, true),
+        nl = dv.getUint16(p + 28, true),
+        xl = dv.getUint16(p + 30, true),
+        cl = dv.getUint16(p + 32, true),
+        lo = dv.getUint32(p + 42, true),
+        nm = td.decode(u8.subarray(p + 46, p + 46 + nl));
+      p += 46 + nl + xl + cl;
+      let ini = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true),
+        raw = u8.subarray(ini, ini + cs);
+      out[nm] = () => (met === 0 ? raw : met === 8 ? inflateRaw(raw) : new Uint8Array(0));
+    }
+    return out;
+  }
+  /* Primera hoja de un .xlsx → filas de celdas (texto o número) */
+  function leeXlsx(u8) {
+    let z = unzip(u8),
+      td = new TextDecoder(),
+      xml = (k) => (z[k] ? new DOMParser().parseFromString(td.decode(z[k]()), "application/xml") : null),
+      T = (d, n) => (d ? Array.from(d.getElementsByTagNameNS("*", n)) : []),
+      ss = T(xml("xl/sharedStrings.xml"), "si").map((si) => T(si, "t").map((t) => t.textContent).join("")),
+      ruta = "";
+    try {
+      let sh = T(xml("xl/workbook.xml"), "sheet")[0],
+        rid = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"),
+        rel = T(xml("xl/_rels/workbook.xml.rels"), "Relationship").find((r) => r.getAttribute("Id") === rid),
+        t = rel.getAttribute("Target");
+      ruta = t.charAt(0) === "/" ? t.slice(1) : "xl/" + t.replace(/^\.\//, "");
+    } catch (e) {}
+    if (!z[ruta]) ruta = z["xl/worksheets/sheet1.xml"] ? "xl/worksheets/sheet1.xml" : Object.keys(z).filter((k) => /^xl\/worksheets\/[^/]+\.xml$/.test(k)).sort()[0];
+    if (!ruta) throw Error("hoja");
+    let rows = [],
+      col = (ref) => {
+        let m = /^([A-Z]+)/.exec(ref || ""),
+          c = 0;
+        if (!m) return -1;
+        for (let i = 0; i < m[1].length; i++) c = c * 26 + m[1].charCodeAt(i) - 64;
+        return c - 1;
+      };
+    T(xml(ruta), "row").forEach((r, ri) => {
+      let fila = [],
+        y = parseInt(r.getAttribute("r")) - 1;
+      T(r, "c").forEach((c, ci) => {
+        let x = col(c.getAttribute("r")),
+          t = c.getAttribute("t"),
+          v = T(c, "v")[0],
+          val = "";
+        if (x < 0) x = ci;
+        if (t === "s") val = v ? ss[+v.textContent] || "" : "";
+        else if (t === "inlineStr") val = T(c, "t").map((q) => q.textContent).join("");
+        else if (v) val = t === "str" || t === "e" || t === "d" || t === "b" ? v.textContent : isFinite(+v.textContent) ? +v.textContent : v.textContent;
+        if (x < 200) fila[x] = val;
+      });
+      rows[y >= 0 && y < 5000 ? y : ri] = fila;
+    });
+    return Array.from(rows, (r) => Array.from(r || [], (v) => (v == null ? "" : v)));
+  }
+  /* Texto CSV (o celdas pegadas, separadas por tabulador) → filas */
+  function leeCsv(txt) {
+    txt = String(txt || "").replace(/^﻿/, "");
+    let l1 = txt.split(/\r?\n/).find((l) => l.trim()) || "",
+      sep = ["\t", ";", ","].map((s) => [s, l1.split(s).length]).sort((a, b) => b[1] - a[1])[0][0],
+      rows = [],
+      fila = [],
+      cel = "",
+      q = false;
+    for (let i = 0; i < txt.length; i++) {
+      let ch = txt[i];
+      if (q) {
+        if (ch === '"') {
+          if (txt[i + 1] === '"') {
+            cel += '"';
+            i++;
+          } else q = false;
+        } else cel += ch;
+      } else if (ch === '"' && !cel.trim()) q = true;
+      else if (ch === sep) {
+        fila.push(cel);
+        cel = "";
+      } else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && txt[i + 1] === "\n") i++;
+        fila.push(cel);
+        rows.push(fila);
+        fila = [];
+        cel = "";
+      } else cel += ch;
+    }
+    if (cel || fila.length) {
+      fila.push(cel);
+      rows.push(fila);
+    }
+    return rows;
+  }
+  const impN = (s) =>
+    String(s == null ? "" : s)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  /* Qué columna es cada cosa, por el texto de la cabecera */
+  function impCols(h) {
+    let c = {};
+    h.forEach((v, i) => {
+      let t = impN(v);
+      if (!t) return;
+      let k = /^(nombre|jugador|jugadora|nombre y apellidos|nombre completo|name|alumno|deportista)\b/.test(t)
+        ? "nom"
+        : /apellido/.test(t)
+          ? "ape"
+          : /dorsal|^n$|^no$|^num|^numero|camiseta|^#$/.test(t)
+            ? "dor"
+            : /posicion|demarcacion|puesto|^pos\b/.test(t)
+              ? /2|otra|secundaria/.test(t)
+                ? "pos2"
+                : "pos"
+              : /nacimiento|^fecha|^f nac|nacido|cumple|birth|^nac\b/.test(t)
+                ? "fec"
+                : /^pie\b|lateralidad|pierna|^pie habil/.test(t)
+                  ? "pie"
+                  : "";
+      if (k && c[k] === undefined) c[k] = i;
+    });
+    return c;
+  }
+  /* Posición escrita a mano → código de la app (POR, DFC, PIV…) */
+  function impPos(v, mod) {
+    let t = impN(v);
+    if (!t) return "";
+    let L = posL(mod),
+      x = L.find((p) => impN(p[0]) === t || impN(p[1]) === t);
+    if (x) return x[0];
+    let S =
+      mod === "fs"
+        ? [
+            [/^(portero|portera|porter|arquero|guardameta|gk)/, "POR"],
+            [/^(cierre|defensa|defensor|central|def)/, "CIE"],
+            [/^ala.*(der|dcho|dcha)/, "ALD"],
+            [/^ala.*(izq|izdo|izda)/, "ALI"],
+            [/^(pivot|pivo|piv)/, "PIV"],
+            [/^(universal|ala$|alas$|medio)/, "UNI"],
+          ]
+        : [
+            [/^(portero|portera|porter|arquero|guardameta|gk)/, "POR"],
+            [/^lateral.*(der|dcho|dcha)/, "LD"],
+            [/^lateral.*(izq|izdo|izda)/, "LI"],
+            [/^(defensa central|central|defensa|defensor|dfc|def)/, "DFC"],
+            [/^carrilero/, "CAR"],
+            [/^(pivote|mediocentro defensivo|medio defensivo|mcd)/, "MCD"],
+            [/^(mediapunta|enganche)/, "MP"],
+            [/^(medio|centrocampista|mediocampista|mediocentro|volante|interior|centro)/, "MC"],
+            [/^extremo.*(der|dcho|dcha)/, "ED"],
+            [/^extremo.*(izq|izdo|izda)/, "EI"],
+            [/^(delantero|punta|ariete|dc|del)/, "DC"],
+          ];
+    let s = S.find((r) => r[0].test(t));
+    return s ? s[1] : null;
+  }
+  function impPie(v) {
+    let t = impN(v);
+    if (!t) return "";
+    if (/^(d|diestro|diestra|derecho|derecha|dcho|dcha|der)$/.test(t)) return "D";
+    if (/^(z|i|zurdo|zurda|izquierdo|izquierda|izdo|izda|izq)$/.test(t)) return "Z";
+    if (/^(a|ambidiestro|ambidiestra|ambos|los dos)$/.test(t)) return "A";
+    return null;
+  }
+  /* Fecha (número de Excel, 15/03/2014, 15-3-14, 2014-03-15…) → "AAAA-MM-DD" */
+  function impFecha(v) {
+    if (v === "" || v == null) return "";
+    let y, m, d, hoy = new Date();
+    if (typeof v === "number" || /^\d{4,5}(\.\d+)?$/.test(String(v).trim())) {
+      let n = Math.floor(+v);
+      if (n < 7000 || n > 80000) return null;
+      let f = new Date(Date.UTC(1899, 11, 30) + n * 864e5);
+      y = f.getUTCFullYear();
+      m = f.getUTCMonth() + 1;
+      d = f.getUTCDate();
+    } else {
+      let s = String(v).trim(),
+        a = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s),
+        b = /^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2}|\d{4})$/.exec(s);
+      if (a) {
+        y = +a[1];
+        m = +a[2];
+        d = +a[3];
+      } else if (b) {
+        d = +b[1];
+        m = +b[2];
+        y = +b[3];
+        if (b[3].length === 2) y += y <= hoy.getFullYear() % 100 ? 2000 : 1900;
+      } else return null;
+    }
+    let f = new Date(Date.UTC(y, m - 1, d));
+    if (f.getUTCFullYear() !== y || f.getUTCMonth() !== m - 1 || f.getUTCDate() !== d) return null;
+    if (y < 1940 || f > hoy) return null;
+    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  /* Filas leídas → jugadores con su estado: ok, aviso, ya (ya está), err, cap (no cabe en el plan gratuito) */
+  function impAnaliza(rows) {
+    rows = rows.filter((r) => r && r.some((v) => String(v).trim() !== ""));
+    if (!rows.length) return { L: [], cab: false };
+    let c = impCols(rows[0]),
+      cab = c.nom !== undefined || Object.keys(c).length >= 2;
+    if (cab) rows = rows.slice(1);
+    else c = { nom: 0, dor: 1, pos: 2, fec: 3, pie: 4 };
+    if (c.nom === undefined) c.nom = [0, 1, 2, 3, 4, 5].find((i) => !Object.values(c).includes(i));
+    let mod = state.mode,
+      ya = new Set(roster().map((p) => impN(p.nombre))),
+      dorsUsados = {},
+      vistos = new Set(),
+      libres = esPro() ? Infinity : Math.max(0, MODES[mod].maxP - roster().length),
+      L = [];
+    roster().forEach((p) => {
+      if (dorsal(p) !== "") dorsUsados[dorsal(p)] = p.nombre;
+    });
+    rows.slice(0, IMP_MAX).forEach((r, i) => {
+      let g = (k) => (c[k] === undefined ? "" : r[c[k]] == null ? "" : r[c[k]]),
+        nom = [g("nom"), g("ape")]
+          .map((x) => String(x).replace(/\s+/g, " ").trim())
+          .filter(Boolean)
+          .join(" ")
+          .slice(0, 90),
+        av = [],
+        o = { fila: i + (cab ? 2 : 1), nombre: nom, dorsal: null, posicion: null, posicion2: null, pie: null, fecha_nacimiento: null },
+        dv = String(g("dor")).trim().replace(/^#/, "");
+      if (dv) {
+        let n = Number(dv.replace(",", "."));
+        if (Number.isInteger(n) && n >= 0 && n <= 99) o.dorsal = n;
+        else av.push(`dorsal «${dv}» no válido (0 a 99): sin dorsal`);
+      }
+      [
+        ["pos", "posicion", "posición"],
+        ["pos2", "posicion2", "otra posición"],
+      ].forEach(([k, f, txt]) => {
+        let v = g(k),
+          p = impPos(v, mod);
+        if (p) o[f] = p;
+        else if (p === null) av.push(`${txt} «${String(v).trim()}» no reconocida: sin indicar`);
+      });
+      if (o.posicion2 === o.posicion) o.posicion2 = null;
+      let pie = impPie(g("pie"));
+      if (pie) o.pie = pie;
+      else if (pie === null) av.push(`pie «${String(g("pie")).trim()}» no reconocido`);
+      let fv = g("fec"),
+        f = impFecha(fv);
+      if (f) o.fecha_nacimiento = f;
+      else if (f === null) av.push(`fecha «${String(fv).trim()}» no válida: sin fecha`);
+      let k = impN(nom);
+      if (!nom) {
+        o.est = "err";
+        o.msg = "Falta el nombre";
+      } else if (ya.has(k)) {
+        o.est = "ya";
+        o.msg = "Ya está en tu plantilla";
+      } else if (vistos.has(k)) {
+        o.est = "ya";
+        o.msg = "Repetido en el archivo";
+      } else {
+        vistos.add(k);
+        if (o.dorsal !== null) {
+          if (dorsUsados[o.dorsal] !== undefined) av.push(`dorsal ${o.dorsal} repetido (${dorsUsados[o.dorsal]})`);
+          else dorsUsados[o.dorsal] = nom;
+        }
+        if (libres <= 0) {
+          o.est = "cap";
+          o.msg = "No cabe en el plan gratuito";
+        } else {
+          libres--;
+          o.est = av.length ? "aviso" : "ok";
+          o.msg = av.length ? av.join(" · ") : "Listo";
+        }
+      }
+      if (o.est === "ya" || o.est === "err") o.msg += av.length ? " · " + av.join(" · ") : "";
+      L.push(o);
+    });
+    return { L, cab, mas: rows.length > IMP_MAX };
+  }
+  let impDatos = null;
+  function impLibresTxt() {
+    if (esPro()) return "Con el plan Pro puedes importar <b>todos los jugadores que quieras</b>.";
+    let m = MODES[state.mode].maxP,
+      q = Math.max(0, m - roster().length);
+    return `Plan gratuito: hasta <b>${m} jugadores</b> en ${esc(MN().toLowerCase())}; ${q === 1 ? "te queda <b>1</b>" : "te quedan <b>" + q + "</b>"}. Con el plan Pro, sin límite.`;
+  }
+  function impInicioHtml() {
+    return `<p>Pasa tu plantilla de una vez desde una hoja de cálculo (Excel, Google Sheets o Numbers) a <b>${esc(teamName())}</b> · ${esc(MN())}.</p><ol class="imp-pasos"><li>Descarga la <b>plantilla de Excel</b> y rellénala: una fila por jugador con <b>Nombre</b>, <b>Dorsal</b>, <b>Posición</b>, <b>Fecha de nacimiento</b> y <b>Pie</b>. Solo el nombre es obligatorio.</li><li>Elige el archivo (.xlsx o .csv) o pega las celdas copiadas.</li><li>Revisa la <b>vista previa</b> y pulsa «Importar».</li></ol><div class="stack"><button type="button" class="secondary" data-imp="plantilla">${ic("download", 18)}Descargar la plantilla de Excel</button><label class="primary imp-file">📂 Elegir archivo (Excel o CSV)<input type="file" data-imp-file accept=".xlsx,.csv,.txt,.tsv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label></div><details class="imp-pega"><summary>¿Lo tienes copiado? Pégalo aquí</summary><textarea data-imp-txt rows="5" placeholder="Copia las celdas en Excel o Google Sheets (con la fila de títulos si la tienes) y pégalas aquí"></textarea><button type="button" class="secondary small" data-imp="pegar">Ver vista previa</button></details><p class="hint">Si tienes otro archivo, vale igual: se reconocen las columnas por su título (por ejemplo «Jugador», «Apellidos», «Número», «Demarcación», «F. nacimiento») y la posición escrita normal («portero», «central», «delantero», «pívot»…). Un Excel antiguo (.xls) guárdalo antes como .xlsx o CSV.</p><p class="muted">${impLibresTxt()}</p>`;
+  }
+  function impVistaHtml() {
+    let { L, cab, mas } = impDatos,
+      cu = (e) => L.filter((x) => x.est === e).length,
+      va = L.filter((x) => x.est === "ok" || x.est === "aviso"),
+      EST = { ok: "✅", aviso: "⚠️", ya: "↩︎", err: "❌", cap: "🔒" },
+      fch = (f) => (f ? f.slice(8, 10) + "/" + f.slice(5, 7) + "/" + f.slice(0, 4) : "");
+    if (!L.length) return `<p>No he encontrado jugadores en el archivo. Comprueba que el nombre está en la primera columna o que la columna se llama «Nombre».</p><div class="stack"><button type="button" class="secondary" data-imp="ini">Elegir otro archivo</button></div>`;
+    let res = [
+      [cu("ok") + cu("aviso"), va.length === 1 ? "se importa" : "se importan", "ok"],
+      [cu("aviso"), "con avisos", "aviso"],
+      [cu("ya"), "ya están o repetidos", "ya"],
+      [cu("err"), "con errores", "err"],
+      [cu("cap"), "no caben en el plan gratuito", "cap"],
+    ]
+      .filter((x, i) => i === 0 || x[0])
+      .map((x) => `<span class="imp-chip imp-${x[2]}"><b>${x[0]}</b> ${x[1]}</span>`)
+      .join("");
+    return `<p class="muted">${cab ? "He reconocido las columnas por su título." : "Sin fila de títulos: se lee en orden Nombre, Dorsal, Posición, Fecha de nacimiento y Pie."}${mas ? ` Solo se leen las ${IMP_MAX} primeras filas.` : ""}</p><div class="imp-res">${res}</div><div class="imp-tabla" role="table" aria-label="Vista previa de los jugadores"><div class="imp-f imp-h" role="row"><span>Fila</span><span>Jugador</span><span>Estado</span></div>${L.map(
+      (x) =>
+        `<div class="imp-f imp-${x.est}" role="row" data-imp-est="${x.est}"><span class="imp-n">${x.fila}</span><span><b>${x.dorsal !== null ? `<span class="dor">${x.dorsal}</span>` : ""}${esc(x.nombre || "(sin nombre)")}</b><small>${[x.posicion ? posNom(state.mode, x.posicion) : "", x.posicion2 ? "también " + posNom(state.mode, x.posicion2).toLowerCase() : "", x.pie ? pieNom(x.pie) : "", x.fecha_nacimiento ? "nació el " + fch(x.fecha_nacimiento) : ""].filter(Boolean).map(esc).join(" · ")}</small></span><span class="imp-m">${EST[x.est]} ${esc(x.msg)}</span></div>`,
+    ).join("")}</div>${cu("cap") ? `<p class="lim-q">En el plan gratuito caben ${MODES[state.mode].maxP} jugadores en ${esc(MN().toLowerCase())}: ${cu("cap") === 1 ? "1 jugador se queda" : cu("cap") + " jugadores se quedan"} fuera. Con el <b>plan Pro</b> importas a todos.</p>${precioProHtml()}` : ""}<div class="stack">${va.length ? `<button type="button" class="primary" data-imp="ok">Importar ${va.length} ${va.length === 1 ? "jugador" : "jugadores"}</button>` : ""}${cu("cap") ? proBtn() + codBtn() : ""}<button type="button" class="secondary" data-imp="ini">Elegir otro archivo</button></div>`;
+  }
+  function impAbre() {
+    if (viendo) return;
+    impDatos = null;
+    ciOpen("Importar jugadores", impInicioHtml());
+    $("infoBody").scrollTop = 0;
+  }
+  function impMuestra(rows) {
+    impDatos = impAnaliza(rows);
+    ciOpen("Vista previa", impVistaHtml());
+    $("infoBody").scrollTop = 0;
+  }
+  async function impLeeArchivo(file) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return note("El archivo es demasiado grande (más de 5 MB).");
+    let u8 = new Uint8Array(await file.arrayBuffer()),
+      nm = (file.name || "").toLowerCase();
+    if (u8[0] === 0xd0 && u8[1] === 0xcf) return note("Es un Excel antiguo (.xls). Ábrelo y guárdalo como .xlsx o como CSV, y vuelve a elegirlo.");
+    if (/\.numbers$/.test(nm)) return note("Es un archivo de Numbers. En Numbers: Compartir › Exportar › Excel (o CSV), y elige ese archivo.");
+    let rows;
+    if (u8[0] === 0x50 && u8[1] === 0x4b) {
+      try {
+        rows = leeXlsx(u8);
+      } catch (e) {
+        return note("No he podido leer ese Excel. Prueba a guardarlo otra vez como .xlsx o como CSV.");
+      }
+    } else {
+      let txt;
+      try {
+        txt = new TextDecoder("utf-8", { fatal: true }).decode(u8);
+      } catch (e) {
+        txt = new TextDecoder("windows-1252").decode(u8);
+      }
+      if (/[\x00-\x08]/.test(txt.slice(0, 2000))) return note("Ese archivo no es un Excel (.xlsx) ni un CSV.");
+      rows = leeCsv(txt);
+    }
+    impMuestra(rows);
+  }
+  function impPlantilla() {
+    let fs = state.mode === "fs",
+      ej = fs ? "Portero, Cierre, Ala derecho, Ala izquierdo, Pívot, Universal" : "Portero, Lateral derecho, Lateral izquierdo, Central, Carrilero, Mediocentro defensivo, Mediocentro, Mediapunta, Extremo derecho, Extremo izquierdo, Delantero centro",
+      hojas = [
+        { n: "Jugadores", nf: true, w: [30, 9, 22, 20, 14], rows: [["Nombre", "Dorsal", "Posición", "Fecha de nacimiento", "Pie"]] },
+        {
+          n: "Cómo rellenarla",
+          nf: true,
+          w: [24, 90],
+          rows: [
+            ["Columna", "Qué poner"],
+            ["Nombre", "Nombre y apellidos del jugador. Obligatorio. Una fila por jugador, empezando en la fila 2 de la hoja «Jugadores»."],
+            ["Dorsal", "Número de la camiseta, de 0 a 99. Opcional."],
+            ["Posición", "Opcional. Una de estas (" + MN() + "): " + ej + "."],
+            ["Fecha de nacimiento", "Opcional. Por ejemplo 15/03/2014."],
+            ["Pie", "Opcional. Diestro, Zurdo o Ambidiestro."],
+            ["Ejemplo", fs ? "Hugo García · 7 · Pívot · 15/03/2014 · Zurdo" : "Hugo García · 7 · Delantero centro · 15/03/2014 · Zurdo"],
+            ["Después", "Guarda el archivo y en la app: Plantilla › Importar desde Excel › Elegir archivo."],
+          ],
+        },
+      ];
+    return bajaArchivo(xlsxBlob(hojas), `plantilla-jugadores-${MFN(state.mode)}.xlsx`, "Plantilla de jugadores");
+  }
+  async function impGuarda() {
+    if (!impDatos || viendo) return;
+    let va = impDatos.L.filter((x) => x.est === "ok" || x.est === "aviso");
+    if (!va.length) return;
+    if (!esPro() && va.length > MODES[state.mode].maxP - roster().length) va = va.slice(0, Math.max(0, MODES[state.mode].maxP - roster().length));
+    if (!va.length) return showInfo("pro");
+    let uid = (await db.auth.getUser()).data.user.id,
+      eq = curTeam(),
+      filas = va.map((x) => {
+        let r = { id: crypto.randomUUID(), owner_id: uid, modalidad: state.mode, nombre: x.nombre, foto: "", dorsal: x.dorsal };
+        if (eq) r.equipo_id = eq;
+        if (x.posicion || x.posicion2 || x.pie) Object.assign(r, { posicion: x.posicion, posicion2: x.posicion2, pie: x.pie });
+        if (x.fecha_nacimiento) r.fecha_nacimiento = x.fecha_nacimiento;
+        return r;
+      }),
+      sin = [],
+      hechos = 0,
+      b = $("infoBody").querySelector('[data-imp="ok"]');
+    if (b) {
+      b.disabled = true;
+      b.textContent = "Importando…";
+    }
+    try {
+      for (let i = 0; i < filas.length; i += 50) {
+        let lote = filas.slice(i, i + 50),
+          { error } = await db.from("futbol_personal_jugadores").insert(lote);
+        /* Si a la base de datos le falta alguna columna, se guarda el resto y se avisa */
+        for (let k = 0; error && k < 3; k++) {
+          let m = error.message || "",
+            q = /fecha_nacimiento/i.test(m) ? ["fecha_nacimiento"] : /posicion|pie\b/i.test(m) ? ["posicion", "posicion2", "pie"] : /dorsal/i.test(m) ? ["dorsal"] : null;
+          if (!q) break;
+          q.forEach((c) => filas.forEach((r) => delete r[c]));
+          sin.push(q[0]);
+          ({ error } = await db.from("futbol_personal_jugadores").insert(lote));
+        }
+        if (error) throw error;
+        hechos += lote.length;
+      }
+    } catch (x) {
+      if (hechos) await load();
+      if (/LIMITE_PLAN/.test((x && x.message) || "")) {
+        $("info").classList.add("hidden");
+        note(hechos ? `Se han importado ${hechos} jugadores; el resto no cabe en el plan gratuito.` : "No caben más jugadores en el plan gratuito.");
+        return showInfo("pro");
+      }
+      if (b) {
+        b.disabled = false;
+        b.textContent = "Importar otra vez";
+      }
+      return note((hechos ? `Se han importado ${hechos} jugadores, pero el resto falló: ` : "No se pudo importar: ") + ((x && x.message) || x));
+    }
+    impDatos = null;
+    $("info").classList.add("hidden");
+    state.tab = "plantilla";
+    await load();
+    let falta = sin.length ? " Aviso: " + sin.map((c) => ({ fecha_nacimiento: "la fecha de nacimiento", posicion: "la posición y el pie", dorsal: "el dorsal" })[c]).join(" y ") + " aún no se puede guardar: falta activarlo en el servidor." : "";
+    note(`${hechos === 1 ? "1 jugador importado" : hechos + " jugadores importados"} a ${MN()}.${falta}`, !sin.length);
+  }
+  document.addEventListener("click", (e) => {
+    let a = e.target.closest && e.target.closest("[data-imp]");
+    if (!a) return;
+    let k = a.dataset.imp;
+    if (k === "abrir" || k === "ini") return impAbre();
+    if (k === "plantilla") return impPlantilla().catch((x) => note("No se pudo crear la plantilla: " + (x.message || x)));
+    if (k === "pegar") {
+      let t = $("infoBody").querySelector("[data-imp-txt]");
+      if (!t || !t.value.trim()) return note("Pega primero las celdas copiadas.");
+      return impMuestra(leeCsv(t.value));
+    }
+    if (k === "ok") return impGuarda();
+  });
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.matches && e.target.matches("[data-imp-file]"))
+      impLeeArchivo(e.target.files && e.target.files[0]).catch((x) => note("No se pudo leer el archivo: " + (x.message || x)));
+  });
+  /* Edad a partir de "AAAA-MM-DD" */
+  function edadDe(f) {
+    let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || "");
+    if (!m) return null;
+    let h = new Date(),
+      e = h.getFullYear() - +m[1];
+    if (h.getMonth() + 1 < +m[2] || (h.getMonth() + 1 === +m[2] && h.getDate() < +m[3])) e--;
+    return e >= 0 && e < 100 ? e : null;
+  }
   /* ===== Control de entrenamientos (opcional: se activa en Mi cuenta) =====
      Un calendario por equipo; en cada entrenamiento se marca quién vino, quién faltó
      y quién tuvo falta justificada. Asistencia: {id del jugador: "si" | "tarde" | "no" | "jus"}. «tarde» (v11.1) cuenta como que vino. */
@@ -3073,14 +3670,14 @@
   });
   /* --- Límites del plan gratuito (v11.4) ---
      Lo nuevo tiene un tope en el plan gratuito y es ilimitado con el plan Pro. */
-  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3 };
+  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4 };
   /* Con Pro no hay tope de pasos: este es solo de seguridad (la pizarra se guarda en el móvil) */
   const PASOS_MAX = 200;
   const esPro = () => plan === "pro";
   function proLimite(txt) {
     ciOpen(
       "Plan Pro",
-      `<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${clubLinkBtn()}</div>`,
+      `<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${clubLinkBtn()}</div>`,
     );
     $("infoBody").scrollTop = 0;
     return false;
@@ -4240,6 +4837,7 @@
       }),
       videos: espVids(e),
       pideEsf: !e || !e.datos || e.datos.pideEsf !== false,
+      avisos: !e || !e.datos || e.datos.avisos !== false,
       ...(espEsfOn(e) ? { esf: espEsfLista() } : {}),
       ...(state.cgOk && e && e.codigo_pf ? { cg: espCgDatos() } : {}),
     };
@@ -4292,11 +4890,12 @@
         `<p>Un enlace para el grupo de WhatsApp de <b>${esc(teamName())}</b>. Los jugadores lo abren <b>sin crearse cuenta</b>, eligen su nombre y ven:</p><ul class="esp-ul"><li>📋 La <b>convocatoria</b> del próximo partido (hora, citación y lugar)</li><li>🏃 Los <b>próximos entrenos</b> con la hora y qué se va a trabajar</li><li>🎬 Los <b>vídeos de las jugadas</b>, para repasarlas antes del partido</li></ul><p>Y en cada entreno y partido pueden decir <b>«Voy»</b> o <b>«No puedo ir»</b> con el motivo. Tú lo ves aquí, en el entreno y en la convocatoria.</p>${esPro() ? "" : `<p class="muted lim-q">Plan gratuito: el próximo partido, los ${LIM.espTr} próximos entrenos y ${LIM.espVid} vídeos. Con Pro, ilimitado.</p>`}<div class="stack"><button type="button" class="primary" data-esp="crear">${ic("link", 20)}Crear el enlace del equipo</button></div>`,
       );
     await espResp();
+    await pushResumen();
     let V = espVids(e),
       wa = "https://wa.me/?text=" + encodeURIComponent(espTextoWa(e));
     ciOpen(
       "Enlace del equipo",
-      `<p class="muted">Compártelo en el grupo de <b>${esc(teamName())}</b>. Se pone al día solo cada vez que cambias la convocatoria o los entrenos.</p><input class="esp-url" readonly value="${esc(espUrl(e))}" aria-label="Enlace del equipo"><div class="stack"><a class="primary" href="${wa}" target="_blank" rel="noopener">${ic("share", 20)}Enviar por WhatsApp</a><button type="button" class="secondary" data-esp="copiar">Copiar el enlace</button><a class="secondary" href="${esc(espUrl(e))}" target="_blank" rel="noopener">${ic("eye", 20)}Ver lo que ven los jugadores</a></div>${esPro() ? "" : `<p class="muted lim-q">Plan gratuito: los jugadores ven el próximo partido y los ${LIM.espTr} próximos entrenos, y puedes compartir ${LIM.espVid} vídeos. Con Pro, todos los entrenos y vídeos ilimitados.</p>`}<h3 class="ci-h3">Quién va y quién no puede</h3><div class="esp-av">${espAvisosHtml(e)}</div>${espEsfHtml(e)}<h3 class="ci-h3">Vídeos de jugadas para el equipo</h3><p class="muted">Sube el vídeo de una jugada (por ejemplo, la que preparas en el ordenador) y los jugadores la ven desde el enlace. Máximo ${ESP_VID_MB} MB cada uno. Se borran solos a los ${ESP_VID_DIAS} días.</p><label class="primary vj-up">${ic("plus", 20)}Subir un vídeo<input type="file" accept="video/*" data-espf hidden></label>${
+      `<p class="muted">Compártelo en el grupo de <b>${esc(teamName())}</b>. Se pone al día solo cada vez que cambias la convocatoria o los entrenos.</p><input class="esp-url" readonly value="${esc(espUrl(e))}" aria-label="Enlace del equipo"><div class="stack"><a class="primary" href="${wa}" target="_blank" rel="noopener">${ic("share", 20)}Enviar por WhatsApp</a><button type="button" class="secondary" data-esp="copiar">Copiar el enlace</button><a class="secondary" href="${esc(espUrl(e))}" target="_blank" rel="noopener">${ic("eye", 20)}Ver lo que ven los jugadores</a></div>${esPro() ? "" : `<p class="muted lim-q">Plan gratuito: los jugadores ven el próximo partido y los ${LIM.espTr} próximos entrenos, y puedes compartir ${LIM.espVid} vídeos. Con Pro, todos los entrenos y vídeos ilimitados.</p>`}<h3 class="ci-h3">Quién va y quién no puede</h3><div class="esp-av">${espAvisosHtml(e)}</div>${espPushHtml(e)}${espEsfHtml(e)}<h3 class="ci-h3">Vídeos de jugadas para el equipo</h3><p class="muted">Sube el vídeo de una jugada (por ejemplo, la que preparas en el ordenador) y los jugadores la ven desde el enlace. Máximo ${ESP_VID_MB} MB cada uno. Se borran solos a los ${ESP_VID_DIAS} días.</p><label class="primary vj-up">${ic("plus", 20)}Subir un vídeo<input type="file" accept="video/*" data-espf hidden></label>${
         V.length
           ? `<div class="vj-list">${V.map(
               (v) =>
@@ -4307,6 +4906,156 @@
     );
     $("infoBody").scrollTop = 0;
   }
+  /* --- Avisos al móvil (v11.88, supabase-push.sql + función «push-avisos») ---
+     Notificaciones push. Jugadores y familias las activan en el enlace del equipo (convocatoria,
+     empieza el directo y, con Pro, el recordatorio de la tarde antes) o en el enlace del directo
+     (empieza el partido). El entrenador (Pro) las activa en «Mi cuenta › Avisos en este móvil»:
+     quién va y quién no puede, y entreno o partido mañana. Qué se manda lo decide el servidor;
+     el plan gratuito tiene LIM.push avisos al mes a jugadores y familias. */
+  let pushRes = null,
+    pushResOk = false;
+  const pushIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const pushInstalada = () => !!((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true);
+  const pushVale = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  function pushB64(s) {
+    s = String(s).replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    let t = atob(s),
+      b = new Uint8Array(t.length);
+    for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i);
+    return b;
+  }
+  async function pushReg() {
+    let r = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register("sw.js"));
+    if (r.active) return r;
+    return Promise.race([navigator.serviceWorker.ready, new Promise((ok, ko) => setTimeout(() => ko(new Error("el navegador no ha preparado la app; recarga la página")), 15000))]);
+  }
+  async function pushSus(crear) {
+    let reg = await pushReg(),
+      s = await reg.pushManager.getSubscription();
+    if (s || !crear) return s;
+    let k = await db.rpc("push_clave_publica");
+    if (k.error || !k.data) throw new Error("los avisos se están activando en el servidor. Prueba en un rato");
+    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushB64(k.data) });
+  }
+  /* Qué avisos tiene este móvil: [{tipo, ref, j}] */
+  async function pushMios() {
+    if (!pushVale() || Notification.permission !== "granted") return [];
+    try {
+      let s = await pushSus(false);
+      if (!s) return [];
+      let r = await db.rpc("push_mios", { p_endpoint: s.endpoint });
+      return r.error || !Array.isArray(r.data) ? [] : r.data;
+    } catch (e) {
+      return [];
+    }
+  }
+  const pushTiene = (L, tipo, ref) => L.some((x) => x.tipo === tipo && x.ref === ref);
+  /* Pide el permiso (tiene que ser lo primero tras el toque, por Safari) y apunta este móvil */
+  async function pushActivar(tipo, ref, jug, callado) {
+    if (!pushVale()) {
+      note(pushIOS() && !pushInstalada() ? "En iPhone y iPad, primero añade esta página a la pantalla de inicio y ábrela desde el icono." : "Este navegador no permite avisos. Prueba con Chrome o con Safari actualizado.");
+      return false;
+    }
+    let p = Notification.permission;
+    if (p !== "granted") p = await Notification.requestPermission();
+    if (p !== "granted") {
+      note(p === "denied" ? "Has bloqueado los avisos de esta web. Actívalos en los ajustes del navegador (Notificaciones) y vuelve a probar." : "No se han activado los avisos.");
+      return false;
+    }
+    try {
+      let j = (await pushSus(true)).toJSON(),
+        r = await db.rpc("push_alta", { p_tipo: tipo, p_ref: ref, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_jugador: jug || "" });
+      if (r.error) throw new Error(r.error.message);
+      if (!callado) note("🔔 Avisos activados en este móvil.", true);
+      return true;
+    } catch (e) {
+      note("No se pudieron activar los avisos: " + (e.message || e));
+      return false;
+    }
+  }
+  async function pushQuitar(tipo, ref) {
+    try {
+      let s = await pushSus(false);
+      if (!s) return true;
+      let r = await db.rpc("push_baja", { p_endpoint: s.endpoint, p_tipo: tipo, p_ref: ref });
+      if (r.error) throw new Error(r.error.message);
+      let q = await db.rpc("push_mios", { p_endpoint: s.endpoint });
+      if (!q.error && Array.isArray(q.data) && !q.data.length) await s.unsubscribe().catch(() => {});
+      note("Avisos quitados de este móvil.", true);
+      return true;
+    } catch (e) {
+      note("No se pudieron quitar los avisos: " + (e.message || e));
+      return false;
+    }
+  }
+  /* Caja «Avisos en el móvil». on: true/false; null = aún no se sabe */
+  function pushCaja(on, txtOff, txtOn) {
+    let h = (cls, t, p, b) => `<div class="push-box${cls}"><b>${t}</b><p class="muted">${p}</p>${b || ""}</div>`;
+    if (!pushVale())
+      return pushIOS() && !pushInstalada()
+        ? h(
+            "",
+            "🔔 Avisos en el móvil",
+            `${txtOff}</p><p class="muted push-ios">En <b>iPhone y iPad</b> los avisos llegan si añades esta página a la pantalla de inicio: toca <b>Compartir</b> (el cuadrado con la flecha ⬆️) › <b>«Añadir a pantalla de inicio»</b>. Ábrela desde el icono nuevo y pulsa aquí «Activar avisos». Hace falta iOS 16.4 o más.`,
+          )
+        : h("", "🔔 Avisos en el móvil", "Este navegador no permite avisos. Ábrelo con Chrome (Android u ordenador) o, en iPhone, con Safari añadido a la pantalla de inicio.");
+    if (Notification.permission === "denied")
+      return h("", "🔕 Avisos bloqueados", "Has bloqueado los avisos de esta web en este móvil. Para recibirlos, actívalos en los ajustes del navegador (Configuración del sitio › Notificaciones) y recarga la página.");
+    if (on === null) return h("", "🔔 Avisos en el móvil", "Comprobando…");
+    return on
+      ? h(" on", "🔔 Avisos activados en este móvil", txtOn, '<button type="button" class="linkbtn" data-push="off">Quitar los avisos de este móvil</button>')
+      : h("", "🔔 ¿Te avisamos al móvil?", txtOff, `<button type="button" class="primary small" data-push="on">🔔 Activar avisos</button>`);
+  }
+  /* Para el entrenador: móviles con avisos en cada enlace y avisos gastados este mes */
+  async function pushResumen() {
+    let r;
+    try {
+      r = await db.rpc("push_resumen");
+    } catch (e) {
+      r = { error: e };
+    }
+    pushResOk = !r.error && r.data && typeof r.data === "object";
+    pushRes = pushResOk ? r.data : null;
+    return pushRes;
+  }
+  const pushUsadosTxt = () =>
+    pushRes ? (esPro() ? "Con Pro los avisos no tienen límite." : `Plan gratuito: <b>${Math.min(pushRes.usados || 0, LIM.push)} de ${LIM.push}</b> avisos usados este mes (convocatorias y directos). Con Pro, sin límite y también el recordatorio de la tarde antes.`) : "";
+  /* Bloque dentro de «Enlace del equipo» */
+  function espPushHtml(e) {
+    let h = `<h3 class="ci-h3">🔔 Avisos al móvil</h3>`;
+    if (!pushResOk) return h + '<p class="muted">Los avisos al móvil se están activando en el servidor. Vuelve a mirar en un rato.</p>';
+    let n = (pushRes.equipos || {})[e.id] || 0,
+      on = !e.datos || e.datos.avisos !== false;
+    h += `<label class="chk esp-push"><input type="checkbox" data-esp="avisos"${on ? " checked" : ""}><span>Mandar <b>avisos al móvil</b> a los jugadores y familias que los activen en el enlace</span></label>`;
+    if (!on) return h + '<p class="muted">Ahora no les llega ningún aviso. Pueden seguir mirando el enlace.</p>';
+    h += `<p class="muted">Les llega un aviso cuando publicas o cambias la <b>convocatoria</b> (a cada uno le dice si está convocado) y cuando <b>empieza el partido en directo</b>${esPro() ? ", y la <b>tarde antes</b> de cada entreno o partido" : ""}. Lo activan ellos en el enlace con «🔔 Activar avisos».</p><p class="push-n">📱 <b>${n}</b> ${n === 1 ? "móvil tiene" : "móviles tienen"} los avisos activados</p><p class="muted lim-q">${pushUsadosTxt()}</p>`;
+    return h;
+  }
+  /* «Mi cuenta › Avisos en este móvil» (entrenador) */
+  async function pushPanel() {
+    ciOpen("Avisos en este móvil", '<p class="muted">Cargando…</p>');
+    await pushResumen();
+    let mios = await pushMios(),
+      on = pushTiene(mios, "entrenador", curUser),
+      h = `<p>Te avisamos al móvil aunque tengas la app cerrada:</p><ul class="esp-ul"><li>📣 Cuando un jugador dice en el enlace del equipo si <b>va o no puede ir</b> (con el motivo)</li><li>⏰ La <b>tarde antes</b> de cada entreno o partido (a las 18:00)</li></ul>`;
+    if (!pushResOk) h += '<p class="muted">Los avisos al móvil se están activando en el servidor. Vuelve a mirar en un rato.</p>';
+    else if (!esPro() && !on)
+      h += `<p class="muted lim-q">Los avisos para ti son del <b>plan Pro</b>. En el plan gratuito, tus jugadores y familias reciben ${LIM.push} avisos al mes (convocatorias y directos) desde el enlace del equipo.</p><div class="stack"><button type="button" class="primary" data-info="pro">Pasar a Pro</button></div>`;
+    else h += pushCaja(on, "Actívalos en cada móvil o tablet donde uses la app.", "Te llegarán aquí. Si usas la app en otro móvil, actívalos también allí.");
+    h += `<h3 class="ci-h3">Avisos a tus jugadores y familias</h3><p class="muted">Se activan en el <b>enlace del equipo</b> (Plantilla › Enlace del equipo): ellos pulsan «🔔 Activar avisos» y les llega la convocatoria, cuándo empieza el directo${esPro() ? " y el recordatorio de la tarde antes" : ""}.</p>${pushResOk ? `<p class="muted lim-q">${pushUsadosTxt()}</p>` : ""}${pushIOS() && !pushInstalada() ? '<p class="muted push-ios">En iPhone y iPad los avisos solo llegan con la app añadida a la pantalla de inicio (iOS 16.4 o más).</p>' : ""}`;
+    ciOpen("Avisos en este móvil", h);
+    $("infoBody").scrollTop = 0;
+  }
+  document.addEventListener("click", async (e) => {
+    let b = e.target.closest("#info [data-push]");
+    if (!b || !curUser) return;
+    b.disabled = true;
+    if (b.dataset.push === "on") await pushActivar("entrenador", curUser);
+    else await pushQuitar("entrenador", curUser);
+    b.disabled = false;
+    if (!$("info").classList.contains("hidden") && $("infoTitle").textContent === "Avisos en este móvil") pushPanel();
+  });
   /* v11.6: esfuerzo que anotan los jugadores y enlace para el preparador físico */
   function espEsfHtml(e) {
     if (!state.cgOk) return "";
@@ -4407,6 +5156,15 @@
       let y = $("infoBody").scrollTop;
       espAbre().then(() => ($("infoBody").scrollTop = y));
       return note(b.checked ? "Listo: los jugadores podrán anotar su esfuerzo en el enlace." : "Ya no se pide el esfuerzo en el enlace.", true);
+    }
+    if (k === "avisos") {
+      if (viendo) return note(SOLO_VER);
+      e.datos = { ...(e.datos || {}), avisos: !!b.checked };
+      delete espPub[e.id];
+      await espSube(e);
+      let y = $("infoBody").scrollTop;
+      espAbre().then(() => ($("infoBody").scrollTop = y));
+      return note(b.checked ? "Listo: les llegarán los avisos al móvil." : "Ya no se mandan avisos al móvil a este equipo.", true);
     }
     if (k === "pf-crear" || k === "pf-quitar") {
       if (viendo) return note(SOLO_VER);
@@ -8807,6 +9565,10 @@
     if (ficha.posicion2 === ficha.posicion) ficha.posicion2 = null;
     /* Solo se manda la ficha si tiene algo o ya tenía algo (así no falla sin supabase-ficha.sql) */
     if (Object.values(ficha).some((v) => v) || (original && (original.posicion || original.posicion2 || original.pie))) Object.assign(payload, ficha);
+    /* Fecha de nacimiento (v11.87): solo se manda si hay o había (así no falla sin supabase-importar.sql) */
+    let fn = form.nacimiento ? String(form.nacimiento.value || "").trim() : "";
+    if (fn && !/^\d{4}-\d{2}-\d{2}$/.test(fn)) fn = "";
+    if (fn || (original && original.fecha_nacimiento)) payload.fecha_nacimiento = fn || null;
     if (!original && curTeam()) payload.equipo_id = curTeam();
     if (!original && full("p")) {
       $("modal").classList.add("hidden");
@@ -8827,6 +9589,11 @@
     let { error } = await send(),
       sinDorsal = false,
       sinFicha = false;
+    if (error && /fecha_nacimiento/i.test(error.message || "")) {
+      delete payload.fecha_nacimiento;
+      sinFicha = !!fn;
+      ({ error } = await send());
+    }
     /* Si la base de datos aún no tiene las columnas de la ficha (supabase-ficha.sql), se guarda el resto. */
     if (error && /posicion|pie\b/i.test(error.message || "")) {
       delete payload.posicion;
@@ -8849,7 +9616,7 @@
       sinDorsal
         ? "Jugador guardado, pero el dorsal aún no se puede guardar: falta activarlo en el servidor."
         : sinFicha
-          ? "Jugador guardado, pero la posición y el pie aún no se pueden guardar: falta activarlo en el servidor."
+          ? "Jugador guardado, pero la posición, el pie o la fecha de nacimiento aún no se pueden guardar: falta activarlo en el servidor."
           : "Jugador guardado.",
       !sinDorsal && !sinFicha,
     );
@@ -9715,7 +10482,7 @@
     if (k === "privacy")
       return [
         "Política de privacidad",
-        `<p>Última actualización: noviembre de 2026.</p><h3>Quién es el responsable</h3><p>${id}. Contacto: ${ct}.</p><h3>Qué datos tratamos</h3><p>Tu email y contraseña (la contraseña se guarda cifrada), tu foto de perfil y tu nombre si decides ponerlos, y el contenido que introduces: jugadores (nombre y foto opcional), partidos, alineaciones, resultados y estadísticas. Los dibujos de la pizarra se guardan en tu dispositivo y, si usas «Mis jugadas» en la pizarra, también en tu cuenta. Si creas el <b>enlace del equipo</b>, quien tenga ese enlace ve el nombre del equipo, el nombre y dorsal de los jugadores, la convocatoria, los próximos entrenos y los vídeos que compartas; las respuestas «Voy» / «No puedo ir» y su motivo se guardan en tu cuenta (el motivo solo lo ves tú) y se borran a los 120 días. Si pides el esfuerzo, el número del 1 al 10 que anota cada jugador se guarda igual (120 días) y solo lo ves tú y, si creas su enlace, el preparador físico; los demás solo ven que ya lo ha anotado. Quien tenga el <b>enlace del preparador físico</b> ve el nombre y dorsal de los jugadores, su esfuerzo y su carga física (minutos × esfuerzo), sin poder cambiar nada. Puedes desactivar los enlaces cuando quieras.</p><h3>Para qué y con qué base</h3><p>Solo para darte el servicio de la app (art. 6.1.b RGPD, ejecución del contrato). No hacemos publicidad, no vendemos datos ni elaboramos perfiles.</p><h3>Con quién se comparten</h3><p>Con nuestros proveedores técnicos: <b>Supabase</b> (base de datos y autenticación, servidores en la Unión Europea), <b>GitHub Pages</b> (alojamiento de la web), <b>Resend</b> (envío de correo) y <b>Stripe</b> (cobro del plan Pro: los datos de la tarjeta los trata Stripe directamente, nosotros nunca los vemos).${c.turnstileSiteKey ? " Y <b>Cloudflare</b> (verificación anti-robots)." : ""} No se ceden datos a otros terceros salvo obligación legal.</p><h3>Lista de avisos del plan Pro</h3><p>Si pulsas «Avísame cuando esté disponible», guardamos tu email en una lista para avisarte una sola vez cuando el plan Pro esté disponible. Puedes pedirnos que te quitemos cuando quieras; se borra también si eliminas tu cuenta.</p><h3>Plan para clubes</h3><p>Si te unes a un club con su código, el encargado del club ve tu email y la fecha en que te uniste, para poder gestionar las plazas. Si pones tu foto de perfil y tu nombre en «Mi cuenta», además de ti solo los ve el supervisor del club, para saber de quién es cada cuenta; puedes quitarlos cuando quieras. El escudo que sube el encargado lo ven todos los entrenadores del club. Los demás entrenadores del club no ven nada tuyo. Solo si lo aceptas (al unirte o después, en «Mi cuenta › Plan para clubes»), el <b>supervisor del club</b> (el encargado y las personas del club que él nombre supervisoras) puede <b>ver, sin poder cambiarlos</b>, tus equipos, jugadores, partidos, alineaciones, convocatorias y entrenamientos, mientras el club esté pagado. Nunca ve tu contraseña, tu plan ni tus pagos. Puedes dejar de compartirlos cuando quieras desde el mismo sitio. El encargado puede quitarte del club (pierdes el plan Pro del club, pero conservas tu cuenta y tus datos) y tú puedes salir cuando quieras.</p><h3>Directo de partidos</h3><p>Si activas el directo de un partido, se crea un enlace secreto. Cualquiera que tenga ese enlace puede ver, sin cuenta, los nombres de los dos equipos, el marcador, el minuto, y el nombre y dorsal de quien marca cada gol, de los jugadores que entran y salen en los cambios y de quien recibe una tarjeta en ese partido, también los del rival que apuntes (nada más). Tú decides con quién compartirlo y puedes desactivarlo cuando quieras; también se borra si borras el partido o tu cuenta.</p><h3>Vídeo del partido</h3><p>Si usas la cámara del directo, el vídeo se graba en tu móvil y se guarda solo en tu dispositivo: no lo subimos a ningún sitio. Si además pulsas «Emitir», el vídeo y el sonido se envían en vivo, a través de <b>Cloudflare</b> (que solo los reparte y no los guarda), a quien abra el enlace del directo, mientras emites. No grabamos ni conservamos esa emisión. Si en el vídeo aparecen menores, eres responsable de contar con la autorización de sus tutores antes de grabar o emitir.</p><h3>Cuánto tiempo</h3><p>Mientras mantengas la cuenta. Si la borras desde «Mi cuenta», se eliminan tus datos de forma definitiva.</p><h3>Tus derechos</h3><p>Puedes acceder, rectificar, suprimir, portar, limitar u oponerte al tratamiento. Desde «Mi cuenta» puedes descargar y borrar tus datos tú mismo; también puedes escribirnos. Si no estás conforme, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</p><h3>Datos de jugadores y menores</h3><p>La app es para entrenadores y responsables adultos. Si introduces datos de otras personas, y en especial de menores, eres responsable de contar con su autorización (o la de sus tutores). Te recomendamos usar solo el nombre de pila y subir fotos solo con permiso. En relación con esos datos de terceros, tú eres quien decide para qué se usan y nosotros actuamos como encargados del tratamiento: los guardamos solo para prestarte el servicio, no los usamos para ningún otro fin y los borramos cuando borras la cuenta o el dato.</p><h3>Almacenamiento en tu dispositivo</h3><p>Usamos únicamente almacenamiento técnico necesario (sesión y pizarra). Si activas «Entrar con Face ID / huella», la comprobación de tu cara o tu huella la hace tu propio dispositivo: nunca recibimos ni guardamos esos datos, solo se guarda en tu dispositivo un identificador de la llave creada. No usamos cookies de publicidad ni de analítica.${c.turnstileSiteKey ? " Para evitar registros automáticos, al crear la cuenta o entrar se usa la verificación anti-robots de <b>Cloudflare Turnstile</b>, que puede tratar datos técnicos del navegador." : ""}</p>`,
+        `<p>Última actualización: noviembre de 2026.</p><h3>Quién es el responsable</h3><p>${id}. Contacto: ${ct}.</p><h3>Qué datos tratamos</h3><p>Tu email y contraseña (la contraseña se guarda cifrada), tu foto de perfil y tu nombre si decides ponerlos, y el contenido que introduces: jugadores (nombre y foto opcional), partidos, alineaciones, resultados y estadísticas. Los dibujos de la pizarra se guardan en tu dispositivo y, si usas «Mis jugadas» en la pizarra, también en tu cuenta. Si creas el <b>enlace del equipo</b>, quien tenga ese enlace ve el nombre del equipo, el nombre y dorsal de los jugadores, la convocatoria, los próximos entrenos y los vídeos que compartas; las respuestas «Voy» / «No puedo ir» y su motivo se guardan en tu cuenta (el motivo solo lo ves tú) y se borran a los 120 días. Si pides el esfuerzo, el número del 1 al 10 que anota cada jugador se guarda igual (120 días) y solo lo ves tú y, si creas su enlace, el preparador físico; los demás solo ven que ya lo ha anotado. Quien tenga el <b>enlace del preparador físico</b> ve el nombre y dorsal de los jugadores, su esfuerzo y su carga física (minutos × esfuerzo), sin poder cambiar nada. Puedes desactivar los enlaces cuando quieras.</p><h3>Para qué y con qué base</h3><p>Solo para darte el servicio de la app (art. 6.1.b RGPD, ejecución del contrato). No hacemos publicidad, no vendemos datos ni elaboramos perfiles.</p><h3>Con quién se comparten</h3><p>Con nuestros proveedores técnicos: <b>Supabase</b> (base de datos y autenticación, servidores en la Unión Europea), <b>GitHub Pages</b> (alojamiento de la web), <b>Resend</b> (envío de correo) y <b>Stripe</b> (cobro del plan Pro: los datos de la tarjeta los trata Stripe directamente, nosotros nunca los vemos).${c.turnstileSiteKey ? " Y <b>Cloudflare</b> (verificación anti-robots)." : ""} No se ceden datos a otros terceros salvo obligación legal.</p><h3>Lista de avisos del plan Pro</h3><p>Si pulsas «Avísame cuando esté disponible», guardamos tu email en una lista para avisarte una sola vez cuando el plan Pro esté disponible. Puedes pedirnos que te quitemos cuando quieras; se borra también si eliminas tu cuenta.</p><h3>Plan para clubes</h3><p>Si te unes a un club con su código, el encargado del club ve tu email y la fecha en que te uniste, para poder gestionar las plazas. Si pones tu foto de perfil y tu nombre en «Mi cuenta», además de ti solo los ve el supervisor del club, para saber de quién es cada cuenta; puedes quitarlos cuando quieras. El escudo que sube el encargado lo ven todos los entrenadores del club. Los demás entrenadores del club no ven nada tuyo. Solo si lo aceptas (al unirte o después, en «Mi cuenta › Plan para clubes»), el <b>supervisor del club</b> (el encargado y las personas del club que él nombre supervisoras) puede <b>ver, sin poder cambiarlos</b>, tus equipos, jugadores, partidos, alineaciones, convocatorias y entrenamientos, mientras el club esté pagado. Nunca ve tu contraseña, tu plan ni tus pagos. Puedes dejar de compartirlos cuando quieras desde el mismo sitio. El encargado puede quitarte del club (pierdes el plan Pro del club, pero conservas tu cuenta y tus datos) y tú puedes salir cuando quieras.</p><h3>Directo de partidos</h3><p>Si activas el directo de un partido, se crea un enlace secreto. Cualquiera que tenga ese enlace puede ver, sin cuenta, los nombres de los dos equipos, el marcador, el minuto, y el nombre y dorsal de quien marca cada gol, de los jugadores que entran y salen en los cambios y de quien recibe una tarjeta en ese partido, también los del rival que apuntes (nada más). Tú decides con quién compartirlo y puedes desactivarlo cuando quieras; también se borra si borras el partido o tu cuenta.</p><h3>Vídeo del partido</h3><p>Si usas la cámara del directo, el vídeo se graba en tu móvil y se guarda solo en tu dispositivo: no lo subimos a ningún sitio. Si además pulsas «Emitir», el vídeo y el sonido se envían en vivo, a través de <b>Cloudflare</b> (que solo los reparte y no los guarda), a quien abra el enlace del directo, mientras emites. No grabamos ni conservamos esa emisión. Si en el vídeo aparecen menores, eres responsable de contar con la autorización de sus tutores antes de grabar o emitir.</p><h3>Avisos al móvil</h3><p>Si activas los avisos al móvil (tú, o un jugador o familiar desde el enlace del equipo o del directo), guardamos la dirección técnica que da el navegador para entregar avisos a ese móvil y, si eligió su nombre en el enlace, qué jugador es. No guardamos el número de teléfono ni ningún otro dato. Los avisos los entrega el servicio de notificaciones del propio navegador (Google, Apple o Mozilla), cifrados de extremo a extremo. Se dejan de mandar al pulsar «Quitar los avisos», al quitar el permiso en el navegador, al desactivar el enlace o al borrar la cuenta.</p><h3>Cuánto tiempo</h3><p>Mientras mantengas la cuenta. Si la borras desde «Mi cuenta», se eliminan tus datos de forma definitiva.</p><h3>Tus derechos</h3><p>Puedes acceder, rectificar, suprimir, portar, limitar u oponerte al tratamiento. Desde «Mi cuenta» puedes descargar y borrar tus datos tú mismo; también puedes escribirnos. Si no estás conforme, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</p><h3>Datos de jugadores y menores</h3><p>La app es para entrenadores y responsables adultos. Si introduces datos de otras personas, y en especial de menores, eres responsable de contar con su autorización (o la de sus tutores). Te recomendamos usar solo el nombre de pila y subir fotos solo con permiso. En relación con esos datos de terceros, tú eres quien decide para qué se usan y nosotros actuamos como encargados del tratamiento: los guardamos solo para prestarte el servicio, no los usamos para ningún otro fin y los borramos cuando borras la cuenta o el dato.</p><h3>Almacenamiento en tu dispositivo</h3><p>Usamos únicamente almacenamiento técnico necesario (sesión y pizarra). Si activas «Entrar con Face ID / huella», la comprobación de tu cara o tu huella la hace tu propio dispositivo: nunca recibimos ni guardamos esos datos, solo se guarda en tu dispositivo un identificador de la llave creada. No usamos cookies de publicidad ni de analítica.${c.turnstileSiteKey ? " Para evitar registros automáticos, al crear la cuenta o entrar se usa la verificación anti-robots de <b>Cloudflare Turnstile</b>, que puede tratar datos técnicos del navegador." : ""}</p>`,
       ];
     return [
       "Términos de uso",
@@ -10060,7 +10827,11 @@
       p: [
         "Pulsa «+ Jugador» y escribe el nombre. Si quieres, añade su <b>dorsal</b> (el número de su camiseta) y su foto.",
         "El dorsal sale junto a su nombre, en el campo de la alineación, en la imagen para WhatsApp y en la pizarra.",
-        "Toca el lápiz para editar a un jugador y su foto para verla en grande.",
+        "Toca el lápiz para editar a un jugador y su foto para verla en grande. Al crearlo o editarlo también puedes poner su <b>fecha de nacimiento</b>: en su ficha sale con su edad.",
+        "<b>Importar desde Excel</b> (para clubes y equipos con muchos jugadores): en «Plantilla», «Importar desde Excel». Pulsa «Descargar la plantilla de Excel», rellena una fila por jugador con <b>Nombre</b>, <b>Dorsal</b>, <b>Posición</b>, <b>Fecha de nacimiento</b> y <b>Pie</b> (solo el nombre es obligatorio) y elige el archivo (.xlsx o .csv, también de Google Sheets o Numbers). Si lo tienes copiado, pégalo en «¿Lo tienes copiado? Pégalo aquí».",
+        "Vale también tu propio Excel: las columnas se reconocen por su título («Jugador», «Apellidos», «Número», «Demarcación», «F. nacimiento»…) y la posición escrita normal («portero», «central», «delantero», «pívot»…). Un Excel antiguo (.xls) guárdalo antes como .xlsx o CSV.",
+        "Antes de guardar ves una <b>vista previa</b>: ✅ se importa, ⚠️ se importa con aviso (dorsal repetido, posición, pie o fecha que no se entiende: ese dato se deja sin poner), ↩︎ ya está en tu plantilla o repetido en el archivo (no se duplica), ❌ falta el nombre y 🔒 no cabe en el plan gratuito. Se importa al equipo y la modalidad en los que estás.",
+        "Importar es gratis. El tope es el de jugadores: en el plan gratuito, 10 en fútbol 7, 10 en fútbol sala y 16 en fútbol 11; con Pro, todos los que quieras.",
       ],
     },
     {
@@ -10132,6 +10903,19 @@
         "<b>Esfuerzo</b>: si tienes activado el control de entrenamientos, después de cada entreno o partido les sale «¿Cuánto te ha costado?» (del 1 al 10) y se suma solo a tu carga física. Desde aquí también creas el <b>enlace del preparador físico</b> (ver «Carga física»).",
         "Plan gratuito: los jugadores ven el próximo partido y los <b>2 próximos entrenos</b>, puedes compartir <b>2 vídeos</b> y anotan el esfuerzo de la última sesión. Con el plan Pro, todos los entrenos, vídeos ilimitados y el esfuerzo de los últimos 7 días.",
         "«Desactivar el enlace» lo borra: el enlace deja de funcionar y se quitan los avisos y los vídeos compartidos. Puedes crear otro cuando quieras.",
+      ],
+    },
+    {
+      t: "Avisos al móvil",
+      p: [
+        "Tus jugadores y sus familias pueden recibir <b>avisos en el móvil</b> (notificaciones), aunque no tengan la página abierta. Los activan ellos en el <b>enlace del equipo</b>: eligen su nombre y pulsan <b>«🔔 Activar avisos»</b>. Pueden activarlos en varios móviles (por ejemplo, el del jugador y el de su madre o su padre).",
+        "Les llega: 📋 la <b>convocatoria</b> cuando la publicas o la cambias (a cada uno le dice si está convocado o no; la app espera 2 minutos sin cambios para mandar un solo aviso) y 🔴 cuando <b>empieza el partido en directo</b>, con el enlace para seguirlo. Con Pro, también ⏰ la <b>tarde antes</b> (a las 18:00) de cada entreno y partido; al partido, solo a los convocados, y al entreno no se le avisa a quien ya dijo que no puede ir.",
+        "Las familias que solo tienen el <b>enlace del directo</b> ven antes del partido «🔔 Avísame cuando empiece».",
+        "<b>En iPhone y iPad</b> (iOS 16.4 o más) los avisos solo llegan si la página está añadida a la pantalla de inicio: botón Compartir › «Añadir a pantalla de inicio», abrirla desde el icono y pulsar «Activar avisos». En Android y en el ordenador funcionan en Chrome sin instalar nada.",
+        "En el enlace del equipo (botón «Enlace»), el apartado <b>«🔔 Avisos al móvil»</b> te dice cuántos móviles los tienen activados y tiene un interruptor para no mandar avisos a ese equipo.",
+        "<b>Avisos para ti</b> (Pro): en «Mi cuenta › 🔔 Avisos en este móvil» pulsa «Activar avisos». Te avisa cuando un jugador dice en el enlace si <b>va o no puede ir</b> (con el motivo; junta en un aviso las respuestas de unos minutos) y la <b>tarde antes</b> de cada entreno o partido. Actívalo en cada móvil o tablet donde uses la app.",
+        "Para dejar de recibirlos, «Quitar los avisos de este móvil» en el mismo sitio, o quita el permiso de notificaciones en el navegador.",
+        "Plan gratuito: <b>4 avisos al mes</b> a tus jugadores y familias (cada convocatoria o directo cuenta uno, lleguen a los móviles que lleguen). Con Pro, sin límite, con los recordatorios de la tarde antes y los avisos para ti.",
       ],
     },
     {
@@ -10340,8 +11124,8 @@
       t: "Plan gratuito y plan Pro",
       p: [
         "El plan gratuito tiene un límite de jugadores, partidos y entrenamientos en cada modalidad y un equipo por modalidad. En «Mi cuenta» ves cuánto llevas. Jugadores: <b>10 en fútbol 7</b>, <b>10 en fútbol sala</b> y <b>16 en fútbol 11</b>. Si ya tenías más antes de este cambio, no se borra ninguno: los sigues viendo y usando, pero para añadir otro necesitas el plan Pro.",
-        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
-        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores, partidos, entrenos, entrenos en directo con vídeo, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
+        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>4 avisos al móvil</b> al mes a tus jugadores y familias, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
+        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, avisos al móvil a jugadores y familias (también el recordatorio de la tarde antes) y para ti, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
         { texto: "<b>Dónde se paga:</b> el Pro y los packs de club se contratan en la web, en «Mi cuenta». Una vez contratado, el Pro funciona en todos tus dispositivos, también en la app de Android.", soloWeb: true },
@@ -10541,6 +11325,86 @@
     ftBorrador = true;
   }
   const FTUT = {
+    avisos: {
+      t: "Avisos al móvil",
+      v: "11.88",
+      p: "Tus jugadores y familias reciben un aviso en el móvil con la convocatoria y cuando empieza el directo. Y tú, quién va y quién no puede.",
+      pasos: [
+        {
+          t: "Avisos al móvil",
+          p: "Te enseño cómo llegan los avisos al móvil a tus jugadores, a las familias y a ti. No se activa ni se manda nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "plantilla";
+            render();
+          },
+        },
+        {
+          el: '[data-esp="abrir"].esp-b',
+          t: "1. Enlace del equipo",
+          p: "Los avisos van por el enlace del equipo. Ábrelo aquí: dentro, en «🔔 Avisos al móvil», ves cuántos móviles los tienen y puedes apagarlos para ese equipo.",
+        },
+        {
+          t: "2. Lo activan ellos",
+          p: "Cada jugador o familiar abre el enlace, elige su nombre y pulsa «🔔 Activar avisos». En iPhone, antes tiene que añadir la página a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y abrirla desde el icono.",
+        },
+        {
+          t: "3. Qué les llega",
+          p: "📋 La convocatoria cuando la publicas o la cambias (a cada uno le dice si está convocado) y 🔴 cuando empieza el partido en directo. Con Pro, también ⏰ la tarde antes de cada entreno o partido. Las familias con el enlace del directo pueden pulsar «Avísame cuando empiece».",
+        },
+        {
+          el: "#acct",
+          t: "4. Avisos para ti",
+          p: "En «Mi cuenta › 🔔 Avisos en este móvil» (Pro): te avisa cuando un jugador dice si va o no puede ir, con el motivo, y la tarde antes de cada entreno o partido.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Plan gratuito: 4 avisos al mes a tus jugadores y familias (convocatorias y directos). Con Pro, sin límite, con los recordatorios de la tarde antes y los avisos para ti.",
+        },
+      ],
+    },
+    importar: {
+      t: "Importar la plantilla desde Excel",
+      v: "11.87",
+      p: "Mete a todos tus jugadores de una vez desde un Excel o CSV, con vista previa antes de guardar.",
+      si: () => !viendo,
+      pasos: [
+        {
+          t: "Importar desde Excel",
+          p: "Te enseño a pasar toda tu plantilla de una vez desde una hoja de cálculo. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "plantilla";
+            render();
+          },
+        },
+        {
+          el: '#view [data-imp="abrir"]',
+          t: "1. «Importar desde Excel»",
+          p: "Está en «Plantilla», debajo de «+ Jugador». Se importa al equipo y la modalidad en los que estás.",
+        },
+        {
+          t: "2. Descarga la plantilla",
+          p: "«Descargar la plantilla de Excel» te da un archivo con las columnas Nombre, Dorsal, Posición, Fecha de nacimiento y Pie. Rellena una fila por jugador; solo el nombre es obligatorio. Vale cualquier otro Excel: se reconocen las columnas por su título.",
+        },
+        {
+          t: "3. Elige el archivo o pégalo",
+          p: "«Elegir archivo» abre tu .xlsx o .csv (también de Google Sheets o Numbers). Si lo tienes copiado, pégalo en «¿Lo tienes copiado? Pégalo aquí».",
+        },
+        {
+          t: "4. Vista previa",
+          p: "Antes de guardar ves cada jugador: ✅ listo, ⚠️ con aviso (dorsal repetido, posición o fecha que no se entiende), ↩︎ ya estaba en tu plantilla y 🔒 no cabe en el plan gratuito. Pulsa «Importar» y listo.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Importar es gratis. Plan gratuito: hasta 10 jugadores en fútbol 7 y sala y 16 en fútbol 11. Con Pro, todos los que quieras. La fecha de nacimiento sale en la ficha de cada jugador con su edad.",
+        },
+      ],
+    },
     porteros: {
       t: "Porteros y goles por minutos",
       v: "11.64",
@@ -11133,6 +11997,7 @@
   /* v11.18: «Pasar a Pro» desde Mi cuenta o desde el aviso no es por haber llegado al límite */
   let proElegido = false;
   function showInfo(k) {
+    if (k === "avisos") return pushPanel();
     let t, h;
     if (k === "proteam") {
       t = "Plan Pro";
@@ -11149,7 +12014,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>` : ""}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>` : ""}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -11497,7 +12362,7 @@
   }
   /* Mientras se mira a otro entrenador, los botones que cambian datos no hacen nada */
   const VER_BLOQUEA =
-    '[data-action="add-player"],[data-action="edit-player"],[data-action="delete-player"],[data-action="add-match"],[data-action="delete-match"],[data-action="live"],[data-action="save"],[data-teamact],[data-tr="new"],[data-tr="del"],[data-tr="mark"],[data-tr="all"],[data-acct="export"]';
+    '[data-action="add-player"],[data-action="edit-player"],[data-action="delete-player"],[data-action="add-match"],[data-action="delete-match"],[data-action="live"],[data-action="save"],[data-teamact],[data-tr="new"],[data-tr="del"],[data-tr="mark"],[data-tr="all"],[data-acct="export"],[data-imp]';
   document.addEventListener(
     "click",
     (e) => {
@@ -12014,7 +12879,7 @@
       /directos|does not exist|schema cache|ver_directo/i.test(t || "")
         ? "El directo aún no está activado en la base de datos (falta ejecutar supabase-directo.sql en Supabase)."
         : t;
-  /* ===== Directo sin cobertura (v11.86) =====
+  /* ===== Directo sin cobertura (v11.89) =====
      Todo lo que se apunta en el Directo (goles, cambios, tarjetas, estadísticas y el reloj) se guarda
      primero en este móvil (localStorage mf_dir_pend) y después se envía. Si no hay cobertura se queda
      «pendiente de enviar» y se manda solo en cuanto vuelve la conexión, aunque la app se haya cerrado
@@ -12702,7 +13567,7 @@
   /* Guarda los datos del partido poco después del último toque (sin una petición por toque) */
   let lvStT = null;
   function liveStatSave(m) {
-    /* Se apunta ya en el móvil (v11.86) y se envía poco después; sin cobertura queda pendiente */
+    /* Se apunta ya en el móvil (v11.89) y se envía poco después; sin cobertura queda pendiente */
     pendMarcaM(m, true);
     clearTimeout(lvStT);
     lvStT = setTimeout(() => pendPartido(m), 400);
@@ -13068,7 +13933,7 @@
   }
   /* Guarda en orden (una petición detrás de otra) para que no se pisen */
   function liveSave(x, after, reenvio) {
-    /* Primero se apunta en el móvil (v11.86): sin cobertura se queda pendiente de enviar */
+    /* Primero se apunta en el móvil (v11.89): sin cobertura se queda pendiente de enviar */
     let sq = pendMarcaD(x, !reenvio);
     liveQ = liveQ
       .then(async () => {
@@ -15765,10 +16630,31 @@
   }
   /* El vídeo de la cámara externa va en su sitio fijo (#pubExt): no se vuelve a cargar cada 10 s */
   function pubPinta(arriba, abajo) {
-    if (!$("pubTop")) $("pubData").innerHTML = '<div id="pubTop"></div><div id="pubExt" class="pub-ext hidden"></div><div id="pubMore"></div>';
+    if (!$("pubTop")) $("pubData").innerHTML = '<div id="pubTop"></div><div id="pubExt" class="pub-ext hidden"></div><div id="pubMore"></div><div id="pubPush"></div>';
     $("pubTop").innerHTML = arriba;
     $("pubMore").innerHTML = abajo;
     pubExtPon(pubRow && pubRow.video_ext);
+    pubPushPon();
+  }
+  /* v11.88: antes de empezar, «Avísame cuando empiece» (aviso al móvil) */
+  let pubPushOn = null,
+    pubPushVisto = false;
+  const pubPushHtml = () =>
+    pushCaja(pubPushOn, "¿No quieres estar mirando la pantalla? Activa los avisos y te avisamos al móvil en cuanto <b>empiece el partido</b>.", "Te avisaremos en cuanto empiece el partido. Toca el aviso y vuelves aquí.");
+  function pubPushPon() {
+    let box = $("pubPush");
+    if (!box) return;
+    let ver = !!(pubRow && pubRow.estado === "pre" && !esTrLive(pubRow));
+    box.classList.toggle("hidden", !ver);
+    if (!ver) return;
+    if (!box.innerHTML) box.innerHTML = pubPushHtml();
+    if (!pubPushVisto) {
+      pubPushVisto = true;
+      pushMios().then((L) => {
+        pubPushOn = pushTiene(L, "directo", PUB);
+        box.innerHTML = pubPushHtml();
+      });
+    }
   }
   function pubExtPon(u) {
     let box = $("pubExt"),
@@ -15801,7 +16687,15 @@
     box.innerHTML = pubShell(
       '<div id="pubVid" class="pub-vid hidden"><video playsinline autoplay muted controls aria-label="Vídeo del partido en directo"></video><button class="secondary small" data-pubsound>🔊 Activar sonido</button><p class="pub-gira muted">Gira el móvil para verlo en grande.</p></div><p id="pubLleno" class="pro-fin hidden">El vídeo ya lo están viendo 25 personas, que es el máximo por directo. Sigue aquí el marcador; el vídeo te entrará solo en cuanto quede un sitio libre.</p><p id="pubViendo" class="lv-viendo" role="status" aria-live="polite"></p><div id="pubData"><p class="muted">Cargando el directo…</p></div>',
     );
-    box.addEventListener("click", (e) => {
+    box.addEventListener("click", async (e) => {
+      let pb = e.target.closest("[data-push]");
+      if (pb) {
+        pb.disabled = true;
+        let ok = pb.dataset.push === "on" ? await pushActivar("directo", PUB) : await pushQuitar("directo", PUB);
+        if (ok) pubPushOn = pb.dataset.push === "on";
+        if ($("pubPush")) $("pubPush").innerHTML = pubPushHtml();
+        return;
+      }
       let b = e.target.closest("[data-pubsound]");
       if (!b) return;
       let v = box.querySelector("#pubVid video");
@@ -15852,6 +16746,23 @@
     eqErr = false,
     eqUlt = "";
   const eqYoKey = () => "mf_eq_yo:" + EQ;
+  /* v11.88: avisos al móvil desde el enlace del equipo (null = aún no se sabe) */
+  let eqPushOn = null;
+  const eqPushHtml = () =>
+    pushCaja(
+      eqPushOn,
+      "Te avisamos cuando salga o cambie la <b>convocatoria</b> (y si estás convocado), cuando <b>empiece el partido en directo</b> y, si tu entrenador lo tiene, la <b>tarde antes</b> de cada entreno o partido.",
+      "Te llegará la convocatoria, cuándo empieza el partido en directo y, si tu entrenador lo tiene, el recordatorio de la tarde antes. Si alguien más de la familia quiere avisos, que lo active en su móvil.",
+    );
+  async function eqPushMira() {
+    let L = await pushMios();
+    eqPushOn = pushTiene(L, "equipo", EQ);
+    /* Si cambió de nombre en este móvil, se pone al día en los avisos */
+    let m = L.find((x) => x.tipo === "equipo" && x.ref === EQ);
+    if (m && eqYo && eqYo !== "-" && m.j !== eqYo) pushActivar("equipo", EQ, eqYo, true);
+    let b = $("eqPush");
+    if (b) b.innerHTML = eqPushHtml();
+  }
   /* Esfuerzo que ha anotado este jugador en este móvil (el servidor solo dice si ya lo anotó) */
   function eqEsfLee() {
     try {
@@ -15926,6 +16837,7 @@
     }
     h += `<p class="muted eq-hola">${yo ? `Hola, <b>${esc(yo.n)}</b>.` : "Estás mirando sin elegir jugador."} <button type="button" class="linkbtn" data-eqyo="">${yo ? "No soy yo" : "Elegir mi nombre"}</button></p>`;
     h += eqEsfHtml(d, yo);
+    h += `<section class="eq-sec eq-push" id="eqPush">${eqPushHtml()}</section>`;
     let p = d.partido;
     h += `<section class="eq-sec"><h3 class="ci-h3">⚽ Próximo partido</h3>`;
     if (p) {
@@ -15966,12 +16878,22 @@
     } catch (e) {}
     box.innerHTML = `<div class="pub-in"><div class="brand"><span class="mark" role="img" aria-label="Logo JV32"></span><span class="word">Mi Fútbol <i>JV32</i></span></div><section class="panel"><div id="eqData"><p class="muted">Cargando…</p></div></section><p class="legal-links"><a href="${esc(location.pathname)}">¿Eres entrenador? Lleva tu equipo con Mi Fútbol JV32</a></p></div>`;
     box.addEventListener("click", async (e) => {
+      let pb = e.target.closest("[data-push]");
+      if (pb) {
+        pb.disabled = true;
+        let ok = pb.dataset.push === "on" ? await pushActivar("equipo", EQ, eqYo === "-" ? "" : eqYo) : await pushQuitar("equipo", EQ);
+        if (ok) eqPushOn = pb.dataset.push === "on";
+        let b = $("eqPush");
+        if (b) b.innerHTML = eqPushHtml();
+        return;
+      }
       let y = e.target.closest("[data-eqyo]");
       if (y) {
         eqYo = y.dataset.eqyo;
         try {
           localStorage.setItem(eqYoKey(), eqYo);
         } catch (x) {}
+        if (eqPushOn && eqYo) pushActivar("equipo", EQ, eqYo === "-" ? "" : eqYo, true);
         eqPinta();
         return window.scrollTo(0, 0);
       }
@@ -16020,6 +16942,7 @@
       eqLoad();
     });
     eqLoad();
+    eqPushMira();
     /* Se pone al día al volver a la página y cada minuto (si no hay un vídeo en marcha) */
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") eqLoad();
@@ -18345,7 +19268,7 @@
     $("login").classList.add("hidden");
     $("app").classList.remove("hidden");
     sesAviso(true);
-    /* v11.86: con la copia del móvil se puede seguir con el directo aunque no se haya podido cargar nada */
+    /* v11.89: con la copia del móvil se puede seguir con el directo aunque no se haya podido cargar nada */
     if (!appCargada && copiaUsa()) {
       render();
       directoReabre();

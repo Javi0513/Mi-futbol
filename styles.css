@@ -7820,7 +7820,166 @@ body.tri-on {
 .jgp-cta .ci-h3 {
   margin-top: 4px;
 }
-/* Directo sin cobertura (v11.86): sin conexión / pendiente de enviar */
+/* Importar jugadores desde Excel o CSV (v11.87) */
+.imp-tb {
+  margin: 4px 0 10px;
+}
+.imp-pasos {
+  margin: 6px 0 12px;
+  padding-left: 20px;
+}
+.imp-pasos li {
+  margin: 4px 0;
+}
+label.imp-file {
+  position: relative;
+  margin: 0;
+  display: inline-flex;
+  cursor: pointer;
+  text-align: center;
+  justify-content: center;
+}
+label.imp-file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.imp-pega {
+  margin: 12px 0 6px;
+}
+.imp-pega summary {
+  cursor: pointer;
+  color: var(--lime);
+  font-weight: 600;
+}
+.imp-pega textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+  font: inherit;
+  font-size: 14px;
+  background: var(--s2);
+  color: var(--ink);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 8px;
+}
+.imp-res {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.imp-chip {
+  font-size: 13px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--s3);
+  border: 1px solid var(--line2);
+}
+.imp-chip.imp-ok {
+  border-color: var(--lime);
+}
+.imp-chip.imp-aviso,
+.imp-chip.imp-cap {
+  border-color: var(--draw);
+}
+.imp-chip.imp-err {
+  border-color: var(--loss);
+}
+.imp-tabla {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 10px;
+  max-height: 48vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.imp-f {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  align-items: start;
+}
+.imp-f.imp-h {
+  border-top: 0;
+  background: var(--s3);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+  position: sticky;
+  top: 0;
+}
+.imp-f small {
+  display: block;
+  color: var(--mut);
+  font-size: 12px;
+}
+.imp-f .dor {
+  margin-right: 6px;
+}
+.imp-n {
+  color: var(--mut);
+}
+.imp-m {
+  font-size: 12.5px;
+}
+.imp-f.imp-aviso .imp-m,
+.imp-f.imp-cap .imp-m {
+  color: var(--draw);
+}
+.imp-f.imp-err .imp-m {
+  color: var(--loss);
+}
+.imp-f.imp-ya,
+.imp-f.imp-err,
+.imp-f.imp-cap {
+  opacity: 0.72;
+}
+.fi-nac {
+  margin-top: 2px;
+}
+
+/* v11.88: avisos al móvil */
+.push-box {
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  background: rgba(43, 227, 106, 0.06);
+}
+.push-box.on {
+  border-color: var(--lime);
+}
+.push-box > b {
+  display: block;
+  font-size: 1.02rem;
+  margin-bottom: 4px;
+}
+.push-box p {
+  margin: 4px 0 8px;
+}
+.push-box .primary.small {
+  width: auto;
+}
+.push-ios {
+  font-size: 0.92rem;
+}
+.push-n {
+  margin: 6px 0;
+}
+#pubPush {
+  margin-top: 10px;
+}
+/* Directo sin cobertura (v11.89): sin conexión / pendiente de enviar */
 .pend-red {
   display: flex;
   align-items: center;

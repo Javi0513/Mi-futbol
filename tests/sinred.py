@@ -2,7 +2,7 @@ import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *
 import http.server,threading,functools,json,time
 from playwright.sync_api import sync_playwright
-# v11.86: el Directo funciona sin cobertura (se guarda en el móvil y se envía al volver la conexión).
+# v11.89: el Directo funciona sin cobertura (se guarda en el móvil y se envía al volver la conexión).
 FAKE=r"""
 window.__calls=[];window.__out=()=>window.__cb('SIGNED_OUT',null);
 window.__db=window.__seed||{};
