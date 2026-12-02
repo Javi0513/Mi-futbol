@@ -1913,6 +1913,7 @@ img.avatar.zoomable {
   padding: 12px;
   display: flex;
   flex-direction: column;
+  max-height: calc(100vh - 40px); /* iPad/iPhone con iOS anterior a 15.4 no entienden dvh */
   max-height: calc(100dvh - 40px);
 }
 #srch .sbar {
@@ -8041,4 +8042,34 @@ label.imp-file input {
   color: #ffe9a8;
   font-size: 14px;
   box-shadow: 0 10px 30px #000a;
+}
+
+/* v11.90 iPhone/iPad: «Ya está listo» para compartir con un toque nuevo */
+#shToque {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 19000;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+}
+#shToque .sh-box {
+  width: 100%;
+  max-width: 360px;
+  background: var(--s1);
+  border: 1px solid var(--line2);
+  border-radius: 18px;
+  padding: 18px;
+  text-align: center;
+}
+#shToque .sh-box > b {
+  font-size: 1.15rem;
+}
+#shToque .stack {
+  margin-top: 12px;
 }

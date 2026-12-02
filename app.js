@@ -2232,18 +2232,69 @@
       { n: "Goles por minutos", rows: T, w: [10, 12, 14, 11, 16, 13], nf: 1 },
     ];
   }
+  /* v11.90 iPhone/iPad: Safari solo abre «Compartir» justo después de un toque. Si preparar la imagen o el
+     archivo tarda (iPad o iPhone antiguos), Safari lo rechaza (NotAllowedError) y antes se descargaba a
+     Archivos sin avisar. Ahora sale «✅ Ya está listo» con un botón para compartir con un toque nuevo. */
+  const shIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  function shDescarga(file) {
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+  }
+  /* "ok" compartido · "cancel" lo cerró · "toque" sale el botón «Compartir» · "no" no se pudo (que se descargue) */
+  async function compartirArchivo(file, titulo) {
+    try {
+      await navigator.share({ files: [file], title: titulo });
+      return "ok";
+    } catch (e) {
+      if (e && e.name === "AbortError") return "cancel";
+      if (shIOS && e && e.name === "NotAllowedError") {
+        shToque(file, titulo);
+        return "toque";
+      }
+      return "no";
+    }
+  }
+  function shToque(file, titulo) {
+    let d = $("shToque");
+    if (d) d.remove();
+    d = document.createElement("div");
+    d.id = "shToque";
+    d.setAttribute("role", "dialog");
+    d.setAttribute("aria-modal", "true");
+    d.setAttribute("aria-label", "Archivo listo");
+    let vid = /^video\//.test(file.type || "");
+    d.innerHTML = `<div class="sh-box"><b>✅ Ya está listo</b><p class="muted">${esc(titulo || file.name)}</p><p>Toca «Compartir» para mandarlo por WhatsApp o elige «${vid ? "Guardar vídeo" : "Guardar imagen"}» para tenerlo en Fotos.</p><div class="stack"><button type="button" class="primary" data-sht="ya">📤 Compartir</button><button type="button" class="lnk" data-sht="no">Cerrar</button></div></div>`;
+    document.body.appendChild(d);
+    d.addEventListener("click", async (e) => {
+      let b = e.target.closest("[data-sht]");
+      if (!b && e.target !== d) return;
+      d.remove();
+      if (!b || b.dataset.sht !== "ya") return;
+      try {
+        await navigator.share({ files: [file], title: titulo });
+      } catch (x) {
+        if (!x || x.name !== "AbortError") {
+          shDescarga(file);
+          note("Se ha guardado en la app Archivos › Descargas.", true);
+        }
+      }
+    });
+    let bt = d.querySelector('[data-sht="ya"]');
+    if (bt) bt.focus();
+  }
   async function bajaArchivo(blob, fname, titulo) {
     let file = null;
     try {
       file = new File([blob], fname, { type: blob.type });
     } catch (e) {}
     if (file && navigator.canShare && navigator.canShare({ files: [file] }) && window.matchMedia("(pointer:coarse)").matches) {
-      try {
-        await navigator.share({ files: [file], title: titulo });
-        return true;
-      } catch (e) {
-        if (e && e.name === "AbortError") return false;
-      }
+      let r = await compartirArchivo(file, titulo);
+      if (r !== "no") return r !== "cancel";
     }
     let a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -4073,12 +4124,7 @@
       file = new File([blob], fname, { type: "image/png" });
     note("");
     if (navigator.canShare && navigator.canShare({ files: [file] }) && window.matchMedia("(pointer:coarse)").matches) {
-      try {
-        await navigator.share({ files: [file], title: "Resumen del partido" });
-        return;
-      } catch (e) {
-        if (e && e.name === "AbortError") return;
-      }
+      if ((await compartirArchivo(file, "Resumen del partido")) !== "no") return;
     }
     let a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -4501,12 +4547,7 @@
       file = new File([blob], fname, { type: "image/png" });
     note("");
     if (navigator.canShare && navigator.canShare({ files: [file] }) && window.matchMedia("(pointer:coarse)").matches) {
-      try {
-        await navigator.share({ files: [file], title: "Resumen de " + name(pid) });
-        return;
-      } catch (e) {
-        if (e && e.name === "AbortError") return;
-      }
+      if ((await compartirArchivo(file, "Resumen de " + name(pid))) !== "no") return;
     }
     let a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -4917,6 +4958,17 @@
   const pushIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const pushInstalada = () => !!((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true);
   const pushVale = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  /* v11.90 iPhone/iPad: por qué no se puede y qué hacer (instalada pero iOS antiguo, abierta desde otra app…) */
+  const pushIOSVer = () => {
+    let m = /OS (\d+)_(\d+)/.exec(navigator.userAgent || "");
+    return m && /iPhone|iPad|iPod/.test(navigator.userAgent) ? +m[1] + +m[2] / 100 : 0;
+  };
+  const pushIOSViejo = () => pushIOS() && !pushVale() && (pushInstalada() || (pushIOSVer() > 0 && pushIOSVer() < 16.04));
+  const pushTxtViejo = "Para recibir avisos en el iPhone o iPad hace falta <b>iOS 16.4 o más</b>. Actualízalo en Ajustes › General › Actualización de software. Mientras tanto, mira la convocatoria y el directo abriendo el enlace.";
+  const pushTxtBloq = () =>
+    pushIOS()
+      ? "Has bloqueado los avisos en este iPhone o iPad. Para recibirlos: Ajustes › Notificaciones › Mi Fútbol JV32 (el nombre del icono) › Permitir notificaciones. Luego vuelve a abrir la app desde el icono."
+      : "Has bloqueado los avisos de esta web en este móvil. Para recibirlos, actívalos en los ajustes del navegador (Configuración del sitio › Notificaciones) y recarga la página.";
   function pushB64(s) {
     s = String(s).replace(/-/g, "+").replace(/_/g, "/");
     while (s.length % 4) s += "=";
@@ -4954,13 +5006,19 @@
   /* Pide el permiso (tiene que ser lo primero tras el toque, por Safari) y apunta este móvil */
   async function pushActivar(tipo, ref, jug, callado) {
     if (!pushVale()) {
-      note(pushIOS() && !pushInstalada() ? "En iPhone y iPad, primero añade esta página a la pantalla de inicio y ábrela desde el icono." : "Este navegador no permite avisos. Prueba con Chrome o con Safari actualizado.");
+      note(
+        pushIOSViejo()
+          ? "Para recibir avisos en el iPhone o iPad hace falta iOS 16.4 o más (Ajustes › General › Actualización de software)."
+          : pushIOS()
+            ? "En iPhone y iPad, primero abre esta página en Safari, añádela a la pantalla de inicio (Compartir › «Añadir a pantalla de inicio») y ábrela desde el icono."
+            : "Este navegador no permite avisos. Prueba con Chrome o con Safari actualizado.",
+      );
       return false;
     }
     let p = Notification.permission;
     if (p !== "granted") p = await Notification.requestPermission();
     if (p !== "granted") {
-      note(p === "denied" ? "Has bloqueado los avisos de esta web. Actívalos en los ajustes del navegador (Notificaciones) y vuelve a probar." : "No se han activado los avisos.");
+      note(p === "denied" ? pushTxtBloq().replace(/<[^>]+>/g, "") : "No se han activado los avisos.");
       return false;
     }
     try {
@@ -4992,16 +5050,17 @@
   /* Caja «Avisos en el móvil». on: true/false; null = aún no se sabe */
   function pushCaja(on, txtOff, txtOn) {
     let h = (cls, t, p, b) => `<div class="push-box${cls}"><b>${t}</b><p class="muted">${p}</p>${b || ""}</div>`;
+    if (pushIOSViejo()) return h("", "🔔 Avisos en el móvil", pushTxtViejo);
     if (!pushVale())
       return pushIOS() && !pushInstalada()
         ? h(
             "",
             "🔔 Avisos en el móvil",
-            `${txtOff}</p><p class="muted push-ios">En <b>iPhone y iPad</b> los avisos llegan si añades esta página a la pantalla de inicio: toca <b>Compartir</b> (el cuadrado con la flecha ⬆️) › <b>«Añadir a pantalla de inicio»</b>. Ábrela desde el icono nuevo y pulsa aquí «Activar avisos». Hace falta iOS 16.4 o más.`,
+            `${txtOff}</p><p class="muted push-ios">En <b>iPhone y iPad</b> los avisos llegan si añades esta página a la pantalla de inicio: toca <b>Compartir</b> (el cuadrado con la flecha ⬆️) › <b>«Añadir a pantalla de inicio»</b>. Ábrela desde el icono nuevo y pulsa aquí «Activar avisos». Hace falta iOS 16.4 o más. Si la abriste desde Instagram, Facebook u otra app, primero ábrela en <b>Safari</b> (menú ··· › «Abrir en Safari»).`,
           )
         : h("", "🔔 Avisos en el móvil", "Este navegador no permite avisos. Ábrelo con Chrome (Android u ordenador) o, en iPhone, con Safari añadido a la pantalla de inicio.");
     if (Notification.permission === "denied")
-      return h("", "🔕 Avisos bloqueados", "Has bloqueado los avisos de esta web en este móvil. Para recibirlos, actívalos en los ajustes del navegador (Configuración del sitio › Notificaciones) y recarga la página.");
+      return h("", "🔕 Avisos bloqueados", pushTxtBloq());
     if (on === null) return h("", "🔔 Avisos en el móvil", "Comprobando…");
     return on
       ? h(" on", "🔔 Avisos activados en este móvil", txtOn, '<button type="button" class="linkbtn" data-push="off">Quitar los avisos de este móvil</button>')
@@ -5644,13 +5703,7 @@
   async function jeComparte(f, titulo) {
     let file = new File([f.blob], f.fname, { type: f.blob.type });
     if (!jeShareOk(file)) return false;
-    try {
-      await navigator.share({ files: [file], title: titulo });
-      return true;
-    } catch (e) {
-      if (e && e.name === "AbortError") return true;
-      return false;
-    }
+    return (await compartirArchivo(file, titulo)) !== "no";
   }
   async function jeAct(k, t) {
     let b = bd();
@@ -9507,12 +9560,7 @@
       navigator.canShare({ files: [file] }) &&
       window.matchMedia("(pointer:coarse)").matches
     ) {
-      try {
-        await navigator.share({ files: [file], title: "Alineación" });
-        return;
-      } catch (e) {
-        if (e && e.name === "AbortError") return;
-      }
+      if ((await compartirArchivo(file, "Alineación")) !== "no") return;
     }
     let a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -11157,6 +11205,18 @@
         "La app se actualiza sola. Al abrir una versión nueva verás un momento «Actualizando…» y después «¡App actualizada!».",
         "Si tienes la app abierta cuando sale una versión nueva, aparece un aviso con el botón «Actualizar».",
         "Lo que ha cambiado lo ves en «Mi cuenta › Novedades de esta versión».",
+      ],
+    },
+    {
+      t: "En iPhone y iPad",
+      p: [
+        "La app funciona en <b>Safari</b> de iPhone y iPad, también en los antiguos (iOS 14 o más). Para tenerla como una app, en Safari toca <b>Compartir</b> (el cuadrado con la flecha ⬆️) › <b>«Añadir a pantalla de inicio»</b> y ábrela siempre desde ese icono.",
+        "<b>Avisos al móvil</b>: en iPhone y iPad solo llegan con <b>iOS 16.4 o más</b> y con la app abierta desde el icono de la pantalla de inicio. Si tu iPhone tiene un iOS anterior, la app te lo dice: actualízalo en Ajustes › General › Actualización de software. Si los bloqueaste, se activan en Ajustes › Notificaciones › Mi Fútbol JV32.",
+        "<b>Enviar imágenes y Excel</b> (resumen del partido, alineación, jugadas, estadísticas): se abre la ventana de compartir del iPhone, con WhatsApp, «Guardar imagen» (va a Fotos) o «Guardar en Archivos». Si preparar la imagen tarda un poco, Safari pide tocar otra vez: sale <b>«✅ Ya está listo»</b>, pulsa <b>«📤 Compartir»</b> y listo.",
+        "<b>Vídeos de la cámara</b>: al parar, «Guardar en Fotos» › «Guardar vídeo». La pantalla no se apaga mientras la cámara está abierta; si aun así se bloquea, en Ajustes › Pantalla y brillo › Bloqueo automático pon «Nunca» durante el partido y quita el Modo de bajo consumo.",
+        "<b>Directo sin cobertura</b>: funciona igual que en Android. El iPhone no envía nada con la app cerrada: lo apuntado se envía en cuanto vuelves a abrir la app con conexión (sale «✓ Todo enviado»).",
+        "<b>Importar jugadores</b>: «Elegir archivo» abre la app Archivos. Si tu plantilla está en Numbers, en Numbers toca Compartir › Exportar › Excel (o CSV) y elige ese archivo.",
+        "<b>Face ID / Touch ID</b>: en el iPhone la app no lo pide sola al abrirse; toca «Desbloquear» y mira al móvil.",
       ],
     },
     {
@@ -18693,12 +18753,7 @@
       navigator.canShare({ files: [file] }) &&
       window.matchMedia("(pointer:coarse)").matches
     ) {
-      try {
-        await navigator.share({ files: [file], title });
-        return;
-      } catch (e) {
-        if (e && e.name === "AbortError") return;
-      }
+      if ((await compartirArchivo(file, title)) !== "no") return;
     }
     let a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
