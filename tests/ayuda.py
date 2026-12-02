@@ -68,7 +68,7 @@ with sync_playwright() as p:
     for k in ['Tus equipos','Directo','Plan para clubes','Actualizaciones']:
         check('apartado: '+k,k in tits)
     t=pg.evaluate("[...document.querySelectorAll('#info .ayuda details')].filter(d=>d.querySelector('summary').textContent==='En iPhone y iPad').map(d=>d.textContent).join('')")
-    check('v11.94: apartado «En iPhone y iPad» (avisos iOS 16.4, Ya está listo, sin cobertura)',all(w in t for w in ('iOS 16.4','Ya está listo','Añadir a pantalla de inicio','Todo enviado','Numbers')),t[:200])
+    check('v11.95: apartado «En iPhone y iPad» (avisos iOS 16.4, Ya está listo, sin cobertura)',all(w in t for w in ('iOS 16.4','Ya está listo','Añadir a pantalla de inicio','Todo enviado','Numbers')),t[:200])
     check('los apartados empiezan cerrados',pg.locator('#info .ayuda details[open]').count()==0)
     pg.locator('#info .ayuda summary',has_text='Plan para clubes').click();pg.wait_for_timeout(150)
     t=pg.locator('#info .ayuda details[open]').inner_text()
