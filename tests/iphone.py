@@ -2,7 +2,7 @@ import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *
 import http.server,threading,functools,json,datetime
 from playwright.sync_api import sync_playwright
-# v11.95: que todo funcione en iPhone/iPad. Se simula Safari de iPhone (agente, pantalla táctil y lo que le falta
+# v11.96: que todo funcione en iPhone/iPad. Se simula Safari de iPhone (agente, pantalla táctil y lo que le falta
 # a cada versión de iOS): avisos al móvil según iOS e instalación, y compartir cuando Safari pide un toque nuevo.
 src=open(TESTS+'/push.py',encoding='utf-8').read()
 exec(src.split("src=open(TESTS+'/entrenos.py'")[0].split('from playwright.sync_api import sync_playwright')[1])

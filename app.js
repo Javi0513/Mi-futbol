@@ -2288,7 +2288,7 @@
       { n: "Goles por minutos", rows: T, w: [10, 12, 14, 11, 16, 13], nf: 1 },
     ];
   }
-  /* v11.95 iPhone/iPad: Safari solo abre «Compartir» justo después de un toque. Si preparar la imagen o el
+  /* v11.96 iPhone/iPad: Safari solo abre «Compartir» justo después de un toque. Si preparar la imagen o el
      archivo tarda (iPad o iPhone antiguos), Safari lo rechaza (NotAllowedError) y antes se descargaba a
      Archivos sin avisar. Ahora sale «✅ Ya está listo» con un botón para compartir con un toque nuevo. */
   const shIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -5662,7 +5662,7 @@
   const pushIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const pushInstalada = () => !!((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true);
   const pushVale = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  /* v11.95 iPhone/iPad: por qué no se puede y qué hacer (instalada pero iOS antiguo, abierta desde otra app…) */
+  /* v11.96 iPhone/iPad: por qué no se puede y qué hacer (instalada pero iOS antiguo, abierta desde otra app…) */
   const pushIOSVer = () => {
     let m = /OS (\d+)_(\d+)/.exec(navigator.userAgent || "");
     return m && /iPhone|iPad|iPod/.test(navigator.userAgent) ? +m[1] + +m[2] / 100 : 0;
@@ -11616,7 +11616,7 @@
         "Arriba eliges la modalidad: <b>Fútbol 7</b>, <b>Fútbol 11</b> o <b>Fútbol sala</b>. Cada una tiene sus jugadores y partidos por separado.",
         "Añade a tus jugadores en <b>Plantilla</b> y luego crea tu primer partido en <b>Partidos</b>.",
         "Al abrir la app sale el <b>Inicio</b>: tu próximo partido con el botón «Empezar el Directo» (o «Volver al directo» si ya está en marcha), cómo va la temporada, accesos rápidos a todo, tus mejores jugadores, el próximo entreno con «Pasar lista» y la carga de la semana. Mientras empiezas, te marca los <b>primeros pasos</b> (nombre del equipo, 5 jugadores, primer partido y primer Directo), con lo que hace cada uno y «▶ Ver el tutorial». Mientras falte alguno, el botón «Inicio» de abajo lleva un número con los que quedan. «Ocultar» los quita; vuelven desde «Mi cuenta › Primeros pasos». Al terminarlos te sale «¡Tu equipo está listo!» con lo siguiente que puedes hacer. Si a los 3 días de registrarte aún no tienes ningún partido, te mandamos un correo (una sola vez) con un botón que te trae a estos pasos. Vuelves al Inicio con el botón «Inicio».",
-        "Cada vez que abres la app sale una animación de entrada muy corta (algo más de un segundo; en Navidad, con nieve). Si tienes prisa, tócala o pulsa «Saltar».",
+        "Cada vez que abres la app sale una animación de entrada corta (unos 2 segundos; en Navidad, con nieve): el logo llega girando y explota con sonido. Con el botón 🔊 / 🔇 de la animación pones o quitas el sonido (se recuerda). Si tienes prisa, tócala o pulsa «Saltar».",
         "Puedes volver a ver el tutorial de bienvenida en «Mi cuenta › Ver el tutorial».",
       ],
     },
@@ -20202,10 +20202,13 @@
     $("app").classList.add("hidden");
     if (amode === "newpass" && !recovering) setAm("login");
   }
-  /* ===== Animación de entrada (v11.36, rápida desde v11.93) =====
-     v11.93: dura poco más de 1 segundo (antes ~3,7 s y casi todos la saltaban). Logo, nombre y lo que hace la app a la vez.
+  /* ===== Animación de entrada (v11.36, rápida desde v11.93, con explosión y sonido desde v11.95) =====
+     v11.95: unos 2,4 s (2,7 s en Navidad). El logo llega girando y "explota" (destello, ondas, chispas y temblor)
+     con un sonido sintetizado (zumbido + golpe; en Navidad, además, cascabeles). El sonido se genera con Web Audio,
+     sin archivos. Botón 🔊/🔇 en la propia intro (se recuerda en mf_intro_son). Si el navegador no deja sonar sin
+     tocar antes (iPhone), simplemente no suena. Con «reducir movimiento», intro muy corta y sin sonido.
      Navidad: mientras la fecha sea anterior o igual a APP_CONFIG.navidadHasta ('AAAA-MM-DD', en config.js) sale la versión
-     navideña (nieve, gorro y «¡Feliz Navidad!»). Pasada esa fecha, o quitando esa línea, vuelve sola la intro rápida normal.
+     navideña (nieve, gorro y «¡Feliz Navidad!»). Pasada esa fecha, o quitando esa línea, vuelve sola la intro normal.
      Una vez cada vez que se abre; se salta tocando. APP_CONFIG.noIntro la quita. Devuelve true si se está viendo. */
   let introHecha = false;
   function introNavidad() {
@@ -20215,6 +20218,113 @@
     let d = new Date(),
       hoy = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     return hoy <= String(h);
+  }
+  function introSonOn() {
+    try {
+      return localStorage.getItem("mf_intro_son") !== "0";
+    } catch (e) {
+      return true;
+    }
+  }
+  function introCierra(a) {
+    try {
+      if (a.state === "closed") return;
+      let p = a.close();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
+  /* Sonido de la intro: zumbido que sube (el logo llega) y golpe grave con estallido (la explosión) */
+  function introSonido(nav, desde) {
+    let AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    let ac;
+    try {
+      ac = new AC();
+      let pr = ac.resume && ac.resume();
+      if (pr && pr.catch) pr.catch(() => {});
+    } catch (e) {
+      return null;
+    }
+    window.__introSon = { estado: ac.state };
+    let ruido = (dur) => {
+      let n = Math.floor(ac.sampleRate * dur),
+        buf = ac.createBuffer(1, n, ac.sampleRate),
+        ch = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+      let s = ac.createBufferSource();
+      s.buffer = buf;
+      return s;
+    };
+    let sal = ac.createGain();
+    sal.gain.value = 0.55;
+    sal.connect(ac.destination);
+    let t0 = ac.currentTime + 0.02 - (desde || 0),
+      tb = t0 + 0.58; // momento del golpe (la explosión de la animación es a los 0,6 s)
+    try {
+      if (!desde) {
+        /* zumbido: ruido filtrado que sube de tono */
+        let w = ruido(0.7),
+          f = ac.createBiquadFilter(),
+          g = ac.createGain();
+        f.type = "bandpass";
+        f.Q.value = 1.2;
+        f.frequency.setValueAtTime(300, t0);
+        f.frequency.exponentialRampToValueAtTime(3200, tb);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.5, tb - 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, tb + 0.05);
+        w.connect(f);
+        f.connect(g);
+        g.connect(sal);
+        w.start(t0);
+        w.stop(tb + 0.1);
+      }
+      let tg = Math.max(ac.currentTime + 0.01, tb);
+      /* golpe grave */
+      let o = ac.createOscillator(),
+        og = ac.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(140, tg);
+      o.frequency.exponentialRampToValueAtTime(38, tg + 0.7);
+      og.gain.setValueAtTime(1, tg);
+      og.gain.exponentialRampToValueAtTime(0.0001, tg + 0.9);
+      o.connect(og);
+      og.connect(sal);
+      o.start(tg);
+      o.stop(tg + 0.95);
+      /* estallido */
+      let x = ruido(0.6),
+        xf = ac.createBiquadFilter(),
+        xg = ac.createGain();
+      xf.type = "lowpass";
+      xf.frequency.setValueAtTime(5000, tg);
+      xf.frequency.exponentialRampToValueAtTime(300, tg + 0.5);
+      xg.gain.setValueAtTime(0.8, tg);
+      xg.gain.exponentialRampToValueAtTime(0.0001, tg + 0.55);
+      x.connect(xf);
+      xf.connect(xg);
+      xg.connect(sal);
+      x.start(tg);
+      x.stop(tg + 0.6);
+      /* Navidad: cascabeles después del golpe */
+      if (nav)
+        [0, 0.09, 0.18, 0.3, 0.39].forEach((d, i) => {
+          let tt = tg + 0.35 + d,
+            c1 = ac.createOscillator(),
+            cg = ac.createGain();
+          c1.type = "triangle";
+          c1.frequency.value = [2637, 3136, 2637, 3520, 3136][i];
+          cg.gain.setValueAtTime(0.0001, tt);
+          cg.gain.exponentialRampToValueAtTime(0.18, tt + 0.005);
+          cg.gain.exponentialRampToValueAtTime(0.0001, tt + 0.25);
+          c1.connect(cg);
+          cg.connect(sal);
+          c1.start(tt);
+          c1.stop(tt + 0.3);
+        });
+    } catch (e) {}
+    setTimeout(() => introCierra(ac), 3500);
+    return ac;
   }
   function introPlay(despues) {
     if (introHecha) return false;
@@ -20226,25 +20336,47 @@
     } catch (e) {}
     let corta = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches,
       nav = introNavidad(),
+      son = introSonOn(),
       d = document.createElement("div"),
       F = ["Directo", "Pizarra", "Entrenos", "Estadísticas"],
-      nieve = "";
+      nieve = "",
+      chispas = "",
+      t0 = Date.now(),
+      ac = null;
     if (nav && !corta)
-      for (let i = 0; i < 18; i++)
+      for (let i = 0; i < 22; i++)
         nieve += `<i style="left:${((i * 37) % 100) + 1}%;animation-delay:${(-((i * 0.29) % 1.4)).toFixed(2)}s;animation-duration:${(1.5 + (i % 4) * 0.25).toFixed(2)}s;width:${3 + (i % 3) * 2}px;height:${3 + (i % 3) * 2}px"></i>`;
+    if (!corta)
+      for (let i = 0; i < 14; i++) {
+        chispas += `<i style="-webkit-transform:rotate(${Math.round((i * 360) / 14 + (i % 2) * 9)}deg);transform:rotate(${Math.round((i * 360) / 14 + (i % 2) * 9)}deg)"><b class="ch${i % 3}" style="background:${nav ? ["#ffd166", "#ff5a6a", "#2be36a"][i % 3] : i % 2 ? "#2be36a" : "#ffffff"}"></b></i>`;
+      }
     d.id = "intro";
     d.className = (corta ? "corta" : "") + (nav ? " navidad" : "");
     d.setAttribute("role", "img");
     d.setAttribute("aria-label", nav ? "Mi Fútbol JV32 · ¡Feliz Navidad!" : "Mi Fútbol JV32");
-    d.innerHTML = `${nav ? `<div class="in-nieve" aria-hidden="true">${nieve}</div>` : ""}<div class="in-c"><div class="in-logo"><span class="mark xl in-mark" role="img" aria-label="Logo JV32"></span>${
+    d.innerHTML = `${nav ? `<div class="in-nieve" aria-hidden="true">${nieve}</div>` : ""}<div class="in-flash" aria-hidden="true"></div><div class="in-c"><div class="in-logo"><span class="in-onda" aria-hidden="true"></span><span class="in-onda in-onda2" aria-hidden="true"></span><span class="in-chispas" aria-hidden="true">${chispas}</span><span class="mark xl in-mark" role="img" aria-label="Logo JV32"></span>${
       nav
         ? '<svg class="in-gorro" viewBox="0 0 64 52" aria-hidden="true"><path d="M8 40C14 18 30 4 50 8c6 1 9 6 8 12-4-4-9-5-13-3-6 4-8 14-9 23z" fill="#d62839"/><path d="M50 8c6 1 9 6 8 12" fill="none" stroke="#a81d2c" stroke-width="2"/><rect x="2" y="36" width="40" height="11" rx="5.5" fill="#fff"/><circle cx="58" cy="22" r="6" fill="#fff"/></svg>'
         : ""
     }</div><h1 class="in-t" aria-hidden="true">MI FÚTBOL <i>JV32</i></h1>${
       nav ? '<p class="in-nav" aria-hidden="true">🎄 ¡Feliz Navidad! 🎄</p>' : ""
-    }<p class="in-f">${F.join("<b>·</b>")}</p></div><button type="button" class="in-skip">Saltar</button>`;
+    }<p class="in-f">${F.join("<b>·</b>")}</p></div>${
+      corta ? "" : `<button type="button" class="in-son" aria-pressed="${son}" aria-label="${son ? "Quitar el sonido de la intro" : "Poner el sonido de la intro"}">${son ? "🔊" : "🔇"}</button>`
+    }<button type="button" class="in-skip">Saltar</button>`;
     document.body.appendChild(d);
     document.body.classList.add("intro-on");
+    if (son && !corta) ac = introSonido(nav);
+    /* si el navegador no ha dejado sonar (iPhone sin tocar antes), el botón sale como 🔇 para que un toque lo active */
+    if (son && !corta)
+      setTimeout(() => {
+        let b = d.querySelector(".in-son");
+        if (b && (!ac || ac.state !== "running") && !window.__probarSonOk) {
+          son = false;
+          b.textContent = "🔇";
+          b.setAttribute("aria-pressed", "false");
+          b.setAttribute("aria-label", "Poner el sonido de la intro");
+        }
+      }, 200);
     let fin = () => {
       if (!d.parentNode || d.classList.contains("fuera")) return;
       d.classList.add("fuera");
@@ -20254,8 +20386,24 @@
       setTimeout(() => $("login").classList.remove("login-in"), 1000);
       if (despues) setTimeout(despues, 150);
     };
-    d.addEventListener("click", fin);
-    setTimeout(fin, corta ? 600 : nav ? 1500 : 1200);
+    d.addEventListener("click", (e) => {
+      let b = e.target.closest(".in-son");
+      if (!b) return fin();
+      /* botón del sonido: no salta la intro; al activarlo suena ya (en iPhone hace falta este toque) */
+      son = !son;
+      try {
+        localStorage.setItem("mf_intro_son", son ? "1" : "0");
+      } catch (er) {}
+      b.textContent = son ? "🔊" : "🔇";
+      b.setAttribute("aria-pressed", son);
+      b.setAttribute("aria-label", son ? "Quitar el sonido de la intro" : "Poner el sonido de la intro");
+      if (!son && ac) {
+        introCierra(ac);
+        ac = null;
+      }
+      if (son && (!ac || ac.state !== "running")) ac = introSonido(nav, Math.min((Date.now() - t0) / 1000, 0.6));
+    });
+    setTimeout(fin, corta ? 600 : nav ? 2700 : 2400);
     return true;
   }
   db.auth.onAuthStateChange((event, session) => {
