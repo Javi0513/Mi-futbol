@@ -11845,7 +11845,7 @@
         "<b>📐 Lente 0,5x o 1x</b>: en la cámara, el botón <b>«📐 Lente»</b> cambia entre la <b>1x</b> (la normal del móvil) y la <b>0,5x</b> (gran angular, más campo). Con el móvil fijo en el centro de la banda, en 0,5x deberían entrar las dos porterías. Se puede cambiar también mientras grabas o emites, sin cortar el vídeo. En Android usa el zoom de la cámara; en iPhone, la cámara ultra gran angular. El anotador también la cambia desde su enlace, en «Grabación» (botones «1x» y «0,5x (más campo)»), sin tocar el móvil del trípode. Si tu móvil no la tiene o no deja usarla desde la app, te avisa. Con «🎯 Seguir la jugada» la 0,5x se pone sola. Plan gratuito: <b>0,5x en 3 partidos o entrenos al mes</b> (la 1x siempre gratis); con Pro, ilimitado y se queda puesta para la próxima vez.",
         "<b>«🎯 Seguir la jugada» desde el anotador</b>: con la cámara abierta en el móvil que graba, en «Grabación» del enlace del anotador sale <b>«🎯 Seguir la jugada»</b>. Al pulsarlo, en unos segundos el móvil que graba empieza a acercar la imagen sola a donde están el balón y los jugadores; con <b>«Ver todo el campo»</b> lo quita. El anotador ve en todo momento si está puesto. Con el seguimiento puesto, también elige el <b>«🔍 Encuadre»</b>: «Abierto» (se ve más campo), «Medio» o «Cerrado» (acerca más); el móvil que graba lo cambia en unos segundos. También se puede poner o quitar en el propio móvil que graba. Cuenta para los 2 partidos o entrenos al mes del plan gratuito de «Seguir la jugada» del entrenador; con Pro, ilimitado.",
         "<b>Guardar el vídeo en iPhone o iPad</b>: al parar, pulsa <b>«Guardar en Fotos»</b> y elige <b>«Guardar vídeo»</b>: así sale en la galería. «Guardar en Archivos» lo descarga a la app <b>Archivos › Descargas</b> (no a Fotos), y solo si en el aviso de Safari pulsas «Descargar». No cierres la cámara ni pulses «Grabar otro trozo» hasta tenerlo guardado. Si un vídeo está en Archivos, ábrelo allí y con el botón de compartir elige «Guardar vídeo» para pasarlo a Fotos. Al pulsar «Parar» puede salir unos segundos <b>«⏳ Preparando el vídeo…»</b>: espera y saldrán los botones para guardarlo.",
-        "<b>Emitir no es grabar</b>: «📡 Emitir en directo» o «Emitir para la familia» solo hace que lo vean en vivo con el enlace; <b>no guarda vídeo en tu móvil</b>. Para tenerlo, pulsa también «● Grabar» (puedes emitir y grabar a la vez). Mientras emites sin grabar, la cámara te lo recuerda.",
+        "<b>Al emitir también se graba</b>: cuando pulsas «📡 Emitir en directo» o «Emitir para la familia», la app empieza a grabar a la vez en tu móvil. Al cortar el directo («Cortar»), se para la grabación y sale <b>«Guardar en Fotos»</b> (iPhone) o <b>«Guardar en el móvil»</b> (Android) para quedarte con el vídeo. Si mientras emites pulsas «Parar», el directo sigue y el vídeo ya queda listo para guardar. Si en algún momento emites sin grabar, la cámara te lo recuerda.",
         "<b>No hace falta que tengas la app abierta</b>: si el anotador empieza, apunta y termina el partido él solo, al abrir la app el partido ya sale con el resultado, los goleadores, los cambios, las tarjetas y los minutos de cada jugador. Si la tienes abierta en otra pantalla (Inicio, Partidos…), se pone al día sola en unos segundos.",
         "En el <b>descanso</b>, el anotador apunta los cambios con «🔄 Cambio del descanso» y no gastan ventana. Si se le olvidó, en la 2ª parte tiene el botón «🔄 Cambio del descanso (no gasta ventana)».",
         "En tu móvil el marcador, los goleadores y el marcador del vídeo se actualizan solos en unos segundos, y todo se guarda en el partido y en las estadísticas. El anotador puede quitar con la ✕ lo que haya apuntado él. Con «Quitar el anotador» su enlace deja de funcionar. Con el plan gratuito, el anotador se puede usar en 3 partidos al mes; con Pro, sin límite.",
@@ -16860,8 +16860,9 @@
     if (o.a === "emit0") {
       if (c.emite) {
         camCorta();
+        let g = c.recAuto && c.rec && camPara(c);
         camBotones();
-        note("El anotador ha cortado el directo para la familia.", true);
+        note("El anotador ha cortado el directo para la familia." + (g ? " Lo emitido se ha grabado en este móvil: guárdalo (" + (camFotos() ? "«Guardar en Fotos»" : "«Guardar en el móvil»") + ")." : ""), !g);
       }
       return;
     }
@@ -17033,6 +17034,7 @@
       return note("Este móvil no permite grabar vídeo desde la app.");
     }
     c.trozos = [];
+    c.recAuto = false;
     c.tipo = r.mimeType || tipo || "video/webm";
     r.ondataavailable = (e) => {
       if (!e.data || !e.data.size) return;
@@ -17341,6 +17343,15 @@
       if (!(await trLiveRow(c)) || cam !== c) return;
       if (!envPuede("etv", c.id)) return;
     }
+    /* v11.99 (idea de Javi): al empezar a emitir también se graba en el móvil, y al cortar el directo
+       sale «Guardar». No en las reconexiones (c.emite ya está puesto) ni si hay un vídeo sin guardar. */
+    if (!c.emite && !c.rec && !(c.listo && !c.guardado)) {
+      c.listo = null;
+      c.enArchivos = false;
+      await camGraba();
+      if (cam !== c) return;
+      c.recAuto = !!c.rec;
+    }
     c.emite = "con";
     camBotones();
     camLuz();
@@ -17388,6 +17399,19 @@
       if (c.pc) c.pc.close();
       c.pc = null;
       c.emite = null;
+      /* v11.99: si no se ha podido emitir, la grabación que empezó sola con «Emitir» se descarta */
+      if (c.recAuto && c.rec) {
+        let r = c.rec;
+        r.mfFin = true;
+        r.ondataavailable = r.onstop = r.onerror = null;
+        try {
+          r.stop();
+        } catch (x) {}
+        c.rec = null;
+        c.trozos = [];
+        c.parando = false;
+      }
+      c.recAuto = false;
       camLuz();
       camBotones();
       note(e.message);
@@ -17505,7 +17529,8 @@
     if (k === "emit") return camEmite();
     if (k === "unemit") {
       camCorta();
-      if (!cam.rec && !cam.listo) note("Directo cortado. No había grabación, así que no hay vídeo que guardar: para tenerlo en el móvil, pulsa «● Grabar» (puedes emitir y grabar a la vez).");
+      if (cam.recAuto && cam.rec && camPara(cam)) note("Directo cortado. Lo emitido también se ha grabado en tu móvil: guárdalo con " + (camFotos() ? "«Guardar en Fotos»" : "«Guardar en el móvil»") + ".", true);
+      else if (!cam.rec && !cam.listo) note("Directo cortado. No había grabación, así que no hay vídeo que guardar: para tenerlo en el móvil, pulsa «● Grabar» (puedes emitir y grabar a la vez).");
       return camBotones();
     }
     if (k === "share") return camComparte();
