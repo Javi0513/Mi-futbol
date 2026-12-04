@@ -111,6 +111,32 @@ with sync_playwright() as p:
     pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin',timeout=3000)
     check('se puede grabar otro trozo y vuelve a salir para guardar',pg.locator('[data-cam=save]').count()==1)
     pg.context.close()
+    # 5) El grabador se para solo sin avisar a mitad (lo del entrenador de Android): la app lo nota, guarda lo grabado y sigue grabando
+    pg=page(b,seed('gratis',CP(T)),ON+SINSTOP);login(pg);abre(pg)
+    pg.click('[data-cam=rec]');pg.wait_for_selector('[data-cam=stop]');pg.wait_for_timeout(4000)
+    pg.evaluate("window.__rec0=window.__rec;window.__rec.stop()");pg.wait_for_timeout(5000)
+    check('grabador parado en silencio: la app empieza otro solo y sigue grabando',pg.evaluate("window.__rec!==window.__rec0&&window.__rec.state==='recording'") and pg.locator('[data-cam=stop]').count()==1)
+    pg.wait_for_timeout(2000);pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin',timeout=9000);pg.wait_for_timeout(1000)
+    check('y al parar no se pierde nada: lo de antes y lo de después, en 2 partes',pg.locator('.cam-parte').count()==2,pg.locator('.cam-fin').inner_text()[:120])
+    pg.context.close()
+    # 4) Grabación larga (v11.99): en partes (aquí de 4 s en vez de 10 min), cada una con su botón
+    pg=page(b,seed('gratis',CP(T)),ON+"window.__mfParteMs=4000;");login(pg);abre(pg)
+    pg.click('[data-cam=rec]');pg.wait_for_selector('[data-cam=stop]');pg.wait_for_timeout(11000)
+    pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin',timeout=9000);pg.wait_for_timeout(1500)
+    n=pg.locator('.cam-parte').count()
+    check('grabación larga: sale en partes, cada una con «Guardar en el móvil»',n>=2 and pg.locator('.cam-parte [data-cam=save]').count()==n,n)
+    check('la cabecera dice cuántas partes son',f'{n} partes' in pg.locator('.cam-fin').inner_text().lower())
+    pg.screenshot(path=OUT+'/grabaguarda_partes.png')
+    nombres=[]
+    for k in range(n):
+        with pg.expect_download() as dl:pg.locator('.cam-parte [data-cam=save]').nth(k).click()
+        d=dl.value;nombres.append((d.suggested_filename,os.path.getsize(d.path()),open(d.path(),'rb').read(12)[4:8]))
+        pg.wait_for_timeout(200)
+    check('cada parte se descarga con su nombre «-parte-N» y con vídeo',all(re.search(r'-parte-%d\.(mp4|webm)$'%(k+1),x[0]) and x[1]>10000 and x[2] in (b'ftyp',b'\xa3\xdf\x9f\x42') for k,x in enumerate(nombres)),nombres)
+    check("cada parte guardada sale marcada","guardada" in pg.locator(".cam-fin").inner_text().lower() and pg.locator(".cam-parte").filter(has_text=re.compile("guardada",re.I)).count()==n)
+    pg.click('[data-cam=close]');pg.wait_for_timeout(300)
+    check('con todas guardadas, cerrar no pregunta y apaga la cámara',pg.locator('.cam').count()==0)
+    pg.context.close()
     b.close()
 srv.shutdown()
 errs=[e for e in errs if 'Failed to load resource' not in e]
