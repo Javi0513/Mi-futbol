@@ -59,6 +59,7 @@ with sync_playwright() as p:
     check('y las de la v11.45 (campo desde la federación)',all(tiene(body,x) for x in de('11.45')))
     check('y las de la v11.48 (si te llaman no se corta nada)',all(w in body for w in ('Si te llaman, no se corta nada','Cámara o sonido en pausa','No molestar')))
     check('y las de la v11.49 (mapa de calor después del partido)',all(w in body for w in ('Mapa de calor también después del partido','Dónde fue cada acción','2 partidos al mes')))
+    check('v11.99: al parar la grabación siempre sale para guardar el vídeo',all(w in body for w in ('siempre puedes guardar el vídeo','Preparando el vídeo','Guardar en Fotos','también lo graba en tu móvil','partes de hasta 10 minutos')))
     check('v11.98: papelera de 24 horas para lo borrado',all(w in body for w in ('Papelera de 24 horas','Restablecer','Borrar ya','no hay vuelta atrás')))
     check('v11.97: aviso de no pagar dos veces el Pro al unirse a un club',all(w in body for w in ('No pagues dos veces','Cancelar mi Pro personal','Pro del club')))
     check('v11.96: todo revisado para iPhone y iPad',all(w in body for w in ('Todo revisado para iPhone y iPad','Ya está listo','iOS anterior a 16.4','En iPhone y iPad')))
