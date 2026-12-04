@@ -11845,7 +11845,7 @@
         "<b>📐 Lente 0,5x o 1x</b>: en la cámara, el botón <b>«📐 Lente»</b> cambia entre la <b>1x</b> (la normal del móvil) y la <b>0,5x</b> (gran angular, más campo). Con el móvil fijo en el centro de la banda, en 0,5x deberían entrar las dos porterías. Se puede cambiar también mientras grabas o emites, sin cortar el vídeo. En Android usa el zoom de la cámara; en iPhone, la cámara ultra gran angular. El anotador también la cambia desde su enlace, en «Grabación» (botones «1x» y «0,5x (más campo)»), sin tocar el móvil del trípode. Si tu móvil no la tiene o no deja usarla desde la app, te avisa. Con «🎯 Seguir la jugada» la 0,5x se pone sola. Plan gratuito: <b>0,5x en 3 partidos o entrenos al mes</b> (la 1x siempre gratis); con Pro, ilimitado y se queda puesta para la próxima vez.",
         "<b>«🎯 Seguir la jugada» desde el anotador</b>: con la cámara abierta en el móvil que graba, en «Grabación» del enlace del anotador sale <b>«🎯 Seguir la jugada»</b>. Al pulsarlo, en unos segundos el móvil que graba empieza a acercar la imagen sola a donde están el balón y los jugadores; con <b>«Ver todo el campo»</b> lo quita. El anotador ve en todo momento si está puesto. Con el seguimiento puesto, también elige el <b>«🔍 Encuadre»</b>: «Abierto» (se ve más campo), «Medio» o «Cerrado» (acerca más); el móvil que graba lo cambia en unos segundos. También se puede poner o quitar en el propio móvil que graba. Cuenta para los 2 partidos o entrenos al mes del plan gratuito de «Seguir la jugada» del entrenador; con Pro, ilimitado.",
         "<b>Guardar el vídeo en iPhone o iPad</b>: al parar, pulsa <b>«Guardar en Fotos»</b> y elige <b>«Guardar vídeo»</b>: así sale en la galería. «Guardar en Archivos» lo descarga a la app <b>Archivos › Descargas</b> (no a Fotos), y solo si en el aviso de Safari pulsas «Descargar». No cierres la cámara ni pulses «Grabar otro trozo» hasta tenerlo guardado. Si un vídeo está en Archivos, ábrelo allí y con el botón de compartir elige «Guardar vídeo» para pasarlo a Fotos. Al pulsar «Parar» puede salir unos segundos <b>«⏳ Preparando el vídeo…»</b>: espera y saldrán los botones para guardarlo.",
-        "<b>Vídeos largos, en partes</b>: si grabas más de 10 minutos, el vídeo se guarda en <b>partes de hasta 10 minutos</b> («Parte 1», «Parte 2»…), cada una con su botón para guardarla. Así cada archivo pesa poco (unos 190 MB) y se guarda bien en cualquier móvil. Guarda todas antes de cerrar la cámara; cada una queda marcada con «✓ Guardada».",
+        "<b>Vídeos largos</b>: todo lo grabado se guarda en <b>un solo vídeo</b>. Un entreno de 50 minutos pesa cerca de 1 GB: al guardarlo, espera a que termine antes de cerrar la cámara y deja espacio libre en el móvil. Si el móvil corta la grabación sin avisar (llamada, pantalla apagada…), el vídeo queda listo con lo grabado hasta ese momento: guárdalo y pulsa «Grabar otro trozo».",
         "<b>Al emitir también se graba</b>: cuando pulsas «📡 Emitir en directo» o «Emitir para la familia», la app empieza a grabar a la vez en tu móvil. Al cortar el directo («Cortar»), se para la grabación y sale <b>«Guardar en Fotos»</b> (iPhone) o <b>«Guardar en el móvil»</b> (Android) para quedarte con el vídeo. Si mientras emites pulsas «Parar», el directo sigue y el vídeo ya queda listo para guardar. Si en algún momento emites sin grabar, la cámara te lo recuerda.",
         "<b>No hace falta que tengas la app abierta</b>: si el anotador empieza, apunta y termina el partido él solo, al abrir la app el partido ya sale con el resultado, los goleadores, los cambios, las tarjetas y los minutos de cada jugador. Si la tienes abierta en otra pantalla (Inicio, Partidos…), se pone al día sola en unos segundos.",
         "En el <b>descanso</b>, el anotador apunta los cambios con «🔄 Cambio del descanso» y no gastan ventana. Si se le olvidó, en la 2ª parte tiene el botón «🔄 Cambio del descanso (no gasta ventana)».",
@@ -17026,7 +17026,8 @@
   /* v11.99: las grabaciones largas se guardan en partes de 10 minutos. Un vídeo de 50 minutos pesa casi 1 GB
      y en Android (app de Play) no se llegaba a descargar ni compartir. Cada parte es un vídeo completo
      (se empieza otro grabador sobre la misma imagen y se para el anterior, sin cortes que se noten). */
-  const camParteMs = () => window.__mfParteMs || 600000;
+  /* Javi (04/12): mejor un solo vídeo. Las partes quedan apagadas (solo se usan en pruebas con __mfParteMs). */
+  const camParteMs = () => window.__mfParteMs || Infinity;
   function camRec(c) {
     let tipo = camTipo(),
       r;
@@ -17089,6 +17090,9 @@
     /* Si el grabador se ha parado solo sin avisar (el móvil cortó algo), se guarda lo grabado como una parte
        y se sigue grabando en otra, en vez de quedarse con «Parar» puesto sin grabar nada */
     let muerto = v.state === "inactive" && !c.parando;
+    /* Un solo vídeo: si el grabador se ha parado solo sin avisar, el vídeo queda listo con lo grabado
+       (aviso «La grabación se ha parado sola») en vez de quedarse con «Parar» puesto sin grabar nada */
+    if (muerto && !window.__mfParteMs) return camTermina(c, v);
     if (!muerto && (c.parando || v.state !== "recording" || camT(c) - c.parteDesde < camParteMs())) return;
     let n = camRec(c);
     if (!n) return;
