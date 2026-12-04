@@ -111,13 +111,19 @@ with sync_playwright() as p:
     pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin',timeout=3000)
     check('se puede grabar otro trozo y vuelve a salir para guardar',pg.locator('[data-cam=save]').count()==1)
     pg.context.close()
-    # 5) El grabador se para solo sin avisar a mitad (lo del entrenador de Android): la app lo nota, guarda lo grabado y sigue grabando
+    # 5) El grabador se para solo sin avisar a mitad (lo del entrenador de Android): un solo vídeo listo con lo grabado
     pg=page(b,seed('gratis',CP(T)),ON+SINSTOP);login(pg);abre(pg)
     pg.click('[data-cam=rec]');pg.wait_for_selector('[data-cam=stop]');pg.wait_for_timeout(4000)
-    pg.evaluate("window.__rec0=window.__rec;window.__rec.stop()");pg.wait_for_timeout(5000)
-    check('grabador parado en silencio: la app empieza otro solo y sigue grabando',pg.evaluate("window.__rec!==window.__rec0&&window.__rec.state==='recording'") and pg.locator('[data-cam=stop]').count()==1)
-    pg.wait_for_timeout(2000);pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin',timeout=9000);pg.wait_for_timeout(1000)
-    check('y al parar no se pierde nada: lo de antes y lo de después, en 2 partes',pg.locator('.cam-parte').count()==2,pg.locator('.cam-fin').inner_text()[:120])
+    pg.evaluate("window.__rec.stop()")
+    pg.wait_for_selector('.cam-fin',timeout=9000);pg.wait_for_timeout(500)
+    check('grabador parado en silencio: no se queda «Parar»; sale un solo vídeo para guardar',pg.locator('[data-cam=stop]').count()==0 and pg.locator('[data-cam=save]').count()==1 and pg.locator('.cam-parte').count()==0)
+    check('y avisa de que se paró sola','se ha parado sola' in pg.locator('body').inner_text())
+    pg.context.close()
+    # 6) Grabación larga sin partes: un solo vídeo
+    pg=page(b,seed('gratis',CP(T)),ON);login(pg);abre(pg)
+    pg.click('[data-cam=rec]');pg.wait_for_selector('[data-cam=stop]');pg.wait_for_timeout(9000)
+    pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin',timeout=9000)
+    check('sin partes: todo lo grabado es un solo vídeo',pg.locator('.cam-parte').count()==0 and pg.locator('[data-cam=save]').count()==1)
     pg.context.close()
     # 4) Grabación larga (v11.99): en partes (aquí de 4 s en vez de 10 min), cada una con su botón
     pg=page(b,seed('gratis',CP(T)),ON+"window.__mfParteMs=4000;");login(pg);abre(pg)
