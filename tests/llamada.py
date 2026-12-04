@@ -31,7 +31,7 @@ def page(b,sd):
     pg.on('pageerror',lambda e:errs.append('PAGEERR '+str(e)));pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
     pg.on('dialog',lambda d:d.accept())
     pg.route('**/supabase.js',lambda r:r.fulfill(content_type='application/javascript',body=FAKE))
-    pg.add_init_script('window.__seed='+json.dumps(sd)+';'+SFU+HOOK)
+    pg.add_init_script('window.__seed='+json.dumps(sd)+';'+SFU+HOOK+'window.__mezcla=true;')
     return pg
 def login(pg):
     pg.goto(URL);pg.fill('input[name=email]','ana@x.es');pg.fill('input[name=password]','secreto12');pg.click('[data-auth=login]');pg.wait_for_selector('#app:not(.hidden)');pg.wait_for_timeout(200)
@@ -81,6 +81,7 @@ with sync_playwright() as p:
     check('al volver avisa de que ese rato puede no haberse grabado','puede no haberse grabado' in txt(pg))
     pg.wait_for_function(f"()=>window.__st.length>{n0}",timeout=12000);pg.wait_for_timeout(600)
     check('si la cámara sigue en pausa unos segundos, se vuelve a pedir sola',pg.locator('.cam-aviso').count()==0 and pg.locator('[data-cam=stop]').count()==1)
+    # (v11.99: el mezclador solo se usa en iPhone/iPad; aquí se fuerza con window.__mezcla)
     # 5) Se corta el micro (v11.72: como con el aviso del 20 % de batería del iPhone): se pide otro y vuelve
     #    al mismo vídeo, porque el sonido pasa por el mezclador de la app y su pista no se corta nunca
     n0=pg.evaluate('window.__st.length')

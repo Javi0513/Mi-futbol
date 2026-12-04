@@ -8323,3 +8323,14 @@ label.imp-file input {
 body.presenting .papelera {
   display: none;
 }
+
+/* v11.99 Rescate de vídeos sin guardar */
+.resc-v {
+  border: 1px solid var(--line, rgba(255,255,255,.12));
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.resc-v p {
+  margin: 0 0 8px;
+}
