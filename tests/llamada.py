@@ -95,7 +95,7 @@ with sync_playwright() as p:
     pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin')
     with pg.expect_download() as dl:pg.click('[data-cam=save]')
     check('todo lo grabado (antes, durante y después de la llamada) es un solo vídeo que se guarda',os.path.getsize(dl.value.path())>20000,os.path.getsize(dl.value.path()))
-    pg.click('[data-cam=again]');pg.click('[data-cam=rec]');pg.wait_for_selector('[data-cam=stop]')
+    pg.click('[data-cam=again]');pg.click('[data-cam=rec]');pg.wait_for_selector('[data-cam=stop]');pg.wait_for_timeout(1500)  # v11.99: parar sin nada grabado avisa en vez de dar un vídeo vacío
     check('el siguiente trozo se graba con el micro nuevo',pg.evaluate("(()=>{let s=window.__mr[window.__mr.length-1].getAudioTracks();return s.length===1&&s[0].readyState==='live'})()"))
     pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin')
     check('al pulsar «Parar» no sale el aviso de grabación parada sola','se ha parado sola' not in txt(pg))

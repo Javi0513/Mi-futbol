@@ -11844,7 +11844,8 @@
         "<b>El anotador también lleva la grabación</b>: con la cámara abierta en el móvil que graba (Directo › «Cámara: grabar el partido»), en el enlace del anotador sale «Grabación» con <b>«● Empezar a grabar»</b>, <b>«⏸ Pausar grabación»</b> y <b>«▶ Reanudar grabación»</b> y <b>«■ Parar grabación»</b>. El móvil que graba lo hace solo en unos segundos y el anotador ve si está grabando o en pausa. Al pausar y reanudar sigue siendo un solo vídeo, sin el rato de la pausa. En el móvil que graba también tienes «⏸ Pausar» y «▶ Reanudar». <b>Guardar el vídeo se hace siempre en el móvil que graba</b> (el anotador no puede): cuando el anotador pulsa «■ Parar grabación», en el móvil del trípode sale «Guardar en Fotos» (iPhone) o «Guardar en el móvil». Si a la vez emites el directo para la familia (Pro), lo que se graba se queda igualmente guardado en ese móvil. Va con el anotador (plan gratuito: 3 partidos al mes; con Pro, ilimitado).",
         "<b>📐 Lente 0,5x o 1x</b>: en la cámara, el botón <b>«📐 Lente»</b> cambia entre la <b>1x</b> (la normal del móvil) y la <b>0,5x</b> (gran angular, más campo). Con el móvil fijo en el centro de la banda, en 0,5x deberían entrar las dos porterías. Se puede cambiar también mientras grabas o emites, sin cortar el vídeo. En Android usa el zoom de la cámara; en iPhone, la cámara ultra gran angular. El anotador también la cambia desde su enlace, en «Grabación» (botones «1x» y «0,5x (más campo)»), sin tocar el móvil del trípode. Si tu móvil no la tiene o no deja usarla desde la app, te avisa. Con «🎯 Seguir la jugada» la 0,5x se pone sola. Plan gratuito: <b>0,5x en 3 partidos o entrenos al mes</b> (la 1x siempre gratis); con Pro, ilimitado y se queda puesta para la próxima vez.",
         "<b>«🎯 Seguir la jugada» desde el anotador</b>: con la cámara abierta en el móvil que graba, en «Grabación» del enlace del anotador sale <b>«🎯 Seguir la jugada»</b>. Al pulsarlo, en unos segundos el móvil que graba empieza a acercar la imagen sola a donde están el balón y los jugadores; con <b>«Ver todo el campo»</b> lo quita. El anotador ve en todo momento si está puesto. Con el seguimiento puesto, también elige el <b>«🔍 Encuadre»</b>: «Abierto» (se ve más campo), «Medio» o «Cerrado» (acerca más); el móvil que graba lo cambia en unos segundos. También se puede poner o quitar en el propio móvil que graba. Cuenta para los 2 partidos o entrenos al mes del plan gratuito de «Seguir la jugada» del entrenador; con Pro, ilimitado.",
-        "<b>Guardar el vídeo en iPhone o iPad</b>: al parar, pulsa <b>«Guardar en Fotos»</b> y elige <b>«Guardar vídeo»</b>: así sale en la galería. «Guardar en Archivos» lo descarga a la app <b>Archivos › Descargas</b> (no a Fotos), y solo si en el aviso de Safari pulsas «Descargar». No cierres la cámara ni pulses «Grabar otro trozo» hasta tenerlo guardado. Si un vídeo está en Archivos, ábrelo allí y con el botón de compartir elige «Guardar vídeo» para pasarlo a Fotos.",
+        "<b>Guardar el vídeo en iPhone o iPad</b>: al parar, pulsa <b>«Guardar en Fotos»</b> y elige <b>«Guardar vídeo»</b>: así sale en la galería. «Guardar en Archivos» lo descarga a la app <b>Archivos › Descargas</b> (no a Fotos), y solo si en el aviso de Safari pulsas «Descargar». No cierres la cámara ni pulses «Grabar otro trozo» hasta tenerlo guardado. Si un vídeo está en Archivos, ábrelo allí y con el botón de compartir elige «Guardar vídeo» para pasarlo a Fotos. Al pulsar «Parar» puede salir unos segundos <b>«⏳ Preparando el vídeo…»</b>: espera y saldrán los botones para guardarlo.",
+        "<b>Emitir no es grabar</b>: «📡 Emitir en directo» o «Emitir para la familia» solo hace que lo vean en vivo con el enlace; <b>no guarda vídeo en tu móvil</b>. Para tenerlo, pulsa también «● Grabar» (puedes emitir y grabar a la vez). Mientras emites sin grabar, la cámara te lo recuerda.",
         "<b>No hace falta que tengas la app abierta</b>: si el anotador empieza, apunta y termina el partido él solo, al abrir la app el partido ya sale con el resultado, los goleadores, los cambios, las tarjetas y los minutos de cada jugador. Si la tienes abierta en otra pantalla (Inicio, Partidos…), se pone al día sola en unos segundos.",
         "En el <b>descanso</b>, el anotador apunta los cambios con «🔄 Cambio del descanso» y no gastan ventana. Si se le olvidó, en la 2ª parte tiene el botón «🔄 Cambio del descanso (no gasta ventana)».",
         "En tu móvil el marcador, los goleadores y el marcador del vídeo se actualizan solos en unos segundos, y todo se guarda en el partido y en las estadísticas. El anotador puede quitar con la ✕ lo que haya apuntado él. Con «Quitar el anotador» su enlace deja de funcionar. Con el plan gratuito, el anotador se puede usar en 3 partidos al mes; con Pro, sin límite.",
@@ -16580,19 +16581,24 @@
         vd = xt && (c.emite || c.tr.live) ? viendoHtml(xt.id) : "";
       c.box.querySelector(".cam-ui").innerHTML = c.listo
         ? `<div class="cam-fin">${camFinHtml(c)}<button class="secondary" data-cam="again">Grabar otro trozo</button>${c.emite ? emt : ""}<button class="danger" data-cam="close">Cerrar</button></div>`
-        : `${av}${vd}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row">${emt}${lnk}</div><div class="cam-row">${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}</div>${c.rec || c.emite ? "" : '<p class="cam-tip">Grabar el entreno: el vídeo se guarda solo en tu móvil, no se sube a internet. «📡 Emitir en directo» hace que quien tenga el enlace (la familia, el cuerpo técnico o el coordinador) vea el entreno en vivo, sin cuenta; puedes emitir y grabar a la vez. Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». Consejo: graba cada ejercicio por separado, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); si vas a grabar mucho rato, conecta el móvil al cargador y no lo dejes al sol.</p>'}`;
+        : `${av}${vd}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row">${emt}${lnk}</div><div class="cam-row">${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}</div>${c.rec ? "" : c.emite ? camSoloEmite : '<p class="cam-tip">Grabar el entreno: el vídeo se guarda solo en tu móvil, no se sube a internet. «📡 Emitir en directo» hace que quien tenga el enlace (la familia, el cuerpo técnico o el coordinador) vea el entreno en vivo, sin cuenta; puedes emitir y grabar a la vez. Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». Consejo: graba cada ejercicio por separado, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); si vas a grabar mucho rato, conecta el móvil al cargador y no lo dejes al sol.</p>'}`;
       luzAviso();
       return;
     }
     c.box.querySelector(".cam-ui").innerHTML = c.listo
       ? `<div class="cam-fin">${camFinHtml(c)}<button class="secondary" data-cam="again">Grabar otro trozo</button>${c.emite ? em : ""}<button class="danger" data-cam="close">Cerrar</button></div>`
-      : `${av}${liveRows[c.id] ? viendoHtml(liveRows[c.id].id) : ""}${pick}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row"><button class="cam-g" data-cam="gf">+ Gol nuestro</button><button class="cam-g" data-cam="gc">+ Gol rival</button></div><div class="cam-row">${em}${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}</div>${c.rec || c.emite ? "" : '<p class="cam-tip">Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». El marcador y el minuto se graban dentro del vídeo. «🎯 Seguir la jugada» acerca la imagen sola a donde están el balón y los jugadores (pon el móvil quieto viendo todo el campo). «Emitir» hace que quien tenga el enlace del directo vea el vídeo en vivo; puedes emitir y grabar a la vez. Consejo: para y guarda en el descanso, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); para un partido entero, conecta el móvil a una batería externa y no lo dejes al sol.</p>'}`;
+      : `${av}${liveRows[c.id] ? viendoHtml(liveRows[c.id].id) : ""}${pick}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row"><button class="cam-g" data-cam="gf">+ Gol nuestro</button><button class="cam-g" data-cam="gc">+ Gol rival</button></div><div class="cam-row">${em}${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}</div>${c.rec ? "" : c.emite ? camSoloEmite : '<p class="cam-tip">Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». El marcador y el minuto se graban dentro del vídeo. «🎯 Seguir la jugada» acerca la imagen sola a donde están el balón y los jugadores (pon el móvil quieto viendo todo el campo). «Emitir» hace que quien tenga el enlace del directo vea el vídeo en vivo; puedes emitir y grabar a la vez. Consejo: para y guarda en el descanso, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); para un partido entero, conecta el móvil a una batería externa y no lo dejes al sol.</p>'}`;
     luzAviso();
   }
+  /* v11.99: emitir no guarda nada en el móvil; se avisa para que pulsen «● Grabar» si quieren el vídeo */
+  const camSoloEmite =
+    '<p class="cam-tip" data-cam-soloemite>📡 Estás emitiendo, pero <b>no se está grabando</b>: el directo no se guarda en tu móvil. Si quieres tener el vídeo, pulsa «● Grabar» (puedes emitir y grabar a la vez).</p>';
   /* v11.53: «⏸ Pausar» / «▶ Reanudar» la grabación (en el móvil que graba o desde el anotador) */
   const camT = (c) => Date.now() - c.t0 - (c.pausaMs || 0) - (c.pausaDesde ? Date.now() - c.pausaDesde : 0),
     camRecBtns = (c) =>
-      c.rec
+      c.rec && c.parando
+        ? '<button class="secondary cam-rec" disabled>⏳ Preparando el vídeo…</button>'
+        : c.rec
         ? `${
             c.pausaDesde
               ? '<button class="primary" data-cam="resume">▶ Reanudar</button>'
@@ -16895,9 +16901,7 @@
       camGraba();
       if (c.rec) note("El anotador ha empezado a grabar.", true);
     } else if (o.a === "stop") {
-      if (!c.rec) return;
-      c.parando = true;
-      c.rec.stop();
+      if (!c.rec || !camPara(c)) return;
       note("El anotador ha parado la grabación. Guarda el vídeo en este móvil (" + (camFotos() ? "«Guardar en Fotos»" : "«Guardar en el móvil»") + ") antes de grabar otro trozo.");
     } else if (camPausa(o.a === "pause")) note(o.a === "pause" ? "El anotador ha pausado la grabación." : "El anotador ha reanudado la grabación.", true);
   }
@@ -17002,8 +17006,10 @@
     camEst(cam, null);
     camSig(cam, false);
     camEmi(cam, false);
+    clearTimeout(cam.paraT);
     if (cam.rec) {
-      cam.rec.ondataavailable = cam.rec.onstop = null;
+      cam.rec.mfFin = true;
+      cam.rec.ondataavailable = cam.rec.onstop = cam.rec.onerror = null;
       try {
         cam.rec.stop();
       } catch (e) {}
@@ -17028,21 +17034,49 @@
     }
     c.trozos = [];
     c.tipo = r.mimeType || tipo || "video/webm";
-    r.ondataavailable = (e) => e.data && e.data.size && c.trozos.push(e.data);
-    r.onerror = () => (c.cortada = true);
-    r.onstop = () => {
+    r.ondataavailable = (e) => {
+      if (!e.data || !e.data.size) return;
+      /* v11.99: si el último trozo llega después de dar el vídeo por terminado, se añade al vídeo listo */
+      if (r.mfFin) {
+        if (cam === c && c.listo && c.listoDe === r && !c.guardado) c.listo = new Blob([c.listo, e.data], { type: c.tipo });
+        return;
+      }
+      c.trozos.push(e.data);
+    };
+    r.onerror = () => {
+      c.cortada = true;
+      /* Si tras el error el iPhone no avisa de que ha parado, se termina igual con lo grabado */
+      setTimeout(() => camTermina(c, r), 3000);
+    };
+    /* v11.99: en iPhone/iPad (fallo de Safari) a veces no llega el aviso de «parado» y no salía
+       «Guardar en Fotos». Ahora el vídeo se termina con lo grabado aunque ese aviso no llegue. */
+    r.onstop = () => camTermina(c, r);
+    r.mfTermina = () => {
+      if (r.mfFin) return;
+      r.mfFin = true;
+      clearTimeout(c.paraT);
+      c.paraT = 0;
       if (!c.parando) c.cortada = true;
       c.parando = false;
       c.sinSonido = false;
-      c.listo = new Blob(c.trozos, { type: c.tipo });
+      c.listo = c.trozos.length ? new Blob(c.trozos, { type: c.tipo }) : null;
+      c.listoDe = r;
       c.trozos = [];
       c.dur = camT(c);
       c.pausaDesde = 0;
-      c.rec = null;
+      if (c.rec === r) c.rec = null;
       c.guardado = false;
       c.enArchivos = false;
       camLuz();
-      camBotones();
+      if (cam === c) camBotones();
+      if (!c.listo) {
+        c.cortada = false;
+        return note("No se ha llegado a grabar nada (el móvil no ha dado imagen). Pulsa «● Grabar» otra vez y espera a ver el contador antes de parar.");
+      }
+      if (cam === c) {
+        let u = c.box.querySelector(".cam-ui");
+        if (u) u.scrollTop = 0;
+      }
       if (c.cortada) {
         c.cortada = false;
         note("La grabación se ha parado sola (el móvil cortó la cámara: una llamada, otra app, un aviso del móvil o la pantalla apagada). Lo grabado hasta ese momento está listo: guárdalo y pulsa «Grabar otro trozo».");
@@ -17055,6 +17089,41 @@
     c.pausaDesde = 0;
     camLuz();
     camBotones();
+  }
+  /* v11.99: termina el vídeo una sola vez (por el aviso «parado» del móvil o, si no llega, por el reloj) */
+  function camTermina(c, r) {
+    if (r && r.mfTermina) r.mfTermina();
+  }
+  /* «Parar» (en este móvil o desde el anotador): se pide el último trozo, se para y, si el iPhone no avisa
+     de que ha parado, a los pocos segundos se termina igual con lo grabado. Mientras, «Preparando el vídeo…». */
+  function camPara(c) {
+    let r = c && c.rec;
+    if (!r || c.parando) return false;
+    c.parando = true;
+    let vueltas = 0,
+      reloj = () => {
+        if (r.mfFin) return;
+        /* Sin ningún trozo aún: se espera un poco más (hasta ~12 s) a que llegue */
+        if (!c.trozos.length && ++vueltas < 3) return (c.paraT = setTimeout(reloj, 4000));
+        camTermina(c, r);
+      };
+    try {
+      if (r.state === "inactive") return camTermina(c, r), true;
+    } catch (e) {}
+    try {
+      r.requestData();
+    } catch (e) {}
+    try {
+      r.stop();
+    } catch (e) {
+      camTermina(c, r);
+      return true;
+    }
+    if (!r.mfFin) {
+      c.paraT = setTimeout(reloj, 4000);
+      camBotones();
+    }
+    return true;
   }
   /* Aviso al volver si la app se fue de la pantalla grabando o emitiendo (v11.50: con cómo dejar la pantalla siempre encendida) */
   const camTxtApagada = () =>
@@ -17430,11 +17499,12 @@
     }
     if (k === "rec") return camGraba();
     if (k === "pause" || k === "resume") return camPausa(k === "pause");
-    if (k === "stop") return cam.rec && ((cam.parando = true), cam.rec.stop());
+    if (k === "stop") return camPara(cam);
     if (k === "save") return camGuarda();
     if (k === "emit") return camEmite();
     if (k === "unemit") {
       camCorta();
+      if (!cam.rec && !cam.listo) note("Directo cortado. No había grabación, así que no hay vídeo que guardar: para tenerlo en el móvil, pulsa «● Grabar» (puedes emitir y grabar a la vez).");
       return camBotones();
     }
     if (k === "share") return camComparte();
