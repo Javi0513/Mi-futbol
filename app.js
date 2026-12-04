@@ -17445,7 +17445,8 @@
     }
     cam.guardado = true;
     camEst(cam, camEstDe(cam));
-    note("Vídeo guardado en Descargas del móvil (" + f.name + ").", true);
+    /* v11.99: en la app de Android (Play Store) alguna vez la descarga no se hace sin avisar: se da la otra vía */
+    note("Vídeo guardado en Descargas del móvil (" + f.name + ")." + (navigator.canShare ? " Si no lo ves en Descargas o en la galería, pulsa «Compartir / Guardar en galería»." : ""), true);
   }
   async function camComparte() {
     let f = camArchivo();
