@@ -8291,3 +8291,35 @@ label.imp-file input {
 #shToque .stack {
   margin-top: 12px;
 }
+
+/* Papelera de 24 horas (v11.98): aviso con lo borrado, tiempo que queda, Restablecer y Borrar ya */
+.papelera {
+  border: 1px solid var(--line2);
+  border-left: 4px solid #f5a524;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  background: var(--s1);
+  max-height: 260px;
+  overflow-y: auto;
+}
+.papelera p {
+  margin: 0 0 6px;
+  line-height: 1.4;
+}
+.papelera .pap-g {
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line2);
+  margin-top: 6px;
+}
+.papelera .pap-acc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.papelera .pap-acc > * {
+  flex: 1 1 130px;
+}
+body.presenting .papelera {
+  display: none;
+}

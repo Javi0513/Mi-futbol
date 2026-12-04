@@ -588,7 +588,7 @@
       participaciones: parseJson(m.participaciones, []),
       alineacion: parseJson(m.alineacion, {}),
     }));
-    await Promise.all([espCarga(), jgCarga()]);
+    await Promise.all([espCarga(), jgCarga(), papCarga()]);
     await loadLive();
     state.deCopia = false;
     /* Lo que quedó sin enviar del directo vuelve a su sitio (y se envía) */
@@ -774,6 +774,9 @@
     lvLocSync();
     try {
       finProAviso();
+    } catch (e) {}
+    try {
+      papPinta();
     } catch (e) {}
     let eo = entrenosOn();
     if (!eo && state.tab === "entrenos") state.tab = "plantilla";
@@ -1013,7 +1016,7 @@
           nm = teamName();
         if (
           !confirm(
-            `¿Borrar el equipo «${nm}»? Se borrarán también sus ${ps} jugadores y ${ms.length} partidos${trainings().length ? ` y ${trainings().length} entrenamientos` : ""}. No se puede deshacer.`,
+            `¿Borrar el equipo «${nm}»? ${papOk ? "Se irán con él" : "Se borrarán también"} sus ${ps} jugadores y ${ms.length} partidos${trainings().length ? ` y ${trainings().length} entrenamientos` : ""}.${papAvisoTxt()}`,
           )
         )
           return;
@@ -1039,7 +1042,7 @@
         state.draft = null;
         state.live = null;
         await load();
-        note(`Equipo «${nm}» borrado.`, true);
+        note(`Equipo «${nm}» borrado.${papNotaTxt()}`, true);
       }
     } catch (x) {
       note(x.message || String(x));
@@ -3887,12 +3890,13 @@
       return render();
     }
     if (k === "del") {
-      if (!confirm(`¿Borrar el entrenamiento del ${trDayLabel(t.fecha)}?`)) return;
+      if (!confirm(`¿Borrar el entrenamiento del ${trDayLabel(t.fecha)}?${papAvisoTxt()}`)) return;
       let r = await db.from("entrenamientos").delete().eq("id", t.id);
       if (r.error) return note(r.error.message);
       state.trainings = state.trainings.filter((x) => x.id !== t.id);
+      await papCarga();
       render();
-      note("Entrenamiento borrado.", true);
+      note("Entrenamiento borrado." + papNotaTxt(), true);
     }
   }
   $("view").addEventListener("click", (e) => {
@@ -4297,9 +4301,10 @@
     }
     if (k === "borrarg" && ejEd) {
       let g = state.ejGuard.find((x) => x.id === b.dataset.gid);
-      if (!g || !confirm(`¿Borrar «${g.s.n}» de «Mis ejercicios»? Los entrenos que ya lo tienen lo conservan.`)) return;
+      if (!g || !confirm(`¿Borrar «${g.s.n}» de «Mis ejercicios»? Los entrenos que ya lo tienen lo conservan.${papAvisoTxt()}`)) return;
       let r = await db.from("ejercicios_guardados").delete().eq("id", g.id);
       if (r.error) return note(r.error.message);
+      papCarga().then(render);
       state.ejGuard = state.ejGuard.filter((x) => x !== g);
       ejLeeForm();
       return ciOpen("Añadir ejercicio", ejEditorHtml());
@@ -6111,10 +6116,11 @@
       if (k === "abrir" && j) return jgCargaEnPizarra(j);
       if (k === "enviar" && j) return jgCargaEnPizarra(j) && jeAbre();
       if (k === "borrar" && j) {
-        if (!confirm(`¿Borrar la jugada «${j.nombre}»?`)) return;
+        if (!confirm(`¿Borrar la jugada «${j.nombre}»?${papAvisoTxt()}`)) return;
         let r = await db.from("jugadas_guardadas").delete().eq("id", j.id);
         if (r.error) return note(r.error.message);
         jgL = jgL.filter((x) => x !== j);
+        papCarga().then(render);
         jgAbre();
       }
     } catch (x) {
@@ -7030,12 +7036,13 @@
       return ciPinta(true);
     }
     if (k === "delmis" && m) {
-      if (!confirm(`¿Borrar el circuito «${m.c.nombre}»? Los entrenos que ya lo tienen lo conservan.`)) return;
+      if (!confirm(`¿Borrar el circuito «${m.c.nombre}»? Los entrenos que ya lo tienen lo conservan.${papAvisoTxt()}`)) return;
       let r = await db.from("circuitos").delete().eq("id", m.id);
       if (r.error) return note(r.error.message);
       state.circs = state.circs.filter((x) => x !== m);
+      await papCarga();
       render();
-      return note("Circuito borrado.", true);
+      return note("Circuito borrado." + papNotaTxt(), true);
     }
     if (!ciEd) return;
     let c = ciEd.c,
@@ -10494,13 +10501,13 @@
     else limTras("m");
   }
   async function remove(table, id) {
-    if (!confirm("¿Borrar este registro?")) return;
+    if (!confirm((table === "futbol_personal_jugadores" ? "¿Borrar este jugador?" : table === "futbol_personal_partidos" ? "¿Borrar este partido?" : "¿Borrar este registro?") + papAvisoTxt())) return;
     let result = await db.from(table).delete().eq("id", id);
     if (result.error) return note(result.error.message);
     if (table === "futbol_personal_partidos" && liveRows[id])
       await db.from("directos").delete().eq("partido_id", id);
     await load();
-    note("Registro borrado.", true);
+    note((table === "futbol_personal_jugadores" ? "Jugador borrado." : table === "futbol_personal_partidos" ? "Partido borrado." : "Registro borrado.") + papNotaTxt(), true);
   }
   function change(field, id, input) {
     let d = state.draft,
@@ -11613,6 +11620,16 @@
       ? ""
       : `<p class="price">39,99 € <small>al año · IVA incluido · unos 3,33 € al mes · cancela cuando quieras</small></p>${c.proUrlMes ? '<p class="price-mes">o <b>4,99 € al mes</b>, sin permanencia (al año son 59,88 €: con el anual ahorras un 33 %)</p>' : ""}<details class="porque"><summary>¿Por qué cuesta esto?</summary><p>${POR_QUE_PRECIO.replace(/^¿Por qué 39,99 €\? /, "")}</p></details>`;
   const AYUDA = [
+    {
+      t: "Papelera: recuperar lo borrado (24 horas)",
+      p: [
+        "Si borras algo sin querer, <b>no se pierde enseguida</b>: equipos (con sus jugadores, partidos y entrenos), jugadores, partidos, entrenamientos, circuitos, «Mis ejercicios» y «Mis jugadas» se guardan <b>24 horas en la papelera</b>.",
+        "Arriba del todo sale el aviso <b>«🗑 Papelera»</b> con lo que has borrado y el tiempo que queda («Se borra para siempre en 23 h 40 min»).",
+        "Pulsa <b>«↩️ Restablecer»</b> y vuelve todo como estaba, en su equipo. Un equipo vuelve con todo lo que tenía.",
+        "Si de verdad quieres quitarlo ya, pulsa <b>«Borrar ya»</b>: la app te avisa de que <b>no hay vuelta atrás</b> y, si aceptas, se borra para siempre en ese momento.",
+        "Pasadas las 24 horas se borra solo y ya no se puede recuperar. Si borras tu cuenta entera, se borra todo al momento (no pasa por la papelera).",
+      ],
+    },
     {
       t: "Empezar",
       p: [
@@ -13154,6 +13171,144 @@
     return Math.round((b - a) / 864e5);
   };
   const finProKey = (d) => `mf_finpro:${curUser}:${String(d.fin).slice(0, 10)}:${new Date().toDateString()}`;
+  /* ===== Papelera de 24 horas (v11.98) =====
+     Todo lo que se borra (equipos, jugadores, partidos, entrenos, circuitos, «Mis ejercicios»,
+     «Mis jugadas») lo guarda el servidor 24 h en la tabla papelera (supabase-papelera.sql).
+     Arriba sale un aviso con lo borrado, el tiempo que queda, «Restablecer» y «Borrar ya».
+     Si falta el SQL, la app sigue como antes (borrado directo) y no avisa de la papelera. */
+  var PAP_H = 24,
+    papOk = false,
+    papL = [];
+  async function papCarga() {
+    if (!db || !curUser || viendo) return;
+    try {
+      let r = await db
+        .from("papelera")
+        .select("grupo,tabla,borrado_en,nombre:fila->>nombre,rival:fila->>rival,fecha:fila->>fecha,ejn:fila->datos->>n")
+        .gt("borrado_en", new Date(Date.now() - PAP_H * 3600e3).toISOString())
+        .order("borrado_en", { ascending: false })
+        .limit(500);
+      papOk = !r.error;
+      papL = r.error ? [] : r.data || [];
+    } catch (e) {
+      papOk = false;
+      papL = [];
+    }
+  }
+  function papAvisoTxt() {
+    return papOk ? `\n\nSe guardará ${PAP_H} horas en la papelera: durante ese tiempo podrás restablecerlo.` : "\n\nNo se puede deshacer.";
+  }
+  function papNotaTxt() {
+    return papOk ? ` Puedes restablecerlo durante ${PAP_H} h desde el aviso de arriba.` : "";
+  }
+  /* Grupos de la papelera (lo borrado a la vez va junto). Los directos sueltos no se enseñan:
+     vuelven solos con su partido. */
+  function papGrupos() {
+    let G = {},
+      orden = [];
+    papL.forEach((x) => {
+      if (!G[x.grupo]) {
+        G[x.grupo] = { g: x.grupo, desde: x.borrado_en, filas: [] };
+        orden.push(x.grupo);
+      }
+      let o = G[x.grupo];
+      if (String(x.borrado_en) < String(o.desde)) o.desde = x.borrado_en;
+      o.filas.push(x);
+    });
+    return orden
+      .map((g) => G[g])
+      .filter((o) => o.filas.some((x) => x.tabla !== "directos"))
+      .map((o) => ((o.fin = Date.parse(o.desde) + PAP_H * 3600e3), o))
+      .filter((o) => o.fin > Date.now());
+  }
+  function papPl(n, a, b) {
+    return `${n} ${n === 1 ? a : b}`;
+  }
+  function papNombre(o) {
+    let F = (t) => o.filas.filter((x) => x.tabla === t),
+      eq = F("equipos"),
+      ju = F("futbol_personal_jugadores"),
+      pa = F("futbol_personal_partidos"),
+      en = F("entrenamientos"),
+      ci = F("circuitos"),
+      ej = F("ejercicios_guardados"),
+      jg = F("jugadas_guardadas"),
+      cuenta = [];
+    if (ju.length) cuenta.push(ju.length === 1 && !eq.length ? `el jugador «${esc(ju[0].nombre || "")}»` : papPl(ju.length, "jugador", "jugadores"));
+    if (pa.length) cuenta.push(pa.length === 1 && !eq.length ? `el partido contra ${esc(pa[0].rival || "")}${pa[0].fecha ? " (" + esc(fechaCorta(pa[0].fecha)) + ")" : ""}` : papPl(pa.length, "partido", "partidos"));
+    if (en.length) cuenta.push(en.length === 1 && !eq.length ? `el entreno del ${esc(fechaCorta(en[0].fecha))}` : papPl(en.length, "entreno", "entrenos"));
+    if (ci.length) cuenta.push(ci.length === 1 ? `el circuito «${esc(ci[0].nombre || "")}»` : papPl(ci.length, "circuito", "circuitos"));
+    if (ej.length) cuenta.push(ej.length === 1 ? `el ejercicio «${esc(ej[0].ejn || "")}»` : papPl(ej.length, "ejercicio", "ejercicios"));
+    if (jg.length) cuenta.push(jg.length === 1 ? `la jugada «${esc(jg[0].nombre || "")}»` : papPl(jg.length, "jugada", "jugadas"));
+    let y = (L) => (L.length > 1 ? L.slice(0, -1).join(", ") + " y " + L[L.length - 1] : L.join(""));
+    if (eq.length) return `El equipo <b>«${esc(eq.map((x) => x.nombre).join("», «"))}»</b>${cuenta.length ? " con " + y(cuenta) : ""}`;
+    let t = y(cuenta);
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  function papQueda(fin) {
+    let m = Math.max(1, Math.ceil((fin - Date.now()) / 60e3)),
+      h = Math.floor(m / 60);
+    return h ? `${h} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
+  }
+  function fechaCorta(f) {
+    let d = new Date(String(f).slice(0, 10) + "T12:00:00");
+    return isNaN(d) ? String(f || "") : d.toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+  }
+  function papPinta() {
+    let el = $("papelera");
+    if (!el) return;
+    let L = papOk && !viendo ? papGrupos() : [];
+    if (!L.length) {
+      el.classList.add("hidden");
+      el.innerHTML = "";
+      return;
+    }
+    el.innerHTML =
+      `<p class="pap-t"><b>🗑 Papelera</b> · lo borrado se guarda ${PAP_H} horas.</p>` +
+      L.map(
+        (o) =>
+          `<div class="pap-g"><p>${papNombre(o)}. Se borra para siempre en <b data-pap-t="${o.fin}">${papQueda(o.fin)}</b>.</p><div class="pap-acc"><button type="button" class="primary small" data-pap="rest" data-g="${esc(o.g)}">↩️ Restablecer</button><button type="button" class="secondary small" data-pap="ya" data-g="${esc(o.g)}">Borrar ya</button></div></div>`,
+      ).join("");
+    el.classList.remove("hidden");
+  }
+  setInterval(() => {
+    let el = $("papelera");
+    if (!el || el.classList.contains("hidden")) return;
+    let caduca = false;
+    el.querySelectorAll("[data-pap-t]").forEach((b) => {
+      let fin = +b.dataset.papT;
+      if (fin <= Date.now()) caduca = true;
+      else b.textContent = papQueda(fin);
+    });
+    if (caduca) papPinta();
+  }, 30e3);
+  document.addEventListener("click", async (e) => {
+    let b = e.target.closest("[data-pap]");
+    if (!b || viendo) return;
+    let o = papGrupos().find((x) => x.g === b.dataset.g);
+    if (!o) return papPinta();
+    let nom = papNombre(o).replace(/<[^>]+>/g, "");
+    try {
+      if (b.dataset.pap === "rest") {
+        b.disabled = true;
+        let r = await db.rpc("restaurar_papelera", { g: o.g });
+        if (r.error) throw r.error;
+        let d = r.data || {};
+        await load();
+        note(d.mal ? `Restablecido en parte: ${d.mal} cosas no se han podido recuperar (puede ser por el límite del plan gratuito). Siguen en la papelera.` : `Restablecido: ${nom}.`, !d.mal);
+      } else if (b.dataset.pap === "ya") {
+        if (!confirm(`⚠️ ${nom} se borrará PARA SIEMPRE ahora mismo.\n\nNo hay vuelta atrás: ni tú ni nosotros podremos recuperarlo.\n\n¿Borrar definitivamente?`)) return;
+        let r = await db.from("papelera").delete().eq("grupo", o.g);
+        if (r.error) throw r.error;
+        await papCarga();
+        papPinta();
+        note("Borrado para siempre.", true);
+      }
+    } catch (x) {
+      b.disabled = false;
+      note(x.message || String(x));
+    }
+  });
   function finProAviso() {
     let el = $("finPro");
     if (!el) return;

@@ -6,7 +6,7 @@ window.__calls=[];window.__cfg={confirm:true,user:{id:'u1',email:'ana@x.es'}};
 window.__db=window.__seed||{futbol_personal_jugadores:[],futbol_personal_partidos:[],perfiles:[{id:'u1',plan:'gratis'}]};
 window.supabase={createClient:()=>{let cb=null,session=null;
  const q=(t)=>{let rows=window.__db[t]||[],op='select',payload=null;
-  const o={select(){return o},order(){return o},eq(){return o},insert(p){op='insert';payload=p;return o},update(){return o},delete(){return o},
+  const o={select(){return o},order(){return o},eq(){return o},gt(){return o},limit(){return o},insert(p){op='insert';payload=p;return o},update(){return o},delete(){return o},
    then(res){let out;if(op==='insert'){if(window.__cfg.limit)out={error:{message:'LIMITE_PLAN'}};else{rows.push(payload);out={error:null}}}else out={data:rows.map(r=>({...r})),error:null};return Promise.resolve(out).then(res)}};return o};
  return{from:q,rpc:async(n,a)=>{window.__calls.push(a===undefined?['rpc',n]:['rpc',n,a]);let d=(window.__cfg.rpcData||{})[n];if(typeof d==='function')d=d(a);if(d&&d.__error)return{error:{message:d.__error},data:null};return{error:null,data:d}},auth:{
   getSession:async()=>({data:{session}}),
