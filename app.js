@@ -2476,7 +2476,8 @@
     };
   }
   /* Dibuja todas las páginas y las devuelve como JPEG */
-  async function infPaginas(d) {
+  async function infPaginas(d, o) {
+    o = o || {};
     try {
       await Promise.all(["800 40px", "700 30px", "600 30px"].map((f) => document.fonts.load(f + ' "Barlow Condensed"')).concat([document.fonts.load('500 30px "Barlow"'), document.fonts.load('700 30px "Barlow"')]));
     } catch (e) {}
@@ -2533,8 +2534,9 @@
       tx("JV32", M + 92 + g.measureText("MI FÚTBOL ").width, 92, `800 40px ${fc}`, LIME);
       g.font = `600 28px ${fc}`;
       tx(clipTxt(g, (d.eq + " · " + d.mod).toUpperCase(), 560), W - M, 78, `600 28px ${fc}`, "#a3bdad", "right");
-      tx("INFORME DE TEMPORADA", W - M, 112, `700 28px ${fc}`, LIME, "right");
-      tx(titulo, M, 232, `800 56px ${fc}`, INK);
+      tx(o.asis ? "ASISTENCIA A ENTRENOS" : "INFORME DE TEMPORADA", W - M, 112, `700 28px ${fc}`, LIME, "right");
+      g.font = `800 56px ${fc}`;
+      tx(clipTxt(g, titulo, W - 2 * M), M, 232, g.font, INK);
       if (sub) {
         g.font = `500 26px ${fb}`;
         tx(clipTxt(g, sub, W - 2 * M), M, 274, g.font, MUT);
@@ -2594,6 +2596,12 @@
       return y;
     };
     const pags = [];
+    if (o.asis) {
+      asfPags(d, pags, { g, W, H, M, fc, fb, DARK, LIME, INK, MUT, LINE, SOFT, RC, tx, cab, tabla, RH });
+      /* La primera página dice cuántas más hacen falta: se dibuja una vez antes para saber el total */
+      pags[0]();
+    }
+    else {
     /* --- Página 1: portada con el resumen --- */
     pags.push(() => {
       g.fillStyle = "#fff";
@@ -2854,6 +2862,7 @@
         if (x) tx("Porterías a cero de la temporada: " + d.cero, M, y + 52 + d.gk.length * RH + 46, `600 24px ${fb}`, INK);
         tx("«% de paradas» = paradas ÷ (paradas + goles encajados).", M, y + 52 + d.gk.length * RH + (x ? 86 : 46), `500 20px ${fb}`, MUT);
       });
+    }
     /* Pintar y pasar a JPEG, con el pie de página */
     const out = [];
     for (let i = 0; i < pags.length; i++) {
@@ -2949,10 +2958,282 @@
   /* Tarjeta en «Estadísticas» */
   function infPanel() {
     if (!games().length) return "";
-    return `<section class="panel inf-p"><div class="bar"><div><div class="kicker">Informe de temporada</div><h2 class="h2s">📄 Todo el equipo en un PDF</h2></div><button type="button" class="primary small" data-inf="go">${ic("download", 18)}PDF</button></div><p class="muted">Resultados, goles, minutos, titularidades, tarjetas, porteros${entrenosOn() ? " y asistencia a los entrenos" : ""} de cada jugador, listo para mandar al club, a la directiva o a las familias, o para imprimir.</p><div class="inf-q">${infQuedan()}</div></section>`;
+    return `<section class="panel inf-p"><div class="bar"><div><div class="kicker">Informe de temporada</div><h2 class="h2s">📄 Todo el equipo en un PDF</h2></div><button type="button" class="primary small" data-inf="go">${ic("download", 18)}PDF</button></div><p class="muted">Resultados, goles, minutos, titularidades, tarjetas, porteros${entrenosOn() ? " y asistencia a los entrenos" : ""} de cada jugador, listo para mandar al club, a la directiva o a las familias, o para imprimir.</p><div class="inf-q">${infQuedan()}</div>${entrenosOn() && state.trOk ? `<div class="btools"><button type="button" class="secondary small" data-asf="elegir">📄 Solo entrenos (para las familias)</button></div>` : ""}</section>`;
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-inf]")) infPdf().catch((x) => note("No se pudo crear el PDF: " + (x.message || x)));
+  });
+  /* ===== Asistencia a entrenos en PDF para las familias (v11.101) =====
+     Petición de un entrenador: mandar a los padres SOLO lo de los entrenos (cuánto ha faltado su
+     hija), sin minutos ni goles. Desde «Entrenos › Asistencia por jugador» (botón de cada jugador
+     y «PDF para las familias») o desde el informe de temporada («Solo entrenos»):
+       · de un jugador: % de asistencia, vino / tarde / faltó / justificada, los días que faltó y
+         la lista de todos sus entrenos con lo que tuvo en cada uno;
+       · de todo el equipo: una tabla con la asistencia de cada jugador.
+     Solo entrenos ya pasados y con lista. Mismo dibujo que el informe (canvas → JPEG → PDF propio,
+     sin librerías, vale en iPad antiguo). Plan gratuito: LIM.asf PDF al mes (cada jugador, o el
+     equipo, cuenta una vez al mes: rehacerlo no gasta otro). Pro: ilimitado. */
+  const ASF_V = { si: "Vino", tarde: "Llegó tarde", no: "Faltó", jus: "Justificada" };
+  const asfClave = (pid) => state.mode + ":" + (curTeam() || "") + ":" + (pid || "eq");
+  const asfQuedan = () => (esPro() ? "" : `<p class="muted lim-q">Plan gratuito: te ${LIM.asf - envUsados("asf") === 1 ? "queda" : "quedan"} ${Math.max(0, LIM.asf - envUsados("asf"))} de ${LIM.asf} PDF de asistencia este mes (cada jugador cuenta una vez; rehacerlo no gasta). Con Pro, ilimitados.</p>`);
+  /* Entrenos ya pasados en los que se pasó lista a alguien de la plantilla */
+  function asfEntrenos() {
+    let hoy = ymd(new Date()),
+      ids = new Set(roster().map((p) => p.id));
+    return entrenosOn() && state.trOk ? trainings().filter((t) => t.fecha <= hoy && Object.keys(t.asistencia || {}).some((id) => ids.has(id))) : [];
+  }
+  function asfDatos(pid) {
+    let T = asfEntrenos(),
+      cat = catOf(state.mode, curTeam()),
+      cuenta = (id) => {
+        let a = { si: 0, tarde: 0, no: 0, jus: 0 },
+          F = [];
+        T.forEach((t) => {
+          let v = (t.asistencia || {})[id];
+          if (a[v] === undefined) return;
+          a[v]++;
+          F.push({ t, v });
+        });
+        return { a, F, pc: pct(a) };
+      },
+      d = { eq: teamName(), mod: MN(), cat: cat ? cat[1] : "", T, hoy: ymd(new Date()) };
+    if (pid) {
+      let p = state.players.find((x) => x.id === pid);
+      if (!p) return null;
+      Object.assign(d, { p }, cuenta(pid));
+      d.desde = d.F.length ? d.F[0].t.fecha : d.hoy;
+      d.hasta = d.F.length ? d.F[d.F.length - 1].t.fecha : d.hoy;
+    } else {
+      d.J = roster()
+        .map((p) => Object.assign({ p }, cuenta(p.id)))
+        .sort((x, y) => (Number(dorsal(x.p)) || 999) - (Number(dorsal(y.p)) || 999) || x.p.nombre.localeCompare(y.p.nombre, "es"));
+      let tot = d.J.reduce((r, x) => ((r.si += x.a.si), (r.tarde += x.a.tarde), (r.no += x.a.no), (r.jus += x.a.jus), r), { si: 0, tarde: 0, no: 0, jus: 0 });
+      d.a = tot;
+      d.pc = pct(tot);
+      d.desde = T.length ? T[0].fecha : d.hoy;
+      d.hasta = T.length ? T[T.length - 1].fecha : d.hoy;
+    }
+    return d;
+  }
+  window.__asfDatos = asfDatos;
+  const asfFecha = (f) => {
+    let x = new Date(f + "T12:00:00");
+    return ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][x.getDay()] + " " + x.getDate() + " " + MESES[x.getMonth()].slice(0, 3);
+  };
+  /* Páginas del PDF (se llama desde infPaginas con sus herramientas de dibujo) */
+  function asfPags(d, pags, k) {
+    const { g, W, H, M, fc, fb, DARK, INK, MUT, LINE, SOFT, RC, tx, cab, tabla, RH } = k;
+    const VC = { si: RC.w, tarde: "#0e7490", no: RC.l, jus: RC.d };
+    const per = d.T.length ? "Del " + fmtDate(d.desde) + " al " + fmtDate(d.hasta) : "Sin entrenos con lista todavía";
+    /* Tarjetas de números */
+    const tarjetas = (y, K) => {
+      let kw = (W - 2 * M - (K.length - 1) * 18) / K.length;
+      K.forEach((c, i) => {
+        let x = M + i * (kw + 18);
+        rr(g, x, y, kw, 150, 18);
+        g.fillStyle = i ? SOFT : DARK;
+        g.fill();
+        if (i) {
+          g.strokeStyle = LINE;
+          g.lineWidth = 2;
+          g.stroke();
+        }
+        tx(c[1], x + kw / 2, y + 86, `800 ${String(c[1]).length > 4 ? 52 : 66}px ${fc}`, i ? c[2] : "#2be36a", "center");
+        g.font = `700 21px ${fc}`;
+        tx(clipTxt(g, c[0], kw - 14), x + kw / 2, y + 126, g.font, i ? MUT : "#cfe3d6", "center");
+      });
+      return y + 150;
+    };
+    /* Barra del % de asistencia */
+    const barra = (y, pc) => {
+      rr(g, M, y, W - 2 * M, 22, 11);
+      g.fillStyle = LINE;
+      g.fill();
+      if (pc) {
+        rr(g, M, y, Math.max(22, ((W - 2 * M) * pc) / 100), 22, 11);
+        g.fillStyle = pc >= 80 ? RC.w : pc >= 50 ? RC.d : RC.l;
+        g.fill();
+      }
+      return y + 22;
+    };
+    /* Texto en varias líneas */
+    const parrafo = (txt, x, y, w, f, c, lh) => {
+      g.font = f;
+      let L = [],
+        cur = "";
+      String(txt)
+        .split(" ")
+        .forEach((p) => {
+          let t = cur ? cur + " " + p : p;
+          if (g.measureText(t).width > w && cur) {
+            L.push(cur);
+            cur = p;
+          } else cur = t;
+        });
+      if (cur) L.push(cur);
+      L.forEach((l, i) => tx(l, x, y + i * lh, f, c));
+      return y + L.length * lh;
+    };
+    const filasPag = (y0) => Math.max(1, Math.floor((H - 150 - y0 - 52 - 20) / RH));
+    let listo = 0;
+    const pcCol = (pc) => (pc === null ? MUT : pc >= 80 ? RC.w : pc >= 50 ? RC.d : RC.l);
+    if (d.p) {
+      /* --- Un jugador: para su familia --- */
+      let nom = d.p.nombre,
+        sub = [d.eq, d.mod, d.cat].filter(Boolean).join(" · ") + " · " + per,
+        F = d.F.slice().reverse(),
+        faltas = d.F.filter((x) => x.v === "no"),
+        just = d.F.filter((x) => x.v === "jus"),
+        tardes = d.F.filter((x) => x.v === "tarde"),
+        cols = [
+          { t: "Fecha", w: 230 },
+          { t: "Hora", w: 110 },
+          { t: "Entreno", w: W - 2 * M - 32 - 230 - 110 - 250 },
+          { t: "Asistencia", w: 250, al: "c" },
+        ],
+        fila = (x) => ({ c: [asfFecha(x.t.fecha), x.t.hora || "–", x.t.nota || "Entrenamiento", ASF_V[x.v]], chip: [0, 0, 0, VC[x.v]], bold: [1] });
+      /* Primera página: números, días que faltó y el principio de la lista */
+      let y1 = 0,
+        n1 = 0;
+      pags.push(() => {
+        let y = cab("Asistencia de " + nom, sub);
+        y = tarjetas(y + 10, [
+          ["ASISTENCIA", d.pc === null ? "–" : d.pc + "%", INK],
+          ["VINO", d.a.si, RC.w],
+          ["LLEGÓ TARDE", d.a.tarde, VC.tarde],
+          ["FALTÓ", d.a.no, RC.l],
+          ["JUSTIFICADAS", d.a.jus, RC.d],
+        ]);
+        y = barra(y + 26, d.pc || 0);
+        let n = d.F.length;
+        y = parrafo(
+          n
+            ? `${nom} ha venido a ${d.a.si + d.a.tarde} de ${n} ${n === 1 ? "entreno" : "entrenos"}${d.a.tarde ? ` (${d.a.tarde} ${d.a.tarde === 1 ? "vez llegó tarde" : "veces llegó tarde"})` : ""}. ${d.a.no ? `Faltó sin avisar ${d.a.no} ${d.a.no === 1 ? "vez" : "veces"}` : "No ha faltado ninguna vez sin justificar"}${d.a.jus ? ` y ${d.a.jus} ${d.a.jus === 1 ? "falta está justificada" : "faltas están justificadas"}` : ""}. Llegar tarde cuenta como venir.`
+            : `Todavía no hay entrenos con lista para ${nom}.`,
+          M,
+          y + 60,
+          W - 2 * M,
+          `500 26px ${fb}`,
+          INK,
+          36,
+        );
+        y += 24;
+        [
+          ["DÍAS QUE FALTÓ", faltas, RC.l],
+          ["FALTAS JUSTIFICADAS", just, RC.d],
+          ["DÍAS QUE LLEGÓ TARDE", tardes, VC.tarde],
+        ].forEach((z) => {
+          if (!z[1].length) return;
+          tx(z[0] + " (" + z[1].length + ")", M, y + 20, `700 26px ${fc}`, z[2]);
+          y = parrafo(z[1].map((x) => asfFecha(x.t.fecha)).join(" · "), M, y + 56, W - 2 * M, `500 24px ${fb}`, INK, 34) + 6;
+        });
+        y += 20;
+        if (!F.length) return;
+        tx("TODOS LOS ENTRENOS (EL MÁS RECIENTE PRIMERO)", M, y + 10, `700 26px ${fc}`, INK);
+        y1 = y + 30;
+        n1 = filasPag(y1);
+        tabla(y1, cols, F.slice(0, n1).map(fila));
+        /* El resto de la lista, en páginas que se añaden la primera vez que se dibuja esta */
+        if (!listo) for (let i = n1; i < F.length; i += filasPag(320)) {
+          let tro = F.slice(i, i + filasPag(320));
+          pags.push(() => tabla(cab("Asistencia de " + nom + " (sigue)", sub), cols, tro.map(fila)));
+        }
+        listo = 1;
+      });
+    } else {
+      /* --- Todo el equipo: solo la asistencia de cada uno --- */
+      let J = d.J,
+        sub = [d.eq, d.mod, d.cat].filter(Boolean).join(" · ") + " · " + per,
+        cols = [
+          { t: "Nº", w: 70, al: "c" },
+          { t: "Jugador", w: W - 2 * M - 32 - 70 - 5 * 130 - 160 },
+          { t: "Vino", w: 130, al: "r" },
+          { t: "Tarde", w: 130, al: "r" },
+          { t: "Faltó", w: 130, al: "r" },
+          { t: "Justif.", w: 130, al: "r" },
+          { t: "Entrenos", w: 130, al: "r" },
+          { t: "Asistencia", w: 160, al: "r" },
+        ],
+        fila = (x) => ({ c: [dorsal(x.p) || "–", x.p.nombre, x.a.si, x.a.tarde, x.a.no, x.a.jus, x.F.length, x.pc === null ? "–" : x.pc + "%"], bold: [0, 1, 0, 0, x.a.no > 0, 0, 0, 1], col: [0, 0, 0, 0, x.a.no ? RC.l : 0, 0, 0, pcCol(x.pc)] }),
+        n1 = 0;
+      pags.push(() => {
+        let y = cab("Asistencia a entrenos", sub);
+        y = tarjetas(y + 10, [
+          ["ASISTENCIA MEDIA", d.pc === null ? "–" : d.pc + "%", INK],
+          ["ENTRENOS CON LISTA", d.T.length, INK],
+          ["FALTAS", d.a.no, RC.l],
+          ["JUSTIFICADAS", d.a.jus, RC.d],
+        ]);
+        y = barra(y + 26, d.pc || 0) + 40;
+        if (!J.length) return tx("Aún no hay jugadores.", M, y + 30, `500 26px ${fb}`, MUT);
+        n1 = filasPag(y);
+        let yy = tabla(y, cols, J.slice(0, n1).map(fila));
+        if (J.length <= n1) tx("Asistencia = entrenos a los que vino (llegar tarde cuenta como venir) ÷ entrenos con lista.", M, yy + 40, `500 20px ${fb}`, MUT);
+        if (!listo) for (let i = n1; i < J.length; i += filasPag(320)) {
+          let tro = J.slice(i, i + filasPag(320));
+          pags.push(() => tabla(cab("Asistencia a entrenos (sigue)", sub), cols, tro.map(fila)));
+        }
+        listo = 1;
+      });
+    }
+  }
+  let asfOcupado = false;
+  async function asfPdf(pid) {
+    if (asfOcupado) return;
+    if (!state.trOk || !entrenosOn()) return note("Activa «Control de entrenamientos» en «Mi cuenta» y pasa lista en tus entrenos.");
+    if (!asfEntrenos().length) return note("Todavía no hay entrenos pasados con lista. Pasa lista en «Entrenos» y luego podrás sacar el PDF.");
+    if (!esPro()) {
+      let L = envLee().asf || [];
+      if (!L.includes(asfClave(pid)) && L.length >= LIM.asf) return envPuede("asf", asfClave(pid));
+    }
+    let d = asfDatos(pid);
+    if (!d) return;
+    asfOcupado = true;
+    note("Preparando el PDF de asistencia…", true);
+    try {
+      let jpgs = await infPaginas(d, { asis: 1 }),
+        quien = d.p ? d.p.nombre : d.eq,
+        blob = pdfDeJpgs(jpgs, "Asistencia a entrenos · " + quien),
+        slug = String(quien || "equipo")
+          .normalize("NFD")
+          .replace(/[̀-ͯ]/g, "")
+          .replace(/[^a-z0-9]+/gi, "-")
+          .replace(/^-|-$/g, "")
+          .toLowerCase(),
+        fname = `asistencia-entrenos-${slug || "equipo"}-${ymd(new Date())}.pdf`;
+      window.__asfPdf = { paginas: jpgs.length, bytes: blob.size, nombre: fname };
+      let ok = await bajaArchivo(blob, fname, "Asistencia a entrenos");
+      if (!ok) return;
+      envPuede("asf", asfClave(pid));
+      note("PDF listo: " + fname, true);
+      document.querySelectorAll(".asf-q").forEach((q) => (q.innerHTML = asfQuedan()));
+    } finally {
+      asfOcupado = false;
+    }
+  }
+  /* Elegir de quién: todo el equipo o un jugador */
+  function asfElegir() {
+    if (!state.trOk || !entrenosOn()) return note("Activa «Control de entrenamientos» en «Mi cuenta» y pasa lista en tus entrenos.");
+    let T = asfEntrenos(),
+      r = roster()
+        .slice()
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    ciOpen(
+      "Asistencia a entrenos en PDF",
+      `<p class="muted">Solo los entrenos, sin minutos ni goles: el <b>% de asistencia</b>, las veces que vino, llegó tarde, faltó o justificó, <b>los días que faltó</b> y la lista de entrenos. Elige un jugador para mandárselo a su familia, o todo el equipo.</p><p class="muted">${T.length} ${T.length === 1 ? "entreno pasado con lista" : "entrenos pasados con lista"} · ${esc(teamName())}</p><div class="asf-q">${asfQuedan()}</div><div class="stack"><button type="button" class="primary" data-asf="eq">${ic("users", 20)}Todo el equipo</button></div><div class="asf-l">${r
+        .map((p) => `<button type="button" class="row asf-j" data-asf="${p.id}">${avatar(p)}<div class="info"><strong>${esc(p.nombre)}</strong></div>${ic("download", 18)}</button>`)
+        .join("")}</div>`,
+    );
+    $("infoBody").scrollTop = 0;
+  }
+  document.addEventListener("click", (e) => {
+    let b = e.target.closest("[data-asf]");
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    let v = b.dataset.asf;
+    if (v === "elegir") return asfElegir();
+    asfPdf(v === "eq" ? "" : v).catch((x) => note("No se pudo crear el PDF: " + (x.message || x)));
   });
   document.addEventListener("click", (e) => {
     let f = e.target.closest("[data-ficha]");
@@ -3712,12 +3993,12 @@
             b.x.si + b.x.tarde - (a.x.si + a.x.tarde) ||
             a.p.nombre.localeCompare(b.p.nombre, "es"),
         );
-    return `<section class="panel"><h2 class="h2s">Asistencia por jugador</h2><p class="muted">${T.length} ${T.length === 1 ? "entrenamiento" : "entrenamientos"} · ${esc(teamName())}</p><div style="height:6px"></div>${
+    return `<section class="panel asf-p"><div class="bar"><h2 class="h2s">Asistencia por jugador</h2>${r.length && T.length ? `<button type="button" class="secondary small" data-asf="elegir">📄 PDF para las familias</button>` : ""}</div><p class="muted">${T.length} ${T.length === 1 ? "entrenamiento" : "entrenamientos"} · ${esc(teamName())}${r.length && T.length ? " · Toca 📄 para sacar en PDF solo la asistencia de un jugador y mandarla a su familia." : ""}</p><div style="height:6px"></div>${
       r.length
         ? r
             .map(
               (o) =>
-                `<div class="row">${avatar(o.p)}<div class="info"><strong>${esc(o.p.nombre)}</strong><small>${o.x.si + o.x.tarde} vino${o.x.tarde ? ` (${o.x.tarde} tarde)` : ""} · ${o.x.no} faltó · ${o.x.jus} justificada${o.x.jus === 1 ? "" : "s"}</small><div class="trbar" aria-hidden="true"><i style="width:${o.pc || 0}%"></i></div></div><div class="big"><b>${o.pc === null ? "–" : o.pc + "%"}</b><small>asistencia</small></div></div>`,
+                `<div class="row">${avatar(o.p)}<div class="info"><strong>${esc(o.p.nombre)}</strong><small>${o.x.si + o.x.tarde} vino${o.x.tarde ? ` (${o.x.tarde} tarde)` : ""} · ${o.x.no} faltó · ${o.x.jus} justificada${o.x.jus === 1 ? "" : "s"}</small><div class="trbar" aria-hidden="true"><i style="width:${o.pc || 0}%"></i></div></div><div class="big"><b>${o.pc === null ? "–" : o.pc + "%"}</b><small>asistencia</small></div>${T.length ? `<button type="button" class="ib asf-b" data-asf="${o.p.id}" aria-label="PDF de asistencia de ${esc(o.p.nombre)} para su familia" title="PDF para su familia">📄</button>` : ""}</div>`,
             )
             .join("")
         : empty("chart", "Aún no hay datos.", "Añade jugadores y pasa lista en tus entrenamientos.")
@@ -4350,7 +4631,7 @@
   });
   /* --- Límites del plan gratuito (v11.4) ---
      Lo nuevo tiene un tope en el plan gratuito y es ilimitado con el plan Pro. */
-  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4, inf: 1 };
+  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4, inf: 1, asf: 3 };
   /* Con Pro no hay tope de pasos: este es solo de seguridad (la pizarra se guarda en el móvil) */
   const PASOS_MAX = 200;
   const esPro = () => plan === "pro";
@@ -4416,7 +4697,7 @@
   function proLimite(txt, uso) {
     ciOpen(
       "Plan Pro",
-      `${uso || ""}<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`,
+      `${uso || ""}<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la asistencia a entrenos en PDF para las familias, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`,
     );
     $("infoBody").scrollTop = 0;
     return false;
@@ -4451,6 +4732,8 @@
           ? `En el plan gratuito puedes compartir <b>${LIM.rj} resúmenes de jugador al mes</b> (cada jugador de cada partido cuenta una vez) y este mes ya los has usado. Verlos en la app es siempre gratis. El mes que viene vuelves a tener ${LIM.rj}.`
           : tipo === "inf"
           ? `En el plan gratuito puedes sacar el <b>informe de temporada en PDF de ${LIM.inf} equipo al mes</b> (rehacerlo con más partidos no gasta otro) y este mes ya lo has usado. El resumen de la temporada por WhatsApp y las estadísticas en la app siguen igual. El mes que viene vuelves a tener ${LIM.inf}.`
+          : tipo === "asf"
+          ? `En el plan gratuito puedes sacar <b>${LIM.asf} PDF de asistencia a entrenos al mes</b> (cada jugador, o todo el equipo, cuenta una vez; rehacerlo no gasta otro) y este mes ya los has usado. Ver la asistencia de cada jugador en «Entrenos» es siempre gratis. El mes que viene vuelves a tener ${LIM.asf}.`
           : tipo === "rs"
           ? `En el plan gratuito puedes compartir <b>${LIM.rs} resúmenes de partido al mes</b> (o de la temporada) y este mes ya los has usado. Verlos en la app es siempre gratis. El mes que viene vuelves a tener ${LIM.rs}.`
           : tipo === "ext"
@@ -4489,7 +4772,7 @@
     }
     return true;
   }
-  const ENV_NOM = { pe: "partidos con los enlaces preparados", an: "partidos con anotador", lg: "días de pegar la liga", rj: "resúmenes de jugador compartidos", rs: "resúmenes compartidos", ext: "partidos o entrenos con cámara externa", sig: "partidos o entrenos con «Seguir la jugada»", lente: "partidos o entrenos con la lente 0,5x", je: "jugadas enviadas", etv: "entrenos emitidos", cv: "convocatorias", tr: "envíos de entreno" };
+  const ENV_NOM = { pe: "partidos con los enlaces preparados", an: "partidos con anotador", lg: "días de pegar la liga", rj: "resúmenes de jugador compartidos", asf: "PDF de asistencia a entrenos", rs: "resúmenes compartidos", ext: "partidos o entrenos con cámara externa", sig: "partidos o entrenos con «Seguir la jugada»", lente: "partidos o entrenos con la lente 0,5x", je: "jugadas enviadas", etv: "entrenos emitidos", cv: "convocatorias", tr: "envíos de entreno" };
   const envQuedan = (tipo) =>
     esPro() ? "" : `<p class="muted lim-q">Plan gratuito: te quedan ${Math.max(0, LIM[tipo] - envUsados(tipo))} de ${LIM[tipo]} ${tipo === "cv" ? "convocatorias" : tipo === "rs" ? "resúmenes para compartir" : "envíos de entreno"} este mes. Con Pro, ilimitados.</p>`;
 
@@ -11714,6 +11997,15 @@
       ],
     },
     {
+      t: "Asistencia a entrenos en PDF para las familias",
+      p: [
+        "Para mandar a los padres <b>solo lo de los entrenos</b> de su hijo o hija, sin minutos, goles ni resultados. En <b>«Entrenos»</b>, abajo, en <b>«Asistencia por jugador»</b>, toca <b>📄</b> al lado del jugador. Con <b>«PDF para las familias»</b> eliges un jugador o <b>todo el equipo</b>. También está en «Estadísticas», en la tarjeta del informe de temporada: <b>«Solo entrenos (para las familias)»</b>.",
+        "El PDF de un jugador trae su <b>% de asistencia</b>, cuántas veces <b>vino, llegó tarde, faltó o justificó</b>, <b>los días que faltó</b> (y los justificados y los de llegar tarde) y la lista de todos sus entrenos con la fecha, la hora, qué se trabajó y lo que tuvo ese día. El de todo el equipo es una tabla con la asistencia de cada jugador.",
+        "Cuentan los entrenos ya pasados en los que has pasado lista. Llegar tarde cuenta como venir. Hace falta tener activado el <b>control de entrenamientos</b> (en «Mi cuenta»).",
+        "En el móvil se abre el menú de compartir: mándalo por WhatsApp o email, o guárdalo en Archivos. Con el plan gratuito puedes sacar <b>3 PDF de asistencia al mes</b> (cada jugador, o el equipo, cuenta una vez y rehacerlo no gasta); con Pro, ilimitado.",
+      ],
+    },
+    {
       t: "Convocatoria",
       p: [
         "En <b>Partidos</b>, pulsa «Convocatoria». Pon el <b>rival</b>, el <b>lugar</b>, el <b>día</b>, la <b>hora del partido</b> y la <b>hora de citación</b>, y marca a los convocados (con «Todos» los marcas de golpe). Si quieres, añade una nota, por ejemplo «equipación azul» o «traed la ficha».",
@@ -12188,6 +12480,41 @@
     ftBorrador = true;
   }
   const FTUT = {
+    asistencia: {
+      t: "Asistencia a entrenos para las familias",
+      v: "11.101",
+      p: "Un PDF solo con los entrenos de cada jugador (cuánto ha venido y los días que faltó), para mandárselo a su familia.",
+      pasos: [
+        {
+          t: "Asistencia a entrenos en PDF",
+          p: "Te enseño a sacar en PDF solo la asistencia a los entrenos de un jugador, sin minutos ni goles, para mandársela a su familia. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            if (entrenosOn()) state.tab = "entrenos";
+            render();
+          },
+        },
+        {
+          el: "#view .asf-p",
+          t: "1. En «Entrenos», abajo",
+          p: "En «Asistencia por jugador» toca 📄 al lado de un jugador y tienes su PDF. Con «PDF para las familias» eliges un jugador o todo el equipo. Si no ves «Entrenos», actívalo en «Mi cuenta › Control de entrenamientos» y pasa lista.",
+        },
+        {
+          t: "2. Qué trae",
+          p: "El % de asistencia, cuántas veces vino, llegó tarde, faltó o justificó, los días que faltó y la lista de todos sus entrenos con lo que tuvo en cada uno. Nada de minutos, goles ni resultados.",
+        },
+        {
+          t: "3. Mándalo a la familia",
+          p: "En el móvil se abre el menú de compartir: mándalo por WhatsApp o email a sus padres, o guárdalo en Archivos. También está en «Estadísticas › Informe de temporada › Solo entrenos».",
+        },
+        {
+          t: "¡Listo!",
+          p: "Plan gratuito: 3 PDF de asistencia al mes (cada jugador, o el equipo, cuenta una vez y rehacerlo no gasta). Con Pro, ilimitado.",
+        },
+      ],
+    },
     informe: {
       t: "Informe de temporada en PDF",
       v: "11.91",
