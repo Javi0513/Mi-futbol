@@ -8330,3 +8330,25 @@ label.imp-file input {
 body.presenting .papelera {
   display: none;
 }
+/* v11.101 asistencia a entrenos en PDF para las familias */
+.asf-p .bar {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.asf-b {
+  flex: 0 0 auto;
+  font-size: 20px;
+}
+.asf-l {
+  margin-top: 6px;
+}
+.asf-j {
+  width: 100%;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.asf-j:hover {
+  border-color: var(--lime);
+}
