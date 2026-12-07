@@ -41,7 +41,7 @@ with sync_playwright() as p:
     pg.wait_for_selector('#info:not(.hidden) [data-resc=save]',timeout=8000)
     t=pg.locator('#infoBody').inner_text()
     check('al volver a abrir la app sale «Tienes un vídeo sin guardar»','sin guardar' in pg.locator('#infoTitle').inner_text().lower() and 'entreno' in t.lower(),t[:300])
-    pg.screenshot(path=OUT+'/rescate_aviso.png')
+    pg.wait_for_timeout(800);pg.screenshot(path=OUT+'/rescate_aviso.png')
     with pg.expect_download() as dl:pg.click('[data-resc=save]')
     d=dl.value;sz=os.path.getsize(d.path())
     check('se puede guardar lo grabado, con el nombre del entreno',d.suggested_filename.startswith('entreno-') and sz>20000,f'{d.suggested_filename} {sz}')
