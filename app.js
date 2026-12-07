@@ -1200,6 +1200,7 @@
         ["pencil", "Pizarra", "Jugadas y ABP", 'data-ini="tab" data-t="pizarra"'],
         ["check", "Entrenos", eo ? tw + " esta semana" : "Actívalos aquí", 'data-ini="entrenos"'],
         ["chart", "Estadísticas", "Mapa de calor y Excel", 'data-ini="tab" data-t="resumen"'],
+        ["image", "Mis vídeos", vgN > 0 ? vgN + (vgN === 1 ? " vídeo guardado" : " vídeos guardados") : "Se guardan solos", 'data-ini="videos"'],
       ];
     if (!viendo) {
       T.push(["share", "Convocatoria", "Por WhatsApp", 'data-ini="conv"']);
@@ -1342,6 +1343,7 @@
     } else if (k === "conv") cvAbre();
     else if (k === "enlace") Promise.resolve(espAbre()).catch((x) => note(x.message || String(x)));
     else if (k === "pro") showInfo("pro");
+    else if (k === "videos") showInfo("videos");
     else if (k === "tut") tutOpen();
     else if (k === "pasosocu") {
       pasosLs("oculto", "1");
@@ -4631,7 +4633,7 @@
   });
   /* --- Límites del plan gratuito (v11.4) ---
      Lo nuevo tiene un tope en el plan gratuito y es ilimitado con el plan Pro. */
-  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4, inf: 1, asf: 3 };
+  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4, inf: 1, asf: 3, vg: 3 };
   /* Con Pro no hay tope de pasos: este es solo de seguridad (la pizarra se guarda en el móvil) */
   const PASOS_MAX = 200;
   const esPro = () => plan === "pro";
@@ -4697,7 +4699,7 @@
   function proLimite(txt, uso) {
     ciOpen(
       "Plan Pro",
-      `${uso || ""}<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la asistencia a entrenos en PDF para las familias, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`,
+      `${uso || ""}<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la asistencia a entrenos en PDF para las familias, «Mis vídeos» sin límite, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`,
     );
     $("infoBody").scrollTop = 0;
     return false;
@@ -10974,7 +10976,9 @@
         try {
           localStorage.setItem(tutKey(), "1");
         } catch (e) {}
-      novedadesRevisa().then(valoraRevisa, () => {});
+      /* v11.102: si la app se cerró grabando, primero se avisa de que el vídeo está a salvo en «Mis vídeos» */
+      const sigue = () => novedadesRevisa().then(valoraRevisa, () => {});
+      vgRevisa().then((hay) => hay || sigue(), sigue);
       if (pasosLink) {
         history.replaceState(null, "", location.pathname);
         pasosResalta();
@@ -12124,6 +12128,7 @@
         "<b>Cuántos te siguen</b>: en el Directo, debajo del marcador (y en la cámara), ves cuántas personas tienen abierto ahora el enlace del directo, por ejemplo «👁 12 personas están viendo el directo ahora». Cuenta a todos los que lo miran, con vídeo o solo el marcador, y se actualiza cada 15 segundos. Quien sigue el partido desde el enlace también ve cuántos son. Gratis para todos.",
         "<b>La familia en el enlace del directo</b>: mientras ven el vídeo, su pantalla tampoco se apaga. Si giran el móvil, el vídeo se pone en grande en toda la pantalla, con el marcador dentro. Si se les corta la conexión, el vídeo vuelve solo.",
         "<b>Si te llaman mientras grabas o emites</b>: no se corta nada. La grabación y el vídeo en directo siguen; mientras dura la llamada la cámara o el sonido pueden quedarse en pausa y sale el aviso «Cámara o sonido en pausa», y la familia ve «Pausa» con el marcador al día. Tu conversación no se graba ni se oye en el directo. Al colgar, la cámara y el sonido vuelven solos (no cierres la cámara). Si contestas y sales de la app, vuelve a ella al colgar. <b>Avisos del móvil</b> (por ejemplo el de batería baja al 20 % en iPhone, o una alarma): cortan un momento el micrófono, pero la grabación sigue; ese momento queda en silencio y el sonido vuelve solo en el mismo vídeo. Para un partido entero, conecta el móvil a una batería externa. Para que no te interrumpan, pon el móvil en modo «No molestar» o en modo avión con wifi durante el partido (en modo avión solo puedes emitir con wifi).",
+        "<b>🎥 Mis vídeos: el vídeo se guarda solo</b>: mientras grabas (con «● Grabar» o al emitir el directo, en el partido o en el entreno), el vídeo se va guardando en tu móvil, sin subirlo a internet. Al pulsar <b>«Parar»</b>, al cortar el directo o si el anotador para la grabación, <b>ya está guardado</b> en <b>«Mis vídeos»</b>, sin tocar nada: lo ves en <b>Inicio › Mis vídeos</b> o en <b>Mi cuenta › 🎥 Mis vídeos</b>. Si la app se cierra grabando (se apaga la pantalla, una llamada, se queda sin batería), lo grabado hasta ese momento también se queda ahí y al volver a abrir la app te sale «🎥 Tu vídeo está a salvo». <b>En Android</b>, además, se baja solo a <b>Descargas</b> y lo ves en la galería (lo quitas en «Mis vídeos» si no lo quieres). <b>En iPhone y iPad</b> el sistema no deja que ninguna app meta un vídeo en Fotos sin que tú lo pulses: desde «Mis vídeos» pulsa «Guardar en Fotos» y elige «Guardar vídeo» cuando quieras. En «Mis vídeos» también puedes verlo (▶ Ver), compartirlo y borrarlo; ocupan espacio en el móvil, así que borra los que ya tengas en la galería. Plan gratuito: «Mis vídeos» guarda <b>3 vídeos</b> (los de más se quedan 7 días); con Pro, sin límite.",
         "Grabar vídeo gasta mucha batería y calienta el móvil. Para un partido entero, conéctalo a una <b>batería externa</b> o al cargador, quita el <b>ahorro de batería</b>, baja el brillo y no lo dejes al sol: si se calienta demasiado o se queda sin batería, el móvil se puede apagar solo.",
         "<b>Enlaces antes del partido</b>: no hace falta esperar a estar en el campo. En «Partidos», debajo de un partido que aún no se ha jugado, pulsa <b>«Preparar enlaces del directo»</b> (o, al editar el partido, «Enlaces del directo»). Ahí mandas por WhatsApp el <b>enlace para la familia</b> y creas y mandas el <b>enlace del anotador</b>. Son los mismos enlaces del Directo: cuando pulses «Empezar partido» se ponen en marcha solos, sin mandar nada más. Si cambias el rival o los convocados, el anotador los ve al momento.",
         "Si prefieres mandarlo todo junto, en la <b>Convocatoria</b> (la tarjeta «Ver y enviar» de «Partidos» o «Editar partido › Convocatoria») marca <b>«Añadir el enlace del directo»</b> y el enlace va al final del mensaje. Sale cuando el partido ya está guardado con el mismo día (y rival) que la convocatoria.",
@@ -12480,6 +12485,37 @@
     ftBorrador = true;
   }
   const FTUT = {
+    videos: {
+      t: "Mis vídeos: el vídeo se guarda solo",
+      v: "11.102",
+      p: "Al parar de grabar, el vídeo del partido o del entreno ya está guardado en tu móvil, sin tocar nada.",
+      pasos: [
+        {
+          t: "El vídeo se guarda solo",
+          p: "Te enseño dónde quedan tus vídeos. Mientras grabas, el vídeo se va guardando en tu móvil (no se sube a internet). No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "inicio";
+            render();
+          },
+        },
+        {
+          el: '#view [data-ini="videos"]',
+          t: "1. Inicio › Mis vídeos",
+          p: "Al pulsar «Parar», al cortar el directo o si el anotador para la grabación, el vídeo ya está aquí. También en «Mi cuenta › 🎥 Mis vídeos». Si la app se cierra grabando, lo grabado hasta entonces también se guarda.",
+        },
+        {
+          t: "2. A tu galería",
+          p: "En Android se baja solo a Descargas y lo ves en la galería. En iPhone y iPad, pulsa «Guardar en Fotos» y elige «Guardar vídeo» (el iPhone no deja hacerlo sin que tú lo pulses).",
+        },
+        {
+          t: "¡Listo!",
+          p: "En «Mis vídeos» puedes verlo, compartirlo y borrarlo. Plan gratuito: 3 vídeos guardados en la app (los de más se quedan 7 días). Con Pro, sin límite.",
+        },
+      ],
+    },
     asistencia: {
       t: "Asistencia a entrenos para las familias",
       v: "11.101",
@@ -13224,6 +13260,7 @@
     proPor = "";
   function showInfo(k) {
     if (k === "avisos") return pushPanel();
+    if (k === "videos") return vgPanel();
     let t, h;
     if (k === "proteam") {
       t = "Plan Pro";
@@ -13244,7 +13281,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -17331,7 +17368,8 @@
     if (!cam) return;
     if (cam.rec && !confirm("Se está grabando. Si cierras, se pierde lo grabado. ¿Cerrar?")) return;
     if (cam.emite && !cam.rec && !confirm("Se cortará el vídeo en directo. ¿Cerrar?")) return;
-    if (cam.listo && !cam.guardado && !confirm("Aún no has guardado el vídeo. Si cierras, se pierde. ¿Cerrar?")) return;
+    if (cam.listo && !cam.guardado && !cam.vgOk && !confirm("Aún no has guardado el vídeo. Si cierras, se pierde. ¿Cerrar?")) return;
+    if (cam.listo && !cam.guardado && cam.vgOk) note("El vídeo está guardado en «Mis vídeos» (Inicio › Mis vídeos). Pásalo a tu galería cuando quieras.", true);
     camEst(cam, null);
     camSig(cam, false);
     camEmi(cam, false);
@@ -17375,9 +17413,11 @@
           x.b = new Blob([x.b, e.data], { type: c.tipo });
           if (c.listoDe === r) c.listo = x.b;
         }
+        vgTrozo(c, r, e.data);
         return;
       }
       r.trozos.push(e.data);
+      vgTrozo(c, r, e.data);
     };
     r.onerror = () => {
       if (c.rec === r) c.cortada = true;
@@ -17387,6 +17427,7 @@
     /* En iPhone/iPad (fallo de Safari) a veces no llega el aviso de «parado»: camPara termina igual */
     r.onstop = () => camTermina(c, r);
     r.mfTermina = () => camFinRec(c, r);
+    vgEmpieza(c, r);
     return r;
   }
   async function camGraba() {
@@ -17399,6 +17440,9 @@
     if (!r) return note("Este móvil no permite grabar vídeo desde la app.");
     c.trozos = [];
     c.recAuto = false;
+    c.vgOk = "";
+    c.vgAviso = false;
+    vgEspacio();
     r.start(2000);
     c.rec = r;
     c.t0 = Date.now();
@@ -17414,6 +17458,10 @@
   function camRota(c) {
     let v = c.rec;
     if (cam !== c || !v) return clearInterval(c.rotT);
+    /* v11.102: algunos móviles solo entregan lo grabado al parar; se pide para que se vaya guardando en «Mis vídeos» */
+    try {
+      if (v.state === "recording" && !v.trozos.length && camT(c) > 6000) v.requestData();
+    } catch (e) {}
     /* Si el grabador se ha parado solo sin avisar (el móvil cortó algo), se guarda lo grabado como una parte
        y se sigue grabando en otra, en vez de quedarse con «Parar» puesto sin grabar nada */
     let muerto = v.state === "inactive" && !c.parando;
@@ -17449,6 +17497,7 @@
     r.mfFin = true;
     if (r.trozos.length) c.partes[r.mfIdx] = { b: new Blob(r.trozos, { type: c.tipo }), dur: r.mfDur || 0, ok: false };
     r.trozos = [];
+    vgFin(c, r, r.mfDur || 0, false);
     if (cam === c && c.listo) {
       c.guardado = camTodoOk(c);
       camBotones();
@@ -17488,6 +17537,8 @@
       let u = c.box.querySelector(".cam-ui");
       if (u) u.scrollTop = 0;
     }
+    /* v11.102: el vídeo ya está en «Mis vídeos» (se ha ido guardando mientras grababa); en Android además se baja solo */
+    vgFin(c, r, total - (c.parteDesde || 0), true, c.cortada);
     if (c.cortada) {
       c.cortada = false;
       note("La grabación se ha parado sola (el móvil cortó la cámara: una llamada, otra app, un aviso del móvil o la pantalla apagada). Lo grabado hasta ese momento está listo: guárdalo y pulsa «Grabar otro trozo».");
@@ -17746,7 +17797,7 @@
     }
     /* v11.99 (idea de Javi): al empezar a emitir también se graba en el móvil, y al cortar el directo
        sale «Guardar». No en las reconexiones (c.emite ya está puesto) ni si hay un vídeo sin guardar. */
-    if (!c.emite && !c.rec && !(c.listo && !c.guardado)) {
+    if (!c.emite && !c.rec && !(c.listo && !c.guardado && !c.vgOk)) {
       c.listo = null;
       c.enArchivos = false;
       await camGraba();
@@ -17848,6 +17899,7 @@
     if (ps.length > 1) n += "-parte-" + (k + 1);
     let f = new File([p.b], n + "." + ext, { type: c.tipo.split(";")[0] });
     f.mfParte = p;
+    f.mfVid = p.vid || (ps.length <= 1 && c.vgOk) || "";
     return f;
   }
   /* v11.54: en iPhone/iPad «Guardar en el móvil» (descarga) no lo deja en Fotos: va a la app Archivos › Descargas,
@@ -17859,7 +17911,11 @@
     let ps = camPartes(c),
       mb = ps.reduce((t, x) => t + x.b.size, 0) / 1048576,
       fo = camFotos(),
-      cab = `<p><b>Vídeo listo</b> · ${esc(camHora(c.dur))} · ${Math.max(1, Math.round(mb))} MB${ps.length > 1 ? ` · <b>${ps.length} partes</b>` : ""}</p>`,
+      cab =
+        `<p><b>Vídeo listo</b> · ${esc(camHora(c.dur))} · ${Math.max(1, Math.round(mb))} MB${ps.length > 1 ? ` · <b>${ps.length} partes</b>` : ""}</p>` +
+        (c.vgOk
+          ? `<p class="cam-tip vg-ok" data-vg-ok>✅ <b>Guardado solo en «Mis vídeos»</b> (en este móvil, sin subir nada)${c.guardado && !luzIOS ? " y en Descargas del móvil" : ""}. Si cierras, lo tienes en <b>Inicio › Mis vídeos</b>.${fo && !c.guardado ? " Para tenerlo también en Fotos, pulsa «Guardar en Fotos»." : ""}</p>`
+          : ""),
       tip = fo
         ? `<p class="cam-tip">En iPhone: pulsa <b>«Guardar en Fotos»</b> y elige <b>«Guardar vídeo»</b>. Con «Guardar en Archivos», Safari pregunta «¿Descargar?»: pulsa «Descargar» y el vídeo queda en la app <b>Archivos › Descargas</b> (no en Fotos).${c.guardado ? " <b>✓ Ya está en Fotos.</b>" : c.enArchivos ? " Si ya lo ves en Archivos, puedes grabar otro trozo." : ""}</p>`
         : "",
@@ -17882,6 +17938,7 @@
   }
   function camMarca(f, ok) {
     if (f.mfParte && ok) f.mfParte.ok = true;
+    if (ok && f.mfVid) vgMarca(f.mfVid);
     cam.guardado = camTodoOk(cam);
     camEst(cam, camEstDe(cam));
     camBotones();
@@ -17920,6 +17977,373 @@
       }
     }
   }
+  /* ===== v11.102 «Mis vídeos»: el vídeo se guarda solo =====
+     Un entrenador (Espinola Granada CF): «que cuando le demos a dejar de grabar se quede directamente guardado,
+     en la app o en la galería, da igual dónde; muchos perdemos los partidos porque no sabemos guardarlo bien».
+     Mientras se graba, cada trozo (cada 2 s) se copia en el propio móvil (IndexedDB, no se sube a internet).
+     Al parar o al cortar el directo el vídeo ya está en «Mis vídeos», sin tocar nada. Si la app se cierra,
+     se recarga o el móvil se apaga grabando, lo grabado hasta ese momento también queda ahí.
+     En Android (Chrome y la app de Play) además se baja solo a Descargas (se ve en la galería).
+     En iPhone/iPad Safari no deja meter un vídeo en Fotos sin que la persona pulse: queda en «Mis vídeos»
+     y desde ahí se pasa a Fotos con un toque cuando se quiera.
+     Plan gratuito: LIM.vg vídeos guardados en la app; los de más se quedan 7 días. Pro: sin límite. */
+  let vgDb = null,
+    vgNo = false,
+    vgCola = Promise.resolve(),
+    vgN = -1,
+    vgLista = [];
+  const VG_EXTRA_DIAS = 7;
+  const vgPrueba = () => !navigator.webdriver || window.__probarVg;
+  const vgAutoOn = () => {
+    try {
+      return localStorage.getItem("mf_vg_auto") !== "0";
+    } catch (e) {
+      return true;
+    }
+  };
+  const vgBajaSola = () => !luzIOS && vgAutoOn() && vgPrueba();
+  function vgAbre() {
+    if (vgNo || !window.indexedDB) return Promise.resolve(null);
+    if (vgDb) return vgDb;
+    vgDb = new Promise((ok) => {
+      let r;
+      try {
+        r = indexedDB.open("mf_grabaciones", 1);
+      } catch (e) {
+        vgNo = true;
+        return ok(null);
+      }
+      r.onupgradeneeded = () => {
+        let d = r.result;
+        if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta", { keyPath: "id" });
+        if (!d.objectStoreNames.contains("trozos")) d.createObjectStore("trozos", { autoIncrement: true }).createIndex("id", "id");
+      };
+      r.onsuccess = () => ok(r.result);
+      r.onerror = r.onblocked = () => {
+        vgNo = true;
+        ok(null);
+      };
+    });
+    return vgDb;
+  }
+  /* f(meta, trozos) dentro de una transacción. Devuelve lo que f devuelva, o false si falla (sin espacio…) */
+  function vgTx(modo, f) {
+    vgCola = vgCola
+      .then(() => vgAbre())
+      .then(
+        (d) =>
+          d
+            ? new Promise((ok) => {
+                try {
+                  let tx = d.transaction(["meta", "trozos"], modo),
+                    out = f(tx.objectStore("meta"), tx.objectStore("trozos"));
+                  tx.oncomplete = () => ok(out === undefined ? true : out);
+                  tx.onerror = tx.onabort = (ev) => {
+                    if (ev && ev.preventDefault) ev.preventDefault();
+                    ok(false);
+                  };
+                } catch (e) {
+                  ok(false);
+                }
+              })
+            : false,
+      )
+      .catch(() => false);
+    return vgCola;
+  }
+  /* Que el móvil no borre «Mis vídeos» para hacer sitio, y aviso si queda poco espacio */
+  function vgEspacio() {
+    try {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      if (navigator.storage && navigator.storage.estimate)
+        navigator.storage.estimate().then((e) => {
+          let libre = (e.quota || 0) - (e.usage || 0);
+          if (e.quota && libre < 400 * 1048576 && cam && cam.rec)
+            note("Queda poco espacio en el móvil para guardar el vídeo en «Mis vídeos». Graba por partes o borra vídeos viejos; al parar podrás guardarlo igual con el botón.");
+        }, () => {});
+    } catch (e) {}
+  }
+  function vgEmpieza(c, r) {
+    r.vid = Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+    let m = { id: r.vid, uid: curUser || "", tipo: c.tipo, t: Date.now(), dur: 0, bytes: 0, fin: false, entreno: !!c.tr, nombre: "", pasado: false, extra: 0, parcial: false };
+    vgTx("readwrite", (me) => {
+      me.put(m);
+    });
+  }
+  function vgTrozo(c, r, b) {
+    if (!r.vid || r.vgMal) return;
+    let id = r.vid,
+      dur = camT(c);
+    vgTx("readwrite", (me, tr) => {
+      tr.add({ id, b });
+      let g = me.get(id);
+      g.onsuccess = () => g.result && me.put(Object.assign(g.result, { dur, bytes: (g.result.bytes || 0) + b.size }));
+    }).then((ok) => {
+      if (ok || r.vgMal) return;
+      /* Sin espacio o el móvil no deja: lo ya copiado se queda (marcado como incompleto) y el vídeo sigue en memoria como siempre */
+      r.vgMal = true;
+      vgTx("readwrite", (me) => {
+        let g = me.get(id);
+        g.onsuccess = () => g.result && me.put(Object.assign(g.result, { parcial: true }));
+      });
+      if (cam === c && !c.vgAviso) {
+        c.vgAviso = true;
+        note("No queda espacio en el móvil para seguir guardando el vídeo en «Mis vídeos». La grabación sigue: al parar, guárdalo con el botón «Guardar».");
+      }
+    });
+  }
+  /* Fin del vídeo (o de una parte): queda en «Mis vídeos». final: el de verdad (aviso y bajada automática) */
+  function vgFin(c, r, dur, final, cortada) {
+    if (!r.vid) return;
+    let id = r.vid,
+      p = c.partes && c.partes[r.mfIdx],
+      nombre = "";
+    try {
+      nombre = p ? camArchivo(r.mfIdx).name : "";
+    } catch (e) {}
+    vgTx("readwrite", (me) => {
+      let g = me.get(id);
+      g.onsuccess = () => g.result && me.put(Object.assign(g.result, { fin: true, dur: dur || g.result.dur, nombre: nombre || g.result.nombre, tipo: c.tipo }));
+    }).then(async () => {
+      let l = await vgMetas(),
+        m = l.find((x) => x.id === id);
+      if (!m || !m.bytes) return;
+      if (p) p.vid = id;
+      if (!final) return;
+      /* Si se cortó la copia (sin espacio), el vídeo entero solo está en memoria: hay que guardarlo con el botón */
+      if (!r.vgMal) c.vgOk = id;
+      /* Plan gratuito: los de más del tope se quedan VG_EXTRA_DIAS días */
+      let mios = l.filter((x) => x.fin && x.bytes && x.uid === m.uid);
+      if (!esPro() && !viendo && mios.length > LIM.vg) {
+        m.extra = Date.now() + VG_EXTRA_DIAS * 864e5;
+        vgTx("readwrite", (me) => {
+          me.put(m);
+        });
+      }
+      vgCuenta();
+      if (cam !== c) return;
+      camBotones();
+      if (r.vgMal) return;
+      let bajado = false;
+      if (vgBajaSola() && c.listo && !c.guardado) {
+        try {
+          let f = camArchivo(r.mfIdx);
+          vgDescarga(f);
+          camMarca(f, true);
+          bajado = true;
+        } catch (e) {}
+      }
+      if (m.extra)
+        return note(
+          `✅ Vídeo guardado en «Mis vídeos»${bajado ? " y en Descargas del móvil" : ""}. Plan gratuito: «Mis vídeos» guarda ${LIM.vg} vídeos; este, por ser de más, se borra de la app en ${VG_EXTRA_DIAS} días. Pásalo a tu galería antes, borra alguno viejo o pásate a Pro (sin límite).`,
+        );
+      if (!esPro() && mios.length === LIM.vg) limAviso(`Has usado <b>${LIM.vg}/${LIM.vg} vídeos</b> de «Mis vídeos» del plan gratuito.`, "vg", () => showInfo("pro"));
+      else if (cortada)
+        note(
+          "La grabación se ha parado sola (el móvil cortó la cámara: una llamada, otra app, un aviso del móvil o la pantalla apagada). ✅ Lo grabado hasta ese momento está guardado en «Mis vídeos»" +
+            (bajado ? " y en Descargas del móvil." : ".") +
+            " Pulsa «Grabar otro trozo» para seguir.",
+        );
+      else
+        note(
+          bajado
+            ? "✅ Vídeo guardado solo: en «Mis vídeos» de la app y en Descargas del móvil (lo ves en la galería)."
+            : "✅ Vídeo guardado solo en «Mis vídeos» (en este móvil, sin subir nada)." + (luzIOS ? " Para tenerlo en Fotos, pulsa «Guardar en Fotos» ahora o cuando quieras desde Inicio › Mis vídeos." : ""),
+          true,
+        );
+    });
+  }
+  function vgDescarga(f) {
+    let u = URL.createObjectURL(f),
+      a = document.createElement("a");
+    a.href = u;
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 120000);
+  }
+  function vgMarca(id) {
+    vgTx("readwrite", (me) => {
+      let g = me.get(id);
+      g.onsuccess = () => g.result && me.put(Object.assign(g.result, { pasado: true }));
+    });
+    let v = vgLista.find((x) => x.id === id);
+    if (v) v.pasado = true;
+  }
+  function vgMetas() {
+    return vgTx("readonly", (me) => {
+      let out = [],
+        g = me.getAll();
+      g.onsuccess = () => out.push(...g.result);
+      return out;
+    }).then((l) => (Array.isArray(l) ? l : []));
+  }
+  function vgBorra(id) {
+    return vgTx("readwrite", (me, tr) => {
+      me.delete(id);
+      let q = tr.index("id").openCursor(IDBKeyRange.only(id));
+      q.onsuccess = () => {
+        let k = q.result;
+        if (k) {
+          k.delete();
+          k.continue();
+        }
+      };
+    });
+  }
+  /* Los vídeos de esta cuenta (con su archivo montado), del más nuevo al más viejo */
+  function vgCarga() {
+    return vgTx("readonly", (me, tr) => {
+      let out = [],
+        g = me.getAll();
+      g.onsuccess = () =>
+        g.result
+          .filter((m) => m.fin && (!m.uid || m.uid === (curUser || "")))
+          .forEach((m) => {
+            let q = tr.index("id").getAll(IDBKeyRange.only(m.id));
+            q.onsuccess = () => {
+              let bs = q.result.map((x) => x.b).filter((b) => b && b.size);
+              if (bs.length) out.push(Object.assign({}, m, { f: new File(bs, m.nombre || "video-" + m.id + (/mp4/.test(m.tipo) ? ".mp4" : ".webm"), { type: String(m.tipo || "video/webm").split(";")[0] }) }));
+            };
+          });
+      return out;
+    }).then((l) => (Array.isArray(l) ? l : []).sort((a, b) => b.t - a.t));
+  }
+  async function vgCuenta() {
+    let l = await vgMetas(),
+      n = l.filter((m) => m.fin && m.bytes && (!m.uid || m.uid === (curUser || ""))).length;
+    if (n !== vgN) {
+      vgN = n;
+      if (state.tab === "inicio" && !cam && !state.live && $("view").querySelector(".ini-acc")) render();
+    }
+    return n;
+  }
+  /* Al abrir la app: lo que se quedó grabando (la app se cerró, se recargó o el móvil se apagó) pasa a «Mis vídeos»
+     y se avisa; lo vacío y lo de más del plan gratis que ya caducó se quita. true si ha sacado el aviso. */
+  async function vgRevisa() {
+    let l = await vgMetas(),
+      vivo = (id) => cam && cam.rec && cam.rec.vid === id,
+      rescatados = [];
+    for (let m of l) {
+      if (vivo(m.id)) continue;
+      if (!m.bytes && Date.now() - m.t > 60000) {
+        vgBorra(m.id);
+        continue;
+      }
+      if (m.extra && esPro()) {
+        m.extra = 0;
+        vgTx("readwrite", (me) => {
+          me.put(m);
+        });
+      }
+      if (m.extra && Date.now() > m.extra) {
+        vgBorra(m.id);
+        continue;
+      }
+      if (!m.fin && m.bytes) {
+        m.fin = true;
+        m.cortado = true;
+        if (!m.nombre) m.nombre = (m.entreno ? "entreno-" : "partido-") + ymd(new Date(m.t)) + "-" + new Date(m.t).toTimeString().slice(0, 5).replace(":", "h") + (/mp4/.test(m.tipo) ? ".mp4" : ".webm");
+        vgTx("readwrite", (me) => {
+          me.put(m);
+        });
+        if (!m.uid || m.uid === (curUser || "")) rescatados.push(m);
+      }
+    }
+    vgCuenta();
+    if (!rescatados.length || !vgPrueba() || cam || !$("info").classList.contains("hidden") || $("tut")) return false;
+    ciOpen(
+      "🎥 Tu vídeo está a salvo",
+      `<p>La última vez la app se cerró ${rescatados.length > 1 ? "grabando " + rescatados.length + " vídeos" : "mientras grababa"} (se apagó la pantalla, una llamada, se quedó sin batería…). <b>Lo grabado hasta ese momento está guardado en «Mis vídeos»</b>, en este móvil.</p><div class="stack"><button type="button" class="primary" data-info="videos">🎥 Ver mis vídeos</button></div>`,
+    );
+    return true;
+  }
+  async function vgPanel() {
+    ciOpen("🎥 Mis vídeos", `<p class="muted">Cargando…</p>`);
+    vgLista = await vgCarga();
+    vgPinta();
+  }
+  function vgPinta() {
+    if ($("infoTitle").textContent !== "🎥 Mis vídeos") return;
+    let l = vgLista,
+      fo = camFotos(),
+      n = l.length,
+      h = `<p>Al <b>parar de grabar</b> (o al cortar el directo), el vídeo <b>se guarda solo aquí</b>, en este móvil, sin tocar nada y sin subirlo a internet. Si la app se cierra grabando, lo grabado hasta entonces también queda aquí.${
+        luzIOS
+          ? " En iPhone y iPad, para tenerlo en <b>Fotos</b> pulsa «Guardar en Fotos» y elige «Guardar vídeo» (el iPhone no deja que una app lo meta en Fotos sin que tú lo pulses)."
+          : " En Android, además, <b>se baja solo a Descargas</b> y lo ves en la galería."
+      }</p>`;
+    if (!luzIOS) h += `<label class="chk"><input type="checkbox" data-vg="auto"${vgAutoOn() ? " checked" : ""}><span>Al parar, bajar también el vídeo a <b>Descargas</b> del móvil (galería)</span></label>`;
+    if (!esPro() && !viendo) h += limUso(Math.min(n, LIM.vg), LIM.vg, "vídeos guardados en «Mis vídeos» (con Pro, sin límite)");
+    h += `<p class="muted" data-vg-esp></p>`;
+    if (!n) h += `<p class="muted">Aún no hay vídeos. Graba desde el <b>Directo</b> (botón de la cámara) o desde un <b>entreno</b>.</p>`;
+    h += l
+      .map((v) => {
+        let d = new Date(v.t),
+          mb = Math.max(1, Math.round(v.f.size / 1048576));
+        return `<div class="vg-v"><p><b>${v.entreno ? "🏃 Entreno" : "⚽ Partido"}</b> · ${esc(d.toLocaleDateString("es-ES", { day: "numeric", month: "long" }))} a las ${esc(d.toTimeString().slice(0, 5))} · ${esc(camHora(v.dur || 0))} · ${mb} MB${v.pasado ? " · <b>✓ En tu móvil</b>" : ""}</p>${v.cortado || v.parcial ? `<p class="muted">${v.parcial ? "Se llenó el espacio: aquí está hasta ese momento." : "La app se cerró grabando: aquí está hasta ese momento."}</p>` : ""}${
+          v.extra ? `<p class="pro-fin">Plan gratuito: este se borra de la app el <b>${esc(fechaLarga(ymd(new Date(v.extra))))}</b>. Pásalo a tu galería antes.</p>` : ""
+        }<div class="btools"><button type="button" class="secondary small" data-vg="ver" data-id="${esc(v.id)}">▶ Ver</button>${
+          fo
+            ? `<button type="button" class="primary small" data-vg="share" data-id="${esc(v.id)}">${ic("image", 18)}Guardar en Fotos</button><button type="button" class="secondary small" data-vg="save" data-id="${esc(v.id)}">Guardar en Archivos</button>`
+            : `<button type="button" class="primary small" data-vg="save" data-id="${esc(v.id)}">${ic("image", 18)}Guardar en el móvil</button>${navigator.canShare ? `<button type="button" class="secondary small" data-vg="share" data-id="${esc(v.id)}">${ic("share", 18)}Compartir</button>` : ""}`
+        }<button type="button" class="danger small" data-vg="del" data-id="${esc(v.id)}">Borrar</button></div><div data-vg-player="${esc(v.id)}"></div></div>`;
+      })
+      .join("");
+    $("infoBody").innerHTML = h;
+    try {
+      if (navigator.storage && navigator.storage.estimate)
+        navigator.storage.estimate().then((e) => {
+          let x = $("infoBody").querySelector("[data-vg-esp]");
+          if (x && e.quota) x.textContent = "Espacio libre para vídeos en este móvil: unos " + Math.max(0, ((e.quota - e.usage) / 1073741824)).toFixed(1).replace(".", ",") + " GB.";
+        }, () => {});
+    } catch (e) {}
+  }
+  document.addEventListener("change", (e) => {
+    let b = e.target.closest('[data-vg="auto"]');
+    if (!b) return;
+    try {
+      localStorage.setItem("mf_vg_auto", b.checked ? "1" : "0");
+    } catch (er) {}
+    note(b.checked ? "Al parar, el vídeo se bajará también a Descargas." : "Al parar, el vídeo se queda solo en «Mis vídeos».", true);
+  });
+  document.addEventListener("click", async (e) => {
+    let b = e.target.closest("[data-vg]");
+    if (!b || b.dataset.vg === "auto") return;
+    let v = vgLista.find((x) => x.id === b.dataset.id);
+    if (!v) return;
+    let k = b.dataset.vg;
+    if (k === "ver") {
+      let box = $("infoBody").querySelector(`[data-vg-player="${CSS.escape(v.id)}"]`);
+      if (!box) return;
+      if (box.firstChild) return (box.innerHTML = "");
+      let u = URL.createObjectURL(v.f);
+      box.innerHTML = `<video class="vg-play" controls playsinline src="${u}"></video>`;
+      return;
+    }
+    if (k === "del") {
+      if (!confirm(v.pasado ? "¿Quitar este vídeo de «Mis vídeos»? Ya lo tienes en tu móvil." : "¿Borrar este vídeo? Aún no lo has guardado en tu galería y no se puede recuperar.")) return;
+      await vgBorra(v.id);
+      vgLista = vgLista.filter((x) => x !== v);
+      vgCuenta();
+      return vgPinta();
+    }
+    if (k === "share" && navigator.canShare && navigator.canShare({ files: [v.f] })) {
+      try {
+        await navigator.share({ files: [v.f], title: v.f.name });
+        vgMarca(v.id);
+        note(luzIOS ? "Si elegiste «Guardar vídeo», ya está en Fotos." : "Hecho.", true);
+        return vgPinta();
+      } catch (er) {
+        if (er && er.name === "AbortError") return;
+      }
+    }
+    vgDescarga(v.f);
+    if (!luzIOS) vgMarca(v.id);
+    vgPinta();
+    note(luzIOS ? "Si Safari pregunta «¿Descargar?», pulsa «Descargar»: queda en Archivos › Descargas (" + v.f.name + ")." : "Vídeo guardado en Descargas del móvil (" + v.f.name + ").", true);
+  });
   document.addEventListener("click", async (e) => {
     if (!cam) return;
     let b = e.target.closest("[data-cam]"),
@@ -17967,7 +18391,7 @@
     }
     if (k === "share") return camComparte(b.dataset.camI === undefined ? undefined : +b.dataset.camI);
     if (k === "again") {
-      if (!cam.guardado && !confirm(cam.enArchivos ? "¿Ya ves el vídeo en la app Archivos › Descargas? Si no lo has descargado, se pierde. ¿Seguir?" : "Aún no has guardado este vídeo. Si sigues, se pierde. ¿Seguir?")) return;
+      if (!cam.guardado && !cam.vgOk && !confirm(cam.enArchivos ? "¿Ya ves el vídeo en la app Archivos › Descargas? Si no lo has descargado, se pierde. ¿Seguir?" : "Aún no has guardado este vídeo. Si sigues, se pierde. ¿Seguir?")) return;
       cam.listo = null;
       cam.enArchivos = false;
       return camBotones();
@@ -18004,7 +18428,7 @@
     }
   });
   window.addEventListener("beforeunload", (e) => {
-    if (cam && (cam.rec || cam.emite || (cam.listo && !cam.guardado))) {
+    if (cam && (cam.rec || cam.emite || (cam.listo && !cam.guardado && !cam.vgOk))) {
       e.preventDefault();
       e.returnValue = "";
     }
