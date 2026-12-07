@@ -51,7 +51,7 @@ with sync_playwright() as p:
     tt=pg.locator('.ini-temp').inner_text()
     check('temporada: 2 V, 1 E, 1 D, 50% de victorias','50%' in tt and '6-4' in tt.replace('\n',''),tt.replace('\n',' '))
     check('dock con 6 secciones (Inicio + Entrenos)',pg.evaluate("document.querySelector('.dock').classList.contains('d6')"))
-    check('8 accesos rápidos',pg.locator('.ini-t').count()==8)
+    check('9 accesos rápidos (v11.102: +Mis vídeos)',pg.locator('.ini-t').count()==9)
     tp=pg.locator('.ini-best').inner_text()
     check('los mejores: máximo goleador Pablo (4 goles)','Pablo' in tp and '4 goles' in tp.replace('\n',' '),tp.replace('\n',' '))
     tr=pg.locator('.ini-tr').inner_text()

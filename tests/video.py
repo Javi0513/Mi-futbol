@@ -66,7 +66,7 @@ with sync_playwright() as p:
     pg.click('[data-cam=flip]');pg.wait_for_timeout(800)
     check('girar la cámara no corta la grabación',pg.locator('[data-cam=stop]').count()==1)
     pg.click('[data-cam=stop]');pg.wait_for_selector('.cam-fin')
-    check('al parar el vídeo queda listo para guardar',pg.locator('[data-cam=save]').count()==1,pg.locator('.cam-fin p').inner_text())
+    check('al parar el vídeo queda listo para guardar',pg.locator('[data-cam=save]').count()==1,pg.locator('.cam-fin p').first.inner_text())
     with pg.expect_download() as dl:pg.click('[data-cam=save]')
     d=dl.value;f=d.path();sz=os.path.getsize(f)
     check('se descarga al móvil con nombre del partido',re.match(r'partido-mi-equipo-los-pinos-2026-10-18-\d\dh\d\d\.(mp4|webm)$',d.suggested_filename) and sz>20000,f'{d.suggested_filename} {sz}')
