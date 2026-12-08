@@ -8258,10 +8258,17 @@ label.imp-file input {
 }
 .message.lim-av {
   border-color: var(--draw);
+  font-size: 14px;
+}
+.message.lim-av .lim-ok {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 2px;
 }
 .lim-av-ver {
   pointer-events: auto;
-  padding: 8px 14px;
+  flex: none;
+  padding: 7px 12px;
   border-radius: 10px;
   border: 0;
   background: var(--lime);

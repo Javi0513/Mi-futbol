@@ -59,6 +59,7 @@ with sync_playwright() as p:
     check('y las de la v11.45 (campo desde la federación)',all(tiene(body,x) for x in de('11.45')))
     check('y las de la v11.48 (si te llaman no se corta nada)',all(w in body for w in ('Si te llaman, no se corta nada','Cámara o sonido en pausa','No molestar')))
     check('y las de la v11.49 (mapa de calor después del partido)',all(w in body for w in ('Mapa de calor también después del partido','Dónde fue cada acción','2 partidos al mes')))
+    check('v11.103: el aviso del tope ya no tapa botones',all(w in body for w in ('El aviso del tope del plan gratuito ya no estorba','se va solo a los 8 segundos')))
     check('v11.101: asistencia a entrenos en PDF para las familias',all(w in body for w in ('Asistencia a entrenos en PDF para las familias','sin minutos ni goles','PDF para las familias','3 PDF de asistencia')) and pg.locator('#infoBody [data-ftut=asistencia]').count()>=1)
     check('v11.100: un solo vídeo al parar',all(w in body for w in ('Un solo vídeo','único vídeo','Guardar en el móvil')))
     check('v11.99: al parar la grabación siempre sale para guardar el vídeo',all(w in body for w in ('siempre puedes guardar el vídeo','Preparando el vídeo','Guardar en Fotos','también lo graba en tu móvil','sin avisar')))
