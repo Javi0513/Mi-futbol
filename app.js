@@ -12192,7 +12192,7 @@
         "«Tiro del rival» cuenta sus tiros. Si te equivocas, «↶ Deshacer» quita lo último que apuntaste. Debajo tienes el resumen del partido: robos, pérdidas, tiros y faltas de los dos equipos.",
         "Con «Compartir enlace» mandas un enlace para que la familia siga el partido sin tener cuenta: ve el marcador, el minuto, los goles, los cambios, las tarjetas y las faltas acumuladas. Las estadísticas de cada jugador solo las ves tú. Con «Desactivar enlace» deja de funcionar.",
         "<b>Cámara externa (YouTube, Veo, XbotGo…)</b>: si grabas el partido con otra cámara (por ejemplo un soporte <b>XbotGo</b> con su app, que usa la cámara del móvil, o una <b>Veo</b>), emítelo a <b>YouTube</b> (mejor en «Oculto», para que solo lo vea quien tenga el enlace) y copia el enlace del directo de YouTube («Compartir › Copiar enlace»). En el Directo, en <b>«📺 Cámara externa»</b>, pégalo y pulsa <b>«Poner el vídeo»</b>. Quien abra el enlace del directo ve ese vídeo de YouTube <b>justo debajo del marcador</b>, que se queda arriba al bajar. Tú (o el anotador) sigues llevando el marcador, los goles y las estadísticas en esta app. Otros enlaces, como el de Veo, salen como un botón «▶ Ver el vídeo». Con «Cambiar el enlace» o «Quitar el vídeo» lo cambias cuando quieras. El vídeo de YouTube va unos segundos por detrás del marcador. Plan gratuito: <b>2 partidos o entrenos al mes</b> (cada uno cuenta una vez); con Pro, ilimitado.",
-        "«Cámara: grabar el partido» graba vídeo con el marcador y el minuto dentro. Pon el móvil en horizontal. El vídeo se guarda solo en tu móvil. Grabar es gratis.",
+        "«Cámara: grabar el partido» graba vídeo con el marcador y el minuto dentro. Pon el móvil en horizontal: el vídeo se graba siempre apaisado y del mismo tamaño de principio a fin, así que aunque gires el móvil mientras grabas nunca sale estirado (con el móvil de pie, la imagen va en el centro con bandas negras y la app te avisa de que lo pongas en horizontal). Con «⛶ Pantalla completa» se esconden los botones y la cámara ocupa toda la pantalla; «☰ Botones» los vuelve a sacar. El vídeo se guarda solo en tu móvil. Grabar es gratis.",
         "«Emitir» envía el vídeo en vivo a quien tenga el enlace del directo (plan Pro). Puedes emitir y grabar a la vez.",
         "El vídeo en vivo lo pueden ver hasta <b>25 personas a la vez</b> en cada partido. Si ya hay 25, los demás siguen viendo el marcador y los goles, y el vídeo les entra solo en cuanto alguien lo deja de ver. El marcador no tiene límite.",
         "Consejo: para y guarda en el descanso, así los archivos son más pequeños.",
@@ -12236,7 +12236,7 @@
         "Si falta alguien en la lista, pulsa «Añadir jugador» y escribe su nombre: queda en tu plantilla.",
         "Puedes apuntar la hora y <b>qué vais a trabajar</b> (por ejemplo, «juego de 4, defensa con cambio, activación»). Cada día del calendario sale de un color según la asistencia.",
         "<b>Enviar el entreno a los jugadores</b>: prepara el entreno antes (qué vais a trabajar, los ejercicios con su explicación y el circuito) y pulsa «Enviar el entreno a los jugadores». Te sale el mensaje escrito para mandarlo por WhatsApp al grupo, así llegan sabiendo lo que se va a hacer y pierdes menos tiempo explicando. Gratis: 3 envíos al mes; con Pro, ilimitados.",
-        "<b>Grabar el entreno</b>: toca un día y pulsa «Grabar el entreno». Se abre la cámara; pulsa «● Grabar» y luego «Parar». Con «Guardar en el móvil» o «Compartir / Guardar en galería» el vídeo se queda en tu móvil (no se sube a internet). El vídeo lleva el nombre del equipo y la fecha. Grabar es gratis. Mientras la cámara está abierta la pantalla no se apaga; si grabas mucho rato, conecta el móvil al cargador. Si te llaman mientras grabas, la grabación sigue y la cámara vuelve sola al colgar.",
+        "<b>Grabar el entreno</b>: toca un día y pulsa «Grabar el entreno». Se abre la cámara; pon el móvil en horizontal, pulsa «● Grabar» y luego «Parar». Con «⛶ Pantalla completa» ves la cámara en grande, sin botones («☰ Botones» los vuelve a sacar). El vídeo sale siempre apaisado y sin deformarse, aunque gires el móvil mientras grabas. Con «Guardar en el móvil» o «Compartir / Guardar en galería» el vídeo se queda en tu móvil (no se sube a internet). El vídeo lleva el nombre del equipo y la fecha. Grabar es gratis. Mientras la cámara está abierta la pantalla no se apaga; si grabas mucho rato, conecta el móvil al cargador. Si te llaman mientras grabas, la grabación sigue y la cámara vuelve sola al colgar.",
         "<b>🎯 Seguir la jugada en el entreno</b>: con la cámara abierta («Grabar el entreno» o «📡 Emitir en directo»), toca «🎯 Seguir la jugada» y la imagen se acerca sola a donde están jugando, por ejemplo en un partidillo. Cuenta para los 2 partidos o entrenos al mes del plan gratuito; con Pro, ilimitado.",
         "<b>Emitir el entreno en directo</b>: toca un día y pulsa «📡 Emitir en directo». Se abre la cámara. Pulsa «Enviar el enlace» para mandarlo por WhatsApp a las familias, al cuerpo técnico o al coordinador, y «📡 Emitir en directo» cuando vayas a empezar: lo ven en vivo desde el enlace, sin cuenta. Arriba ves cuántas personas lo están viendo; con «Cortar» paras la emisión. Puedes emitir y grabar a la vez. El enlace es el mismo todo el día. Plan gratuito: 2 entrenos en directo al mes (emitir varias veces el mismo día cuenta como uno); con Pro, ilimitados. Hasta 25 personas a la vez pueden ver el vídeo.",
         "<b>Cámara externa en el entreno</b>: si emites el entreno con otra cámara a YouTube (por ejemplo con XbotGo), pulsa <b>«📺 Cámara externa»</b>, pega el enlace de YouTube y pulsa «Poner el vídeo». Quien abra el enlace del entreno de hoy (el mismo de «📡 Emitir en directo») lo ve ahí. Con «Enviar el enlace» lo mandas por WhatsApp. Cuenta para los 2 partidos o entrenos al mes con cámara externa del plan gratuito; con Pro, ilimitado.",
@@ -16908,29 +16908,58 @@
       /* v11.50: si el móvil está en horizontal con la rotación bloqueada, la cámara da la imagen de lado:
          se endereza aquí, así la familia y la grabación la ven bien */
       let r = camRot(c),
-        w = r % 180 ? h0 : w0,
-        h = r % 180 ? w0 : h0;
+        iw = r % 180 ? h0 : w0,
+        ih = r % 180 ? w0 : h0,
+        /* v11.105: el vídeo sale siempre en horizontal y con el mismo tamaño de principio a fin. Un entrenador
+           empezó a grabar el entreno con el móvil de pie y lo giró: la imagen cambiaba de forma a mitad de la
+           grabación y el iPhone la metía estirada en el tamaño del principio (todo alargado, el rótulo
+           apretado). Ahora el lienzo es siempre apaisado y, mientras graba, no cambia nunca de tamaño: si el
+           móvil está de pie, la imagen va en el centro con bandas negras a los lados, sin deformarse. */
+        w = Math.max(w0, h0),
+        h = Math.min(w0, h0);
+      if (c.rec && c.cvFijo) {
+        w = cv.width;
+        h = cv.height;
+      }
       if (cv.width !== w || cv.height !== h) {
         cv.width = w;
         cv.height = h;
       }
+      c.cvFijo = true;
       let g = c.ctx,
-        x = liveRows[c.id];
+        x = liveRows[c.id],
+        k = Math.min(w / iw, h / ih),
+        ox = (w - iw * k) / 2,
+        oy = (h - ih * k) / 2;
       /* v11.59: con «Seguir la jugada» se dibuja solo el trozo del campo donde está la jugada, ampliado */
       if (c.sg) {
-        sgMira(c, w, h, r, w0, h0);
-        if (c.sg) sgMueve(c, w, h);
+        sgMira(c, iw, ih, r, w0, h0);
+        if (c.sg) sgMueve(c, iw, ih);
       }
       let S = c.sg;
+      if (ox > 0.5 || oy > 0.5) {
+        g.fillStyle = "#000";
+        g.fillRect(0, 0, w, h);
+      }
+      g.save();
+      g.translate(ox, oy);
+      g.scale(k, k);
       if (S && S.z > 1.001) {
-        g.save();
-        g.translate(w / 2, h / 2);
+        g.beginPath();
+        g.rect(0, 0, iw, ih);
+        g.clip();
+        g.translate(iw / 2, ih / 2);
         g.scale(S.z, S.z);
         g.translate(-S.x, -S.y);
       }
-      camDibuja(g, v, w, h, r, w0, h0);
-      if (S && S.z > 1.001) g.restore();
+      camDibuja(g, v, iw, ih, r, w0, h0);
+      g.restore();
       camVista(c, r);
+      let pie = ih > iw * 1.05;
+      if (pie !== !!c.dePie) {
+        c.dePie = pie;
+        if (!c.listo) camBotones();
+      }
       if (x && !c.tr) {
         /* Marcador arriba a la izquierda, a escala del vídeo */
         let u = Math.min(w, h) / 360,
@@ -16992,8 +17021,7 @@
     }
     if (document.hidden || camSinImagen(c)) camCartel(c);
     if (c.rec) {
-      let n = c.box.querySelector("[data-camt]");
-      if (n) n.textContent = (c.pausaDesde ? "⏸ " : "● ") + camHora(camT(c));
+      c.box.querySelectorAll("[data-camt],[data-camt2]").forEach((n) => (n.textContent = (c.pausaDesde ? "⏸ " : "● ") + camHora(camT(c))));
     }
     /* requestAnimationFrame se para con la pantalla apagada; el temporizador sigue grabando */
     c.raf = setTimeout(camPinta, 1000 / 30);
@@ -17059,17 +17087,20 @@
         vd = xt && (c.emite || c.tr.live) ? viendoHtml(xt.id) : "";
       c.box.querySelector(".cam-ui").innerHTML = c.listo
         ? `<div class="cam-fin">${camFinHtml(c)}<button class="secondary" data-cam="again">Grabar otro trozo</button>${c.emite ? emt : ""}<button class="danger" data-cam="close">Cerrar</button></div>`
-        : `${av}${vd}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row">${emt}${lnk}</div><div class="cam-row">${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}</div>${c.rec ? "" : c.emite ? camSoloEmite : '<p class="cam-tip">Grabar el entreno: el vídeo se guarda solo en tu móvil, no se sube a internet. «📡 Emitir en directo» hace que quien tenga el enlace (la familia, el cuerpo técnico o el coordinador) vea el entreno en vivo, sin cuenta; puedes emitir y grabar a la vez. Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». Consejo: graba cada ejercicio por separado, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); si vas a grabar mucho rato, conecta el móvil al cargador y no lo dejes al sol.</p>'}`;
+        : `${av}${vd}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row">${emt}${lnk}</div><div class="cam-row">${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}<button class="secondary small" data-cam="grande" aria-label="Ver la cámara a pantalla completa">⛶ Pantalla completa</button></div>${c.dePie ? camDePie : ""}${c.rec ? "" : c.emite ? camSoloEmite : '<p class="cam-tip">Grabar el entreno: el vídeo se guarda solo en tu móvil, no se sube a internet. «📡 Emitir en directo» hace que quien tenga el enlace (la familia, el cuerpo técnico o el coordinador) vea el entreno en vivo, sin cuenta; puedes emitir y grabar a la vez. Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». Consejo: graba cada ejercicio por separado, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); si vas a grabar mucho rato, conecta el móvil al cargador y no lo dejes al sol.</p>'}`;
       luzAviso();
       return;
     }
     c.box.querySelector(".cam-ui").innerHTML = c.listo
       ? `<div class="cam-fin">${camFinHtml(c)}<button class="secondary" data-cam="again">Grabar otro trozo</button>${c.emite ? em : ""}<button class="danger" data-cam="close">Cerrar</button></div>`
-      : `${av}${liveRows[c.id] ? viendoHtml(liveRows[c.id].id) : ""}${pick}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row"><button class="cam-g" data-cam="gf">+ Gol nuestro</button><button class="cam-g" data-cam="gc">+ Gol rival</button></div><div class="cam-row">${em}${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}</div>${c.rec ? "" : c.emite ? camSoloEmite : '<p class="cam-tip">Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». El marcador y el minuto se graban dentro del vídeo. «🎯 Seguir la jugada» acerca la imagen sola a donde están el balón y los jugadores (pon el móvil quieto viendo todo el campo). «Emitir» hace que quien tenga el enlace del directo vea el vídeo en vivo; puedes emitir y grabar a la vez. Consejo: para y guarda en el descanso, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); para un partido entero, conecta el móvil a una batería externa y no lo dejes al sol.</p>'}`;
+      : `${av}${liveRows[c.id] ? viendoHtml(liveRows[c.id].id) : ""}${pick}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row"><button class="cam-g" data-cam="gf">+ Gol nuestro</button><button class="cam-g" data-cam="gc">+ Gol rival</button></div><div class="cam-row">${em}${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}<button class="secondary small" data-cam="grande" aria-label="Ver la cámara a pantalla completa">⛶ Pantalla completa</button></div>${c.dePie ? camDePie : ""}${c.rec ? "" : c.emite ? camSoloEmite : '<p class="cam-tip">Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». El marcador y el minuto se graban dentro del vídeo. «🎯 Seguir la jugada» acerca la imagen sola a donde están el balón y los jugadores (pon el móvil quieto viendo todo el campo). «Emitir» hace que quien tenga el enlace del directo vea el vídeo en vivo; puedes emitir y grabar a la vez. Consejo: para y guarda en el descanso, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); para un partido entero, conecta el móvil a una batería externa y no lo dejes al sol.</p>'}`;
     luzAviso();
   }
   /* v11.99: emitir no guarda nada en el móvil; se avisa para que pulsen «● Grabar» si quieren el vídeo */
-  const camSoloEmite =
+  /* v11.105: aviso con el móvil de pie (el vídeo va siempre apaisado) */
+  const camDePie =
+    '<p class="cam-aviso" data-cam-depie>📱 <b>Pon el móvil en horizontal.</b> El vídeo se graba siempre apaisado; con el móvil de pie la imagen sale pequeña en el centro, con bandas negras a los lados.</p>',
+    camSoloEmite =
     '<p class="cam-tip" data-cam-soloemite>📡 Estás emitiendo, pero <b>no se está grabando</b>: el directo no se guarda en tu móvil. Si quieres tener el vídeo, pulsa «● Grabar» (puedes emitir y grabar a la vez).</p>';
   /* v11.53: «⏸ Pausar» / «▶ Reanudar» la grabación (en el móvil que graba o desde el anotador) */
   const camT = (c) => Date.now() - c.t0 - (c.pausaMs || 0) - (c.pausaDesde ? Date.now() - c.pausaDesde : 0),
@@ -17408,7 +17439,7 @@
     }
     let box = document.createElement("div");
     box.className = "cam";
-    box.innerHTML = '<div class="cam-vw"><canvas class="cam-cv" aria-label="Vista de la cámara con el marcador"></canvas></div><div class="cam-ui"></div>';
+    box.innerHTML = '<div class="cam-vw"><canvas class="cam-cv" aria-label="Vista de la cámara con el marcador"></canvas><button type="button" class="cam-sal" data-cam="botones" aria-label="Mostrar los botones de la cámara"><span data-camt2></span> ☰ Botones</button></div><div class="cam-ui"></div>';
     let v = document.createElement("video");
     v.muted = true;
     v.playsInline = true;
@@ -17477,6 +17508,31 @@
     if (cam.ac) cam.ac.close().catch(() => {});
     luzQuita("cam");
   }
+  /* v11.105 «⛶ Pantalla completa»: un entrenador no conseguía ver la cámara del entreno en grande. Se esconden
+     los botones y la imagen ocupa toda la pantalla (en Android y iPad, además, pantalla completa del sistema;
+     el iPhone no la deja fuera de los vídeos, pero la cámara ya ocupa toda la pantalla). «☰ Botones» los
+     vuelve a sacar. Grabar o emitir siguen igual. */
+  function camGrande(c, si) {
+    if (!c) return;
+    c.box.classList.toggle("cam-grande", !!si);
+    let fe = document.fullscreenElement || document.webkitFullscreenElement;
+    try {
+      if (si && !fe) {
+        let f = c.box.requestFullscreen || c.box.webkitRequestFullscreen;
+        if (f) {
+          let p = f.call(c.box);
+          if (p && p.catch) p.catch(() => {});
+        }
+      } else if (!si && fe) {
+        let x = document.exitFullscreen || document.webkitExitFullscreen;
+        if (x) {
+          let p = x.call(document);
+          if (p && p.catch) p.catch(() => {});
+        }
+      }
+    } catch (e) {}
+    if (si) note("Pantalla completa. Para volver a ver los botones, toca «☰ Botones».", true);
+  }
   function camCierra() {
     if (!cam) return;
     if (cam.rec && !confirm("Se está grabando. Si cierras, se pierde lo grabado. ¿Cerrar?")) return;
@@ -17496,6 +17552,7 @@
       } catch (e) {}
     }
     camSuelta();
+    if (cam.box.classList.contains("cam-grande")) camGrande(cam, false);
     cam.box.remove();
     document.body.classList.remove("cam-on");
     cam = null;
@@ -18471,6 +18528,7 @@
     let k = b.dataset.cam,
       m = state.matches.find((z) => z.id === cam.id);
     if (k === "close") return camCierra();
+    if (k === "grande" || k === "botones") return camGrande(cam, k === "grande");
     if (k === "rec" || k === "emit" || k === "giro") camPideSensor();
     if (k === "giro") {
       cam.giro = CAM_GIROS[(CAM_GIROS.indexOf(cam.giro) + 1) % CAM_GIROS.length];
