@@ -3,7 +3,7 @@
      si no hay conexión, usa la copia guardada (la app abre sin internet).
    - Letras, iconos y librería: primero la copia guardada (no cambian).
    - Las llamadas a Supabase NO se tocan nunca. */
-const VERSION = "11.103";
+const VERSION = "11.104";
 const CACHE = "jv32-" + VERSION;
 const SHELL = [
   "./",
@@ -13,6 +13,7 @@ const SHELL = [
   "app.js",
   "estrategias-fs.js",
   "abp.js",
+  "ejercicios-bib.js",
   "config.js",
   "version.json",
   "supabase.js",

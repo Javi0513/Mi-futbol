@@ -8379,3 +8379,62 @@ body.presenting .papelera {
   border-radius: 10px;
   background: #000;
 }
+/* v11.104 Biblioteca de ejercicios con balón y sesiones ya hechas */
+.ejb-abre {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  text-align: left;
+}
+.ejb-abre small {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  opacity: 0.85;
+}
+.ejb-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.ejb-chip {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: var(--s2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+.ejb-chip.on {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #06210f;
+  font-weight: 700;
+}
+.ejb-it .ejb-l {
+  margin-top: 4px;
+  line-height: 1.35;
+}
+.ejb-top,
+.ejb-pro {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.ejb-top {
+  background: #2be36a;
+  color: #06210f;
+}
+.ejb-pro {
+  background: #facc15;
+  color: #2a2000;
+}
+.ejb-nota {
+  font-size: 13px;
+}

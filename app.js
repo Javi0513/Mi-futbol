@@ -4526,7 +4526,55 @@
             ).join("")}</div><h3 class="ci-h3">O escribe uno nuevo</h3>`
           : "",
       chk = state.egOk ? `<label class="ci-chk"><input type="checkbox" data-ejg${ejEd.guardar ? " checked" : ""}> Guardar también en «Mis ejercicios» para reutilizarlo</label>` : "";
-    return `${mis}${mis ? "" : "<p>Un ejercicio suelto, sin circuito: un rondo, un partidillo, una finalización… Pon lo que quieras con su tiempo.</p>"}<label class="ci-l">Nombre<input data-ejf="n" maxlength="60" placeholder="Ej.: Rondo 4 contra 2" value="${esc(s.n)}" autocomplete="off"></label><label class="ci-l">Cómo se hace (opcional)<textarea data-ejf="d" maxlength="300" rows="3" placeholder="Explícalo en pocas palabras">${esc(s.d)}</textarea></label><div class="ci-tl"><span>Tiempo</span><span class="ci-mmss"><input ${at("m")} aria-label="Minutos del ejercicio" value="${m}"><i>min</i><input ${at("s")} aria-label="Segundos del ejercicio" value="${sg}"><i>s</i></span></div><p class="muted ci-ayt">Escribe los minutos y segundos que quieras, sin límite.</p>${faseChips(s.f, "ejfa")}${chk}<div class="stack"><button type="button" class="primary" data-ej="ok">${ejEd.i === null ? "Añadir al entreno" : "Guardar"}</button></div>`;
+    let bib = ejEd.i === null && ejbOk() ? `<button type="button" class="primary ejb-abre" data-ej="bib">📚 Biblioteca de ejercicios y sesiones ya hechas <small>${ejbLista().length} ejercicios · ${ejbSes().length} sesiones de tu modalidad</small></button>` : "";
+    return `${bib}${mis}${mis ? "" : "<p>Un ejercicio suelto, sin circuito: un rondo, un partidillo, una finalización… Pon lo que quieras con su tiempo.</p>"}<label class="ci-l">Nombre<input data-ejf="n" maxlength="60" placeholder="Ej.: Rondo 4 contra 2" value="${esc(s.n)}" autocomplete="off"></label><label class="ci-l">Cómo se hace (opcional)<textarea data-ejf="d" maxlength="300" rows="3" placeholder="Explícalo en pocas palabras">${esc(s.d)}</textarea></label><div class="ci-tl"><span>Tiempo</span><span class="ci-mmss"><input ${at("m")} aria-label="Minutos del ejercicio" value="${m}"><i>min</i><input ${at("s")} aria-label="Segundos del ejercicio" value="${sg}"><i>s</i></span></div><p class="muted ci-ayt">Escribe los minutos y segundos que quieras, sin límite.</p>${faseChips(s.f, "ejfa")}${chk}<div class="stack"><button type="button" class="primary" data-ej="ok">${ejEd.i === null ? "Añadir al entreno" : "Guardar"}</button></div>`;
+  }
+  /* --- Biblioteca de ejercicios con balón y sesiones ya hechas (v11.104, ejercicios-bib.js) ---
+     Rondos, pases, regate, finalización, defensa, transiciones, partidillos y porteros, por modalidad.
+     Tocas uno y se pone en el entreno como un ejercicio suelto (cuenta para los LIM.ej por entreno).
+     Plan gratuito: los TOP y la sesión de iniciación; Pro: todos y todas las sesiones. */
+  const EJB = () => window.MF_EJB || { cats: [], list: [], ses: [] };
+  const ejbOk = () => !!window.MF_EJB && state.ejOk;
+  const ejbM = (m) => m === "*" || (m === "fs" ? state.mode === "fs" : m === "c" ? state.mode !== "fs" : true);
+  const ejbLista = () => EJB().list.filter((e) => ejbM(e.m));
+  const ejbSes = () => EJB().ses.filter((e) => ejbM(e.m));
+  const ejbLibre = (e) => esPro() || !!e.top;
+  const ejbEj = (id) => EJB().list.find((e) => e.id === id);
+  const ejbDato = (e) => ({ n: e.n, d: e.d, t: e.t, ...(FASE[e.f] ? { f: e.f } : {}) });
+  let ejbCat = "ses";
+  function ejbHtml() {
+    let L = ejbLista(),
+      cats = [["ses", "Sesiones ya hechas", "📋"]].concat(EJB().cats.filter((c) => L.some((e) => e.cat === c[0]))),
+      pro = (x) => (x.top ? `<i class="ejb-top">TOP</i>` : esPro() ? "" : `<i class="ejb-pro">Pro</i>`),
+      chips = `<div class="ejb-cats">${cats.map((c) => `<button type="button" class="ejb-chip${c[0] === ejbCat ? " on" : ""}" aria-pressed="${c[0] === ejbCat}" data-ej="bibcat" data-c="${c[0]}">${c[2]} ${esc(c[1])}</button>`).join("")}</div>`,
+      cuerpo;
+    if (ejbCat === "ses")
+      cuerpo = `<p class="muted">Un entreno completo de una vez: tócala y se ponen todos sus ejercicios en orden, con su tiempo.</p>${ejbSes()
+        .map((x) => {
+          let es = x.ej.map(ejbEj).filter(Boolean),
+            min = Math.round(es.reduce((a, e) => a + e.t, 0) / 60);
+          return `<button type="button" class="ci-opt ejb-it" data-ej="bibses" data-b="${x.id}"><b>${esc(x.n)} ${pro(x)}</b><small>${es.length} ejercicios · unos ${min} min · ${esc(x.d)}</small><small class="ejb-l">${es.map((e) => esc(e.n)).join(" → ")}</small></button>`;
+        })
+        .join("")}`;
+    else
+      cuerpo = L.filter((e) => e.cat === ejbCat)
+        .map((e) => `<button type="button" class="ci-opt ejb-it" data-ej="bibusar" data-b="${e.id}"><b>${esc(e.n)} ${pro(e)}</b><small>⏱ ${ciSeg(e.t)}${e.f ? " · " + FASE[e.f][2] : ""}${e.m === "fs" ? " · Sala" : ""}</small><small class="ejb-l">${esc(e.d)}</small></button>`)
+        .join("");
+    let nota = esPro() ? "" : `<p class="muted ejb-nota">Plan gratuito: los ${L.filter((e) => e.top).length} marcados <b>TOP</b> y la sesión de iniciación, hasta ${LIM.ej} ejercicios por entreno. Con <b>Pro</b>, los ${L.length} ejercicios y todas las sesiones, sin límite.</p>`;
+    return `<p>Toca un ejercicio y se pone en este entreno. Luego puedes cambiarle el tiempo o la explicación con «Editar».</p>${chips}${nota}<div class="eg-list ejb-list">${cuerpo}</div><div class="stack"><button type="button" class="secondary" data-ej="bibvolver">← Escribir uno a mi manera</button></div>`;
+  }
+  function ejbPro(x) {
+    return proLimite(`«${esc(x.n)}» es del plan Pro. En el plan gratuito tienes los ejercicios marcados <b>TOP</b> y la sesión de iniciación. Con el plan Pro, la biblioteca entera (${ejbLista().length} ejercicios) y todas las sesiones ya hechas.`);
+  }
+  async function ejbPon(tr, lista) {
+    let L = ejDe(tr.ejercicios);
+    if (L.length + lista.length > ejMax()) return ejLleno();
+    lista.forEach((e) => L.push(ejbDato(e)));
+    await trSave(tr, { ejercicios: L });
+    $("info").classList.add("hidden");
+    ejEd = null;
+    render();
+    note(lista.length === 1 ? "Añadido: " + lista[0].n + "." : `Añadidos ${lista.length} ejercicios al entreno.`, true);
   }
   async function ejAct(b) {
     let k = b.dataset.ej,
@@ -4568,6 +4616,25 @@
       ciOpen(ejEd.i === null ? "Añadir ejercicio" : "Editar ejercicio", ejEditorHtml());
       $("infoBody").scrollTop = y;
       return;
+    }
+    if (k === "bib" && ejEd) {
+      ejLeeForm();
+      ciOpen("Biblioteca de ejercicios", ejbHtml());
+      $("infoBody").scrollTop = 0;
+      return;
+    }
+    if (k === "bibcat" && ejEd) {
+      ejbCat = b.dataset.c;
+      ciOpen("Biblioteca de ejercicios", ejbHtml());
+      return;
+    }
+    if (k === "bibvolver" && ejEd) return ciOpen("Añadir ejercicio", ejEditorHtml());
+    if ((k === "bibusar" || k === "bibses") && ejEd) {
+      let tr = state.trainings.find((x) => x.id === ejEd.id),
+        x = k === "bibusar" ? ejbEj(b.dataset.b) : EJB().ses.find((y) => y.id === b.dataset.b);
+      if (!tr || !x) return;
+      if (!ejbLibre(x)) return ejbPro(x);
+      return ejbPon(tr, k === "bibusar" ? [x] : x.ej.map(ejbEj).filter(Boolean));
     }
     if (k === "usar" && ejEd) {
       let g = state.ejGuard.find((x) => x.id === b.dataset.gid),
@@ -4707,7 +4774,7 @@
   function proLimite(txt, uso) {
     ciOpen(
       "Plan Pro",
-      `${uso || ""}<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la asistencia a entrenos en PDF para las familias, «Mis vídeos» sin límite, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`,
+      `${uso || ""}<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la asistencia a entrenos en PDF para las familias, «Mis vídeos» sin límite, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, la biblioteca de ejercicios con balón y las sesiones ya hechas, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`,
     );
     $("infoBody").scrollTop = 0;
     return false;
@@ -12200,6 +12267,8 @@
       p: [
         "Para ejercicios que no son de ningún circuito: un rondo, un partidillo, una finalización, un trabajo táctico…",
         "En la pestaña <b>Entrenos</b>, toca un día con entrenamiento y pulsa <b>«Añadir ejercicio»</b> (está debajo de «Añadir circuito de fuerza o coordinación»).",
+        "<b>📚 Biblioteca de ejercicios y sesiones ya hechas</b>: al pulsar «Añadir ejercicio», arriba tienes el botón verde. Hay 63 ejercicios con balón explicados (organización, cómo se hace y la clave), por tipos: calentamiento con balón, rondos y posesión, pase y control, conducción y regate, finalización, defensa, transiciones y táctica, juegos reducidos y partidillos, y porteros. Solo te salen los de tu modalidad (fútbol 7, fútbol 11 o sala). Toca uno y se pone en el entreno con su tiempo y su fase; luego lo cambias con «Editar».",
+        "<b>Sesiones ya hechas</b>: en la biblioteca, «📋 Sesiones ya hechas» trae entrenos completos (iniciación, posesión, finalización, defensa, transiciones, salida de balón, día antes del partido y, en sala, ataque posicional y defensa con portero jugador). Tócala y se ponen todos sus ejercicios en orden. Plan gratuito: los ejercicios marcados <b>TOP</b> y la sesión de iniciación; con el plan Pro, todos los ejercicios y todas las sesiones.",
         "Escribe el <b>nombre</b>, cómo se hace (opcional) y su <b>tiempo</b> en minutos y segundos, el que tú quieras, sin límite. La app te dice cuánto suman todos.",
         "Con <b>▶</b> sale el cronómetro grande de ese ejercicio, el mismo de los circuitos: pita al empezar y en los 3 últimos segundos.",
         "<b>Fase del juego</b> (opcional): al añadir o editar un ejercicio, marca de qué fase es: <b>Ataque</b> (ataque organizado o contraataque), <b>Defensa</b> (defensa organizada o reorganización defensiva) o <b>ABP</b> (acciones a balón parado). Toca otra vez para quitarla. Sale en el ejercicio y en el mensaje del entreno.",
@@ -12278,8 +12347,8 @@
       t: "Plan gratuito y plan Pro",
       p: [
         "El plan gratuito tiene un límite de jugadores, partidos y entrenamientos en cada modalidad y un equipo por modalidad. En «Mi cuenta» ves cuánto llevas. Jugadores: <b>10 en fútbol 7</b>, <b>10 en fútbol sala</b> y <b>16 en fútbol 11</b>. Si ya tenías más antes de este cambio, no se borra ninguno: los sigues viendo y usando, pero para añadir otro necesitas el plan Pro.",
-        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>4 avisos al móvil</b> al mes a tus jugadores y familias, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, <b>1 informe de temporada en PDF al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, y los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
-        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, avisos al móvil a jugadores y familias (también el recordatorio de la tarde antes) y para ti, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, informes de temporada en PDF, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, y los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad.",
+        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>4 avisos al móvil</b> al mes a tus jugadores y familias, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, <b>1 informe de temporada en PDF al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad, y de la <b>biblioteca de ejercicios con balón</b> los marcados TOP y la sesión ya hecha de iniciación. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
+        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, avisos al móvil a jugadores y familias (también el recordatorio de la tarde antes) y para ti, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, informes de temporada en PDF, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad, y la biblioteca entera de 63 ejercicios con balón con todas las sesiones ya hechas.",
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Cuando llegas al tope gratis</b>: al guardar el último jugador, partido o entreno que entra en el plan gratuito (o al usar el último envío del mes de una función con tope), te sale un aviso abajo, una sola vez, junto al «Guardado», con lo que has usado, por ejemplo «Has usado <b>5/5 partidos</b>», y el botón «Ver Pro». Se va solo a los 8 segundos (o con la ✕), así no te tapa ningún botón. Si intentas pasar del tope, la ventana del plan Pro te enseña la misma cuenta con una barra y cómo pasar a Pro. Mientras no lo hayas usado, ahí mismo tienes también el código <b>JV32PLAY</b> (7 días de Pro gratis, sin tarjeta, caduca el <b>31 de diciembre de 2026</b>) con el botón «Probar Pro gratis 7 días», que lo canjea sin tener que escribirlo.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
@@ -12716,6 +12785,42 @@
         {
           t: "¡Listo!",
           p: "Plan gratuito: con tus últimos 5 partidos. Con el plan Pro, toda la temporada.",
+        },
+      ],
+    },
+    biblio: {
+      t: "Biblioteca de ejercicios y sesiones ya hechas",
+      v: "11.104",
+      p: "63 ejercicios con balón explicados y entrenos completos que se ponen de un toque.",
+      si: () => entrenosOn() && state.ejOk,
+      pasos: [
+        {
+          t: "Biblioteca de ejercicios",
+          p: "Te enseño dónde está la biblioteca de ejercicios con balón y las sesiones ya hechas. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "entrenos";
+            render();
+          },
+        },
+        {
+          el: "#view [data-ej=nuevo]",
+          t: "1. En cada entreno, «Añadir ejercicio»",
+          p: "Toca un día con entrenamiento y pulsa «Añadir ejercicio». Arriba sale el botón verde «📚 Biblioteca de ejercicios y sesiones ya hechas».",
+        },
+        {
+          t: "2. Por tipos y por modalidad",
+          p: "Rondos y posesión, pase y control, regate, finalización, defensa, transiciones, partidillos, porteros y calentamiento con balón. Solo salen los de tu modalidad. Cada uno dice cómo se organiza, cómo se hace y la clave.",
+        },
+        {
+          t: "3. Sesiones ya hechas",
+          p: "En «📋 Sesiones ya hechas» tienes entrenos completos: tócalo y se ponen todos sus ejercicios en orden, con su tiempo y su fase. Luego cambias lo que quieras con «Editar».",
+        },
+        {
+          t: "¡Listo!",
+          p: "Plan gratuito: los ejercicios marcados TOP y la sesión de iniciación. Con el plan Pro, la biblioteca entera y todas las sesiones.",
         },
       ],
     },
