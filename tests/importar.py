@@ -36,7 +36,7 @@ def abre(b,pro=False,extra='',modo='7'):
     ctx=b.new_context(viewport={'width':390,'height':844},service_workers='block',accept_downloads=True)
     pg=ctx.new_page();pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.add_init_script('window.__seed='+json.dumps(sd)+';'+extra)
-    pg.add_init_script("try{localStorage.setItem('mf_version_abierta','99');localStorage.setItem('mf_tut_visto','1');localStorage.setItem('mf_tut_done','1');localStorage.setItem('mf_novedades_visto','99');localStorage.setItem('mf_ftut:importar','1')}catch(e){}")
+    pg.add_init_script("try{localStorage.setItem('mf_version_abierta','99');localStorage.setItem('mf_tut_visto','1');localStorage.setItem('mf_tut_done','1');localStorage.setItem('mf_novedades_visto','99');localStorage.setItem('mf_ftut:importar','1');localStorage.setItem('mf_ftut:biblio','1')}catch(e){}")
     pg.route('**/supabase.js',lambda r:r.fulfill(content_type='application/javascript',body=FAKE))
     pg.goto(URL);pg.fill('input[name=email]','ana@x.es');pg.fill('input[name=password]','secreto12');pg.click('[data-auth=login]');pg.wait_for_selector('#app:not(.hidden)');pg.wait_for_timeout(900)
     while pg.locator('#info').is_visible():
