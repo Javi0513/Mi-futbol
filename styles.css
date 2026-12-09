@@ -8438,3 +8438,28 @@ body.presenting .papelera {
 .ejb-nota {
   font-size: 13px;
 }
+/* v11.105: «⛶ Pantalla completa» en la cámara: sin botones, la imagen ocupa toda la pantalla */
+.cam-sal {
+  display: none;
+}
+.cam.cam-grande .cam-ui {
+  display: none;
+}
+.cam.cam-grande .cam-sal {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(5, 15, 10, 0.72);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+}
+.cam-sal [data-camt2]:not(:empty) {
+  color: #f87171;
+  margin-right: 4px;
+}
