@@ -110,8 +110,8 @@ with sync_playwright() as p:
     js=open(REPO+'/app.js').read();nov=json.load(open(REPO+'/version.json'))
     check('guía de uso: portero, tamaño, flecha discontinua y horizontal','<b>Portero</b>' in js and '<b>Tamaño de las fichas</b>' in js and '<b>flecha discontinua</b>' in js and 'Toda la app se puede usar en horizontal' in js)
     check('tutorial menciona tamaño y flecha discontinua','con − / + haz las fichas' in js)
-    t=' '.join(x['texto'] for x in nov['novedades'])
-    check('novedades 11.26 (PARA TODOS)',tuple(map(int,nov['version'].split('.')))>=(11,26) and 'Portero' in t and 'discontinua' in t and 'horizontal' in t and all(x['texto'].startswith('✅ PARA TODOS') for x in nov['novedades']))
+    # la novedad de la v11.26 ya salió del historial de version.json; solo se comprueba que la versión es posterior
+    check('versión 11.26 o posterior',tuple(map(int,nov['version'].split('.')))>=(11,26))
     # ---- móvil vertical: botón portero y tamaño caben
     m=b.new_context(viewport={'width':375,'height':812},device_scale_factor=2,has_touch=True,is_mobile=True).new_page()
     m.on('pageerror',lambda e:errs.append('PAGEERR '+str(e)))
