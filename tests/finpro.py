@@ -9,10 +9,12 @@ res=[];errs=[]
 def check(n,c,x=''):res.append(bool(c));print(('OK   ' if c else 'FALLA'),n,x)
 CFG=open(os.path.join(APP,'config.js')).read().replace("window.APP_CONFIG = {","window.APP_CONFIG = {noTutorial:true,noInicio:true,portalUrl:'https://billing.stripe.com/p/login/test_xyz',")
 def iso(**k):return (datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(**k)).strftime('%Y-%m-%dT%H:%M:%SZ')
+# fin a las 23:59:59 (UTC) del día de hoy + n: el aviso cuenta días de calendario, así no depende de la hora a la que se pase el test
+def fin_dia(n):return (datetime.datetime.now(datetime.timezone.utc).date()+datetime.timedelta(days=n)).strftime('%Y-%m-%dT23:59:59Z')
 SHOT=os.environ.get('FINPRO_SHOT')
 def abrir(b,perfil,club=None,ctx=None,android=False):
     if ctx is None:
-        ctx=b.new_context(viewport={'width':390,'height':844},service_workers='block',device_scale_factor=2 if SHOT else 1)
+        ctx=b.new_context(viewport={'width':390,'height':844},service_workers='block',timezone_id='UTC',device_scale_factor=2 if SHOT else 1)
         if android: ctx.add_init_script("Object.defineProperty(document,'referrer',{get:()=>'android-app://com.monetizaplus.mifutbol/'})")
         ctx.add_init_script('window.__seed='+json.dumps({'futbol_personal_jugadores':[],'futbol_personal_partidos':[],'perfiles':[perfil]}))
     pg=ctx.new_page()
@@ -46,7 +48,7 @@ with sync_playwright() as p:
     check('al volver a abrir el mismo día no sale',aviso(pg)=='')
     ctx.close()
     # 2) prueba que acaba en 2 días: sale con la fecha
-    pg=abrir(b,{'id':'u1','plan':'pro','prueba_hasta':iso(days=2,hours=-1)})
+    pg=abrir(b,{'id':'u1','plan':'pro','prueba_hasta':fin_dia(2)})
     t=aviso(pg)
     check('prueba en 2 días: sale con «en 2 días» y la fecha','en 2 días (el ' in t,t)
     pg.context.close()
@@ -73,7 +75,7 @@ with sync_playwright() as p:
     check('tester que ya paga: sin aviso',aviso(pg)=='')
     pg.context.close()
     # 8) club cancelado que acaba hoy
-    pg=abrir(b,{'id':'u1','plan':'pro','pro_por_club':True},{'nombre':'CD Prueba','activo':True,'soy_admin':False,'pro_hasta':iso(hours=2)})
+    pg=abrir(b,{'id':'u1','plan':'pro','pro_por_club':True},{'nombre':'CD Prueba','activo':True,'soy_admin':False,'pro_hasta':fin_dia(0)})
     t=aviso(pg)
     check('club cancelado: aviso del plan del club','plan Pro de tu club termina' in t and 'encargado' in t,t)
     check('club: sin botón de pago',pg.locator('#finPro .primary').count()==0)
