@@ -8463,3 +8463,34 @@ body.presenting .papelera {
   color: #f87171;
   margin-right: 4px;
 }
+/* v11.106 equipo de ejemplo para quien empieza */
+.ej-caja {
+  margin: 10px 0 12px;
+  padding: 12px;
+  border: 1px dashed var(--lime);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.ej-caja p {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.ej-bts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ej-bts .small {
+  width: auto;
+}
+.ej-bar > span:first-child {
+  display: block;
+  line-height: 1.4;
+}
+.ver-bar .ej-bts {
+  display: flex;
+}
+.ej-vacio {
+  margin-top: 12px;
+}
