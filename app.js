@@ -87,7 +87,9 @@
   /* Supervisor del club: mientras miras los datos de otro entrenador (viendo),
      la app no puede guardar, cambiar ni borrar nada en la base de datos. */
   let viendo = null;
-  const SOLO_VER = "Estás viendo los datos de otro entrenador: solo puedes mirar, no cambiar nada.";
+  const SOLO_VER_SUP = "Estás viendo los datos de otro entrenador: solo puedes mirar, no cambiar nada.",
+    SOLO_VER_EJ = "Es el equipo de ejemplo: aquí solo se mira, no se guarda nada. Pulsa «Salir del ejemplo» y crea tu equipo para apuntar lo tuyo.";
+  let SOLO_VER = SOLO_VER_SUP;
   const dbFrom = db.from.bind(db);
   db.from = (t) => {
     let q = dbFrom(t);
@@ -1062,7 +1064,7 @@
             "users",
             "Todavía no hay jugadores.",
             "Añade a tu plantilla con nombre y foto, o impórtala de una vez desde Excel.",
-          )
+          ) + (viendo || games().length ? "" : `<div class="stack ej-vacio"><button type="button" class="secondary" data-imp="abrir">${ic("download", 18)}Importar mi plantilla desde Excel</button><button type="button" class="secondary" data-ini="ejemplo">🧪 Probar con un equipo de ejemplo</button></div>`)
     }</section>`;
   }
   function matches() {
@@ -1136,7 +1138,7 @@
       cat = catOf(state.mode, curTeam()),
       nom = perfil && perfil.nombre ? String(perfil.nombre).trim().split(/\s+/)[0] : "",
       esc0 = club && club.escudo ? `<img class="ini-esc" src="${esc(club.escudo)}" alt="Escudo de ${esc(club.nombre)}">` : `<span class="mark ini-esc" role="img" aria-label="Logo JV32"></span>`,
-      top = `<div class="ini-top">${esc0}<div><small class="ini-hola">${viendo ? "Viendo a " + esc((viendo.m && (viendo.m.nombre || viendo.m.email)) || viendo.email || "otro entrenador") + " · solo mirar" : iniSaludo() + (nom ? ", " + esc(nom) : "") + " 👋"}</small><h2 class="ini-eq">${esc(eq)}</h2><p class="ini-sub">${esc(MN())}${cat ? " · " + esc(cat[1]) : ""} · ${roster().length} ${roster().length === 1 ? "jugador" : "jugadores"}</p></div></div>`,
+      top = `<div class="ini-top">${esc0}<div><small class="ini-hola">${viendo && viendo.ejemplo ? "🧪 Equipo de ejemplo · solo para mirar" : viendo ? "Viendo a " + esc((viendo.m && (viendo.m.nombre || viendo.m.email)) || viendo.email || "otro entrenador") + " · solo mirar" : iniSaludo() + (nom ? ", " + esc(nom) : "") + " 👋"}</small><h2 class="ini-eq">${esc(eq)}</h2><p class="ini-sub">${esc(MN())}${cat ? " · " + esc(cat[1]) : ""} · ${roster().length} ${roster().length === 1 ? "jugador" : "jugadores"}</p></div></div>`,
       x = iniProx(),
       body = "";
     if (x && x.m) {
@@ -1268,7 +1270,7 @@
     let hayDir = games().some((m) => liveRows[m.id] || (m.alineacion && m.alineacion.lvFin));
     return [
       [teamName() !== "Mi equipo", "Pon nombre a tu equipo", 'data-teamact="rename"', "", "Sale en la convocatoria, el resumen y el enlace de las familias."],
-      [roster().length >= 5, "Añade al menos 5 jugadores", 'data-action="add-player"', roster().length + "/5", "Con su dorsal y posición. Luego los arrastras a la alineación."],
+      [roster().length >= 5, "Añade al menos 5 jugadores", 'data-action="add-player"', roster().length + "/5", "Con su dorsal y posición, uno a uno o todos de golpe con «Importar desde Excel» (en Plantilla). Luego los arrastras a la alineación."],
       [games().length > 0, "Crea tu primer partido", 'data-action="add-match"', "", "Rival, fecha y alineación. También vale el próximo partido de liga."],
       [hayDir, "Lleva tu primer partido en Directo", 'data-ini="tab" data-t="partidos"', "", "Goles, cambios y minutos con un toque. Las familias lo siguen con un enlace."],
     ];
@@ -1289,7 +1291,7 @@
     }
     if (pasosLs("oculto")) return "";
     pasosLs("vi", "1");
-    return `<section class="panel ini-pasos" id="iniPasos"><div class="bar"><div><div class="kicker">Primeros pasos</div><h2 class="h2s">Prepara tu equipo en 2 minutos</h2></div><b class="ini-pc">${n}/${P.length}</b></div><div class="ini-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.length}" aria-valuenow="${n}"><i style="width:${Math.round((n * 100) / P.length)}%"></i></div>${P.map(
+    return `<section class="panel ini-pasos" id="iniPasos"><div class="bar"><div><div class="kicker">Primeros pasos</div><h2 class="h2s">Prepara tu equipo en 2 minutos</h2></div><b class="ini-pc">${n}/${P.length}</b></div><div class="ini-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.length}" aria-valuenow="${n}"><i style="width:${Math.round((n * 100) / P.length)}%"></i></div>${ejEmpiezaHtml()}${P.map(
       (x) => `<button type="button" class="ini-paso${x[0] ? " ok" : ""}" ${x[0] ? "disabled" : x[2]}><span class="ini-ck">${x[0] ? ic("check", 16) : ""}</span><span>${x[1]}${x[3] && !x[0] ? ` <small>(${x[3]})</small>` : ""}${x[0] ? "" : `<em class="ini-por">${x[4]}</em>`}</span>${x[0] ? "" : ic("right", 18)}</button>`,
     ).join("")}<div class="ini-pie"><button type="button" class="linkb" data-ini="tut">▶ Ver el tutorial</button><button type="button" class="linkb ini-ocu" data-ini="pasosocu">Ocultar</button></div></section>`;
   }
@@ -1345,6 +1347,7 @@
     else if (k === "pro") showInfo("pro");
     else if (k === "videos") showInfo("videos");
     else if (k === "tut") tutOpen();
+    else if (k === "ejemplo") verEjemplo();
     else if (k === "pasosocu") {
       pasosLs("oculto", "1");
       render();
@@ -4792,7 +4795,7 @@
   }
   const envUsados = (tipo) => (envLee()[tipo] || []).length;
   function envPuede(tipo, clave) {
-    if (esPro()) return true;
+    if (esPro() || (viendo && viendo.ejemplo)) return true;
     let x = envLee(),
       L = x[tipo] || [];
     if (L.includes(clave)) return true;
@@ -11996,7 +11999,9 @@
       t: "Empezar",
       p: [
         "Arriba eliges la modalidad: <b>Fútbol 7</b>, <b>Fútbol 11</b> o <b>Fútbol sala</b>. Cada una tiene sus jugadores y partidos por separado.",
-        "Añade a tus jugadores en <b>Plantilla</b> y luego crea tu primer partido en <b>Partidos</b>.",
+        "Añade a tus jugadores en <b>Plantilla</b> (uno a uno con «+ Jugador» o todos de golpe con <b>«Importar desde Excel»</b>) y luego crea tu primer partido en <b>Partidos</b>.",
+        "<b>🧪 Probar con un equipo de ejemplo</b>: si quieres ver la app funcionando antes de meter lo tuyo, pulsa «Probar con un equipo de ejemplo» (en el Inicio, en «Primeros pasos», o en «Plantilla» mientras está vacía; y siempre en «Mi cuenta › 🧪 Ver un equipo de ejemplo»). Se abre <b>«CD Ejemplo»</b> ya lleno: plantilla, 4 partidos con goles, cambios y tarjetas, el próximo partido, estadísticas, informe de temporada en PDF y entrenos con lista. Cada modalidad tiene su ejemplo.",
+        "El equipo de ejemplo es <b>solo para mirar</b>: no se guarda nada, no gasta los topes del plan gratuito y no hay nada que borrar. Arriba tienes <b>«📥 Importar mi plantilla»</b> y <b>«Salir del ejemplo»</b>, que te devuelve a tus datos tal cual. Gratis para todos.",
         "Al abrir la app sale el <b>Inicio</b>: tu próximo partido con el botón «Empezar el Directo» (o «Volver al directo» si ya está en marcha), cómo va la temporada, accesos rápidos a todo, tus mejores jugadores, el próximo entreno con «Pasar lista» y la carga de la semana. Mientras empiezas, te marca los <b>primeros pasos</b> (nombre del equipo, 5 jugadores, primer partido y primer Directo), con lo que hace cada uno y «▶ Ver el tutorial». Mientras falte alguno, el botón «Inicio» de abajo lleva un número con los que quedan. «Ocultar» los quita; vuelven desde «Mi cuenta › Primeros pasos». Al terminarlos te sale «¡Tu equipo está listo!» con lo siguiente que puedes hacer. Si a los 3 días de registrarte aún no tienes ningún partido, te mandamos un correo (una sola vez) con un botón que te trae a estos pasos. Vuelves al Inicio con el botón «Inicio».",
         "Cada vez que abres la app sale una animación de entrada corta (unos 2 segundos; en Navidad, con nieve): el logo llega girando y explota con sonido. Con el botón 🔊 / 🔇 de la animación pones o quitas el sonido (se recuerda). Si tienes prisa, tócala o pulsa «Saltar».",
         "Puedes volver a ver el tutorial de bienvenida en «Mi cuenta › Ver el tutorial».",
@@ -12562,6 +12567,38 @@
     ftBorrador = true;
   }
   const FTUT = {
+    ejemplo: {
+      t: "Probar con un equipo de ejemplo",
+      v: "11.106",
+      p: "Mira la app llena (partidos, estadísticas, informe y entrenos) sin escribir nada y sin gastar tu plan.",
+      si: () => !viendo,
+      pasos: [
+        {
+          t: "Un equipo de ejemplo, ya lleno",
+          p: "Te enseño dónde está. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = iniOn() ? "inicio" : "plantilla";
+            render();
+          },
+        },
+        {
+          el: "#acct",
+          t: "1. «Mi cuenta › 🧪 Ver un equipo de ejemplo»",
+          p: "Siempre está aquí. Si aún no tienes jugadores, también te sale en el Inicio, en «Primeros pasos», y en «Plantilla».",
+        },
+        {
+          t: "2. Mira todo lo que hace la app",
+          p: "Se abre «CD Ejemplo» con su plantilla, 4 partidos con goles, cambios y tarjetas, el próximo partido, las estadísticas, el informe de temporada en PDF y los entrenos con lista. Si cambias de modalidad, cada una tiene su ejemplo.",
+        },
+        {
+          t: "3. Salir y empezar con lo tuyo",
+          p: "Arriba tienes «📥 Importar mi plantilla» (pasa tus jugadores de un Excel) y «Salir del ejemplo». Al salir vuelves a tus datos tal cual: el ejemplo no se guarda, no hay nada que borrar y no gasta los topes del plan gratuito.",
+        },
+      ],
+    },
     videos: {
       t: "Mis vídeos: el vídeo se guarda solo",
       v: "11.102",
@@ -13394,7 +13431,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-acct="ejemplo">🧪 Ver un equipo de ejemplo</button>'}${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -13890,10 +13927,183 @@
     state.draft = state.live = null;
     state.editing = null;
     viendo = null;
-    document.body.classList.remove("solo-ver");
+    SOLO_VER = SOLO_VER_SUP;
+    document.body.classList.remove("solo-ver", "ej-ver");
     let bar = $("verBar");
     if (bar) bar.remove();
     render();
+  }
+  /* ===== Equipo de ejemplo (v11.106) =====
+     Para quien empieza: con un toque ve la app llena (plantilla, partidos con resultado, goles, cambios,
+     estadísticas, informe, entrenos con lista) sin escribir nada. Todo se genera en el propio móvil y
+     va por el modo «solo mirar» (viendo): no se guarda nada en la base de datos, no gasta los topes del
+     plan gratuito (envPuede deja pasar) y no hay nada que borrar: «Salir del ejemplo» y vuelve lo suyo. */
+  const EJ_NOM = {
+    c: ["Hugo Martín", "Lucía Herrera", "Mateo Fernández", "Álvaro Sánchez", "Pablo Romero", "Adrián Ruiz", "Leo Navarro", "Marcos Torres", "Iker Morales", "Sara Jiménez", "Nico Ortega", "Daniel Castillo", "Alejandro Molina", "Carla Rubio", "Javier Delgado", "Manuel Vega"],
+    pos7: ["POR", "DFC", "LD", "LI", "MC", "MCD", "ED", "EI", "DC", "MP"],
+    pos11: ["POR", "LD", "DFC", "DFC", "LI", "MCD", "MC", "MC", "ED", "EI", "DC", "POR", "DFC", "MP", "DC", "LI"],
+    posfs: ["POR", "CIE", "ALD", "ALI", "PIV", "UNI", "CIE", "ALD", "ALI", "PIV"],
+  };
+  const ejId = (n) => "e1e1e1e1-0000-4000-8000-" + String(n).padStart(12, "0");
+  function ejDatos(k) {
+    let semilla = 7;
+    const rnd = (n) => ((semilla = (semilla * 9301 + 49297) % 233280), Math.floor((semilla / 233280) * n));
+    const dia = (d) => {
+      let x = new Date();
+      x.setDate(x.getDate() + d);
+      return ymd(x);
+    };
+    let mod = String(k),
+      nJ = Math.min(MODES[mod].maxP, mod === "11" ? 16 : 10),
+      pos = EJ_NOM["pos" + (mod === "fs" ? "fs" : mod)],
+      eqId = ejId(1),
+      cat = mod === "11" ? "infantil" : "alevin",
+      parte = catMin(CATS.find((x) => x[0] === cat), mod),
+      team = { id: eqId, modalidad: mod, nombre: "CD Ejemplo", categoria: cat, created_at: "2026-09-01T10:00:00Z" },
+      players = EJ_NOM.c.slice(0, nJ).map((nombre, i) => ({
+        id: ejId(100 + i),
+        modalidad: mod,
+        equipo_id: eqId,
+        nombre,
+        dorsal: i + 1,
+        posicion: pos[i] || "",
+        pie: i % 4 === 3 ? "Z" : "D",
+        created_at: "2026-09-01T10:00:00Z",
+      })),
+      form = Object.keys(formations[mod])[0],
+      nT = MODES[mod].n,
+      gk = players[0].id;
+    /* Partidos: [días desde hoy, rival, goles a favor, en contra] */
+    const PT = [
+      [-27, "CF Atlético Vega", 3, 1],
+      [-20, "UD Los Pinos", 2, 2],
+      [-13, "Racing del Sur", 1, 2],
+      [-6, "CD Río Verde", 4, 2],
+    ];
+    let matches = PT.map((x, mi) => {
+      let rot = players.slice(1).map((p, i) => players[1 + ((i + mi * 2) % (players.length - 1))]),
+        tit = [players[0], ...rot.slice(0, nT - 1)],
+        sup = rot.slice(nT - 1),
+        tot = parte * 2,
+        cambios = [],
+        part = [];
+      sup.slice(0, 3).forEach((p, i) => {
+        let m = parte + 5 + i * 8,
+          sale = tit[tit.length - 1 - i];
+        cambios.push({ id: "ejc" + mi + i, m, sale: sale.id, entra: p.id });
+      });
+      tit.forEach((p) => {
+        let c = cambios.find((z) => z.sale === p.id);
+        part.push({ id: p.id, nombre: p.nombre, starter: true, minutes: c ? c.m : tot, goals: 0, st: {} });
+      });
+      sup.forEach((p) => {
+        let c = cambios.find((z) => z.entra === p.id);
+        part.push({ id: p.id, nombre: p.nombre, starter: false, minutes: c ? tot - c.m : 0, goals: 0, st: {} });
+      });
+      part = part.filter((e) => e.minutes > 0);
+      let campo = part.filter((e) => e.id !== gk),
+        gmF = [],
+        gmC = [];
+      for (let g = 0; g < x[2]; g++) {
+        let e = campo[campo.length - 1 - rnd(Math.min(4, campo.length))];
+        e.goals++;
+        let a = campo[rnd(campo.length)];
+        if (a !== e) a.st.asi = (a.st.asi || 0) + 1;
+        gmF.push(3 + rnd(tot - 4));
+      }
+      for (let g = 0; g < x[3]; g++) gmC.push(3 + rnd(tot - 4));
+      campo.forEach((e) => {
+        e.st.rob = 1 + rnd(4);
+        e.st.per = rnd(3);
+        if (rnd(2)) e.st.tp = (e.goals || 0) + rnd(2);
+        if (rnd(3) === 0) e.st.tf = 1;
+      });
+      let ge = part.find((e) => e.id === gk);
+      if (ge) ge.st.par = 2 + rnd(5);
+      let slots = {};
+      tit.forEach((p, i) => (slots[i] = p.id));
+      return {
+        id: ejId(200 + mi),
+        modalidad: mod,
+        equipo_id: eqId,
+        fecha: dia(x[0]),
+        rival: x[1],
+        participaciones: part,
+        alineacion: {
+          formation: form,
+          slots,
+          parte,
+          capitan: tit[1].id,
+          portero: gk,
+          resultado: { gf: x[2], gc: x[3] },
+          cambios,
+          tarjetas: mi === 2 ? [{ id: "ejt" + mi, m: parte + 3, pid: tit[2].id, c: "a" }] : [],
+          gmin: { f: gmF.sort((a, b) => a - b), c: gmC.sort((a, b) => a - b) },
+          jornada: 8 + mi,
+        },
+      };
+    });
+    /* El próximo partido, sin jugar todavía */
+    matches.push({ id: ejId(299), modalidad: mod, equipo_id: eqId, fecha: dia(1 + ((13 - new Date().getDay()) % 7)), rival: "CF Montes", participaciones: [], alineacion: { jornada: 12 } });
+    const VAL = ["si", "si", "si", "si", "si", "si", "tarde", "no", "jus"];
+    let trainings = [-16, -14, -9, -7, -2, 2].map((d, ti) => ({
+      id: ejId(300 + ti),
+      modalidad: mod,
+      equipo_id: eqId,
+      fecha: dia(d),
+      hora: "18:30",
+      nota: ["Salida de balón desde el portero", "Rondos y posesión", "Finalización", "Presión tras pérdida", "Balón parado", "Partidillo y táctica"][ti],
+      asistencia: d < 0 ? Object.fromEntries(players.map((p) => [p.id, VAL[rnd(VAL.length)]])) : {},
+    }));
+    return { team, players, matches: matches.sort((a, b) => b.fecha.localeCompare(a.fecha)), trainings };
+  }
+  function verEjemplo() {
+    if (viendo) return;
+    let d = ejDatos(state.mode);
+    viendo = {
+      ejemplo: true,
+      guardado: {
+        players: state.players, matches: state.matches, teams: state.teams, teamsOk: state.teamsOk,
+        trainings: state.trainings, trOk: state.trOk, team: state.team, tab: state.tab,
+      },
+    };
+    SOLO_VER = SOLO_VER_EJ;
+    state.players = d.players;
+    state.matches = d.matches;
+    state.teams = [d.team];
+    state.teamsOk = true;
+    state.trainings = d.trainings;
+    state.trOk = true;
+    state.team = {};
+    state.tab = iniOn() ? "inicio" : "plantilla";
+    state.draft = state.live = null;
+    state.editing = null;
+    document.body.classList.add("solo-ver", "ej-ver");
+    let bar = $("verBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "verBar";
+      bar.className = "ver-bar ej-bar";
+      document.querySelector("main.wrap").prepend(bar);
+    }
+    bar.innerHTML = `<span>🧪 <b>Equipo de ejemplo</b> · mira todo: plantilla, partidos, estadísticas, informe y entrenos. No se guarda nada ni gasta tu plan.</span><span class="ej-bts"><button type="button" class="primary small" data-ejm="imp">📥 Importar mi plantilla</button><button type="button" class="secondary small" data-ver-salir>Salir del ejemplo</button></span>`;
+    $("info").classList.add("hidden");
+    render();
+    window.scrollTo(0, 0);
+    note("Equipo de ejemplo abierto. Toca lo que quieras: es solo para mirar.", true);
+  }
+  function ejCambiaModo() {
+    let d = ejDatos(state.mode);
+    state.players = d.players;
+    state.matches = d.matches;
+    state.teams = [d.team];
+    state.trainings = d.trainings;
+    state.team = {};
+  }
+  /* Caja de los Primeros pasos para quien aún no tiene jugadores ni partidos */
+  function ejEmpiezaHtml() {
+    if (viendo || roster().length || games().length) return "";
+    return `<div class="ej-caja"><p><b>¿Quieres verla funcionando antes?</b> Abre un equipo de ejemplo ya lleno: partidos con goles y cambios, estadísticas, informe y entrenos. No se guarda nada ni gasta tu plan gratuito.</p><div class="ej-bts"><button type="button" class="primary small" data-ini="ejemplo">🧪 Probar con un equipo de ejemplo</button><button type="button" class="secondary small" data-imp="abrir">${ic("download", 18)}Importar mi plantilla desde Excel</button></div></div>`;
   }
   /* Mientras se mira a otro entrenador, los botones que cambian datos no hacen nada */
   const VER_BLOQUEA =
@@ -13903,6 +14113,15 @@
     (e) => {
       if (!viendo || !e.target.closest) return;
       if (e.target.closest("[data-ver-salir]")) return salirVer();
+      let ejm = e.target.closest("[data-ejm]");
+      if (ejm) {
+        salirVer();
+        state.tab = "plantilla";
+        render();
+        window.scrollTo(0, 0);
+        if (ejm.dataset.ejm === "imp") impAbre();
+        return;
+      }
       if (e.target.closest("#acct")) return salirVer();
       if (e.target.closest(VER_BLOQUEA)) {
         e.preventDefault();
@@ -14031,6 +14250,10 @@
       $("info").classList.add("hidden");
       tutOpen();
       return;
+    }
+    if (w === "ejemplo") {
+      $("info").classList.add("hidden");
+      return verEjemplo();
     }
     if (w === "pasos") {
       $("info").classList.add("hidden");
@@ -14247,6 +14470,8 @@
     if (mode) {
       if (!leaveDraft()) return;
       state.mode = mode.dataset.mode;
+      /* En el equipo de ejemplo, cada modalidad tiene el suyo */
+      if (viendo && viendo.ejemplo) ejCambiaModo();
       state.tab = state.tab === "inicio" ? "inicio" : "plantilla";
       state.draft = null;
       state.live = null;
