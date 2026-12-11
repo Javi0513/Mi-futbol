@@ -89,7 +89,7 @@ with sync_playwright() as p:
     n_oculto=pg.evaluate("window.__wl.n")
     vis(pg,False)
     check('al volver a la app se pide otra vez',n_oculto==2 and pg.evaluate("window.__wl.n")==3,(n_oculto,pg.evaluate("window.__wl.n")))
-    check('y avisa de que ese rato puede no haberse grabado','puede no haberse grabado' in pg.locator('body').inner_text(),'')
+    check('y avisa de que la grabación se pausó sola ese rato','se ha pausado sola' in pg.locator('body').inner_text(),'')
     check('la grabación sigue',pg.locator('[data-cam=stop]').count()==1)
     pg.wait_for_timeout(1500)
         # (v11.48) la cámara se corta mientras graba: se pide otra vez sola y la grabación sigue
