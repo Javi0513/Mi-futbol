@@ -2062,6 +2062,60 @@ img.avatar.zoomable {
 .lv-clock.run .lv-st {
   color: #ff6b6b;
 }
+/* Saque inicial (v11.110) */
+.lv-saque {
+  margin: -4px 0 12px;
+  text-align: center;
+}
+.lv-sq-l {
+  display: block;
+  font: 700 13px/1.3 var(--fb);
+  color: var(--mut);
+  margin-bottom: 6px;
+}
+.lv-sq-b {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.lv-sq-b button {
+  flex: 1 1 0;
+  max-width: 220px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: 600 14px/1.2 var(--fb);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.lv-sq-b button.on {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--on-lime);
+}
+.lv-sq-b button.on::before {
+  content: "⚽ ";
+}
+.lv-sq-2 {
+  display: block;
+  margin-top: 6px;
+  color: var(--mut);
+}
+.lv-saque-t {
+  margin: -4px 0 12px;
+  text-align: center;
+  color: var(--mut);
+  font-size: 14px;
+}
+.lv-saque-t b,
+.lv-sq-2 b {
+  color: var(--ink);
+}
 .lv-ctl,
 .lv-goals {
   display: flex;
