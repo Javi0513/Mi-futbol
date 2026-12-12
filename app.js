@@ -12191,6 +12191,7 @@
         "<b>En diferido</b>: si no pudiste apuntar los cambios durante el partido, pulsa «Terminar partido» y luego, en la fila de cada parte, toca la ventana que quieras («apuntar»). Pon el minuto, marca los que salen y los que entran y listo. Los del descanso, con «+ Cambio del descanso». Los minutos de cada jugador se recalculan solos.",
         "Las ventanas se activan solas con la categoría Juvenil o Senior en fútbol 11. En cualquier otro partido (fútbol 7 o fútbol 11 de otra categoría) puedes ponerlas o quitarlas con la casilla «Ventanas de cambios (3 por parte)». En fútbol sala no salen, porque los cambios son libres. Gratis: control de ventanas en 3 partidos al mes; con Pro, ilimitado. Cambiar a varios jugadores a la vez es gratis siempre.",
         "<b>Del rival</b>: al pulsar «🔄 Cambio», «Amarilla» o «Roja», elige arriba el nombre del rival. Pon el dorsal (en las tarjetas, también el nombre si quieres) y pulsa «Apuntar». Salen marcados con el nombre del rival.",
+        "<b>⚽ Saque inicial</b>: debajo del reloj, en «¿Quién hace el saque inicial?», toca tu equipo o el rival. Se ve en tu Directo, en el enlace del anotador (que también lo puede elegir) y en el de la familia. En el descanso y en la 2ª parte te recuerda que la 2ª parte la saca el otro equipo. Si te equivocas, toca el otro; si tocas otra vez el marcado, se quita. Fútbol 7, fútbol 11 y sala. Gratis para todos.",
         "Los <b>minutos por parte</b> salen de la categoría del equipo. Si un día se juega con otra duración, cámbialos antes de pulsar «Empezar partido».",
         "Debajo eliges el <b>capitán</b> y el <b>portero</b>. Al pulsar «Terminar partido», los minutos de cada jugador se calculan solos con los cambios.",
         "<b>Estadísticas en directo</b>: elige arriba qué quieres apuntar (<b>Robo</b>, <b>Pérdida</b>, <b>Tiro a puerta</b>, <b>Tiro fuera</b>, <b>Parada</b>, <b>Asistencia</b> o <b>Falta</b>) y toca al jugador. El número de cada jugador sube al momento. Primero salen los que están en el campo y debajo el banquillo.",
@@ -14954,6 +14955,10 @@
         if (state.live === x.partido_id && viejo[x.partido_id]) return (liveRows[x.partido_id] = viejo[x.partido_id]);
         x._seen = new Set((Array.isArray(x.eventos) ? x.eventos : []).map((e) => e.id));
         x._clk = liveClk(x);
+        if (lvSqOn(x)) {
+          lvSqCol = true;
+          x._sqS = x.saque || null;
+        }
         liveRows[x.partido_id] = x;
       });
     } catch (e) {
@@ -15042,9 +15047,29 @@
   setInterval(() => {
     if (!document.hidden && !PUB) viendoPinta();
   }, 1000);
-  function liveBoard(x, now, own) {
+  /* Saque inicial (v11.110): x.saque "n" = saca mi equipo, "r" = saca el rival (1.ª parte).
+     La 2.ª parte la saca el otro equipo. Solo sale si el servidor tiene la columna (supabase-saque.sql). */
+  function lvSqOn(x) {
+    return !!x && Object.prototype.hasOwnProperty.call(x, "saque");
+  }
+  var lvSqCol = false,
+    lvSqNo = false;
+  function lvSaqueHtml(x, edit) {
+    if (!lvSqOn(x)) return "";
+    let s = x.saque === "n" || x.saque === "r" ? x.saque : "",
+      st = x.estado,
+      nm = (q) => esc(q === "n" ? x.equipo || "Mi equipo" : x.rival || "Rival"),
+      seg = st === "DES" || st === "2T",
+      txt = !s ? "" : seg ? `2.ª parte: saca <b>${nm(s === "n" ? "r" : "n")}</b>` : `Saque inicial: <b>${nm(s)}</b>`;
+    if (edit && st !== "FIN")
+      return `<div class="lv-saque" role="group" aria-label="Saque inicial"><span class="lv-sq-l">⚽ ${st === "pre" ? "¿Quién hace el saque inicial?" : "Saque inicial"}</span><div class="lv-sq-b">${["n", "r"]
+        .map((q) => `<button type="button" class="${s === q ? "on" : ""}" data-saque="${q}" aria-pressed="${s === q}"${edit === "dis" ? " disabled" : ""}>${nm(q)}</button>`)
+        .join("")}</div>${seg && s ? `<small class="lv-sq-2">${txt}</small>` : ""}</div>`;
+    return txt ? `<p class="lv-saque-t">⚽ ${txt}</p>` : "";
+  }
+  function liveBoard(x, now, own, edit) {
     let c = liveClock(x, now);
-    return `<div class="lv-board"><div class="lv-team">${own ? `<input id="lvTeam" value="${esc(x.equipo)}" maxlength="60" aria-label="Nombre de tu equipo" title="Toca para cambiar el nombre de tu equipo">` : `<span>${esc(x.equipo)}</span>`}</div><div class="lv-score" role="img" aria-label="Marcador ${x.gf} a ${x.gc}"><b>${x.gf}</b><i>-</i><b>${x.gc}</b></div><div class="lv-team"><span>${esc(x.rival)}</span></div></div><div class="lv-clock${x.desde ? " run" : ""}"><span class="lv-st">${x.estado === "1T" || x.estado === "2T" ? "● " + LIVE_EST[x.estado] : x.estado === "pre" ? LIVE_EST.pre : ""}</span><b data-lvmin>${c[0]}</b><small data-lvss>${c[1]}</small></div>${liveFalBoard(x)}`;
+    return `<div class="lv-board"><div class="lv-team">${own ? `<input id="lvTeam" value="${esc(x.equipo)}" maxlength="60" aria-label="Nombre de tu equipo" title="Toca para cambiar el nombre de tu equipo">` : `<span>${esc(x.equipo)}</span>`}</div><div class="lv-score" role="img" aria-label="Marcador ${x.gf} a ${x.gc}"><b>${x.gf}</b><i>-</i><b>${x.gc}</b></div><div class="lv-team"><span>${esc(x.rival)}</span></div></div><div class="lv-clock${x.desde ? " run" : ""}"><span class="lv-st">${x.estado === "1T" || x.estado === "2T" ? "● " + LIVE_EST[x.estado] : x.estado === "pre" ? LIVE_EST.pre : ""}</span><b data-lvmin>${c[0]}</b><small data-lvss>${c[1]}</small></div>${lvSaqueHtml(x, edit)}${liveFalBoard(x)}`;
   }
   /* Faltas acumuladas por parte (t "fa" en los eventos; r:1 = del rival; p = parte) */
   function liveFal(x) {
@@ -15312,7 +15337,7 @@
       capgk = ids.length
         ? `<div class="formgrid lv-cg"><label>Capitán<select id="lvCap">${so(al.capitan || "", "Sin capitán")}</select></label><label>Portero<select id="lvGk">${so(gk, "—")}</select></label></div>`
         : "";
-    return `<section class="panel live"><div class="bar"><div><div class="kicker">Directo</div><h2>${MN()}</h2><p class="muted">${jorTxt(m.alineacion) ? esc(jorTxt(m.alineacion)) + " · " : ""}${esc(fmtDate(m.fecha))}</p></div><button class="secondary small" data-live="close">${ic("back", 18)}Volver</button></div>${pendHtml()}${liveBoard(x, serverNow(), true)}${viendoHtml(x.id)}<div class="lv-ctl">${ctl}</div>${adj}<div class="lv-ctl">${B("cam", ic("live", 18) + "Cámara: grabar el partido", "secondary lv-cam")}</div>${x.anotador ? `<div class="lv-ctl">${B("tri", "📱 Dejar en el trípode: el anotador abre la cámara", "secondary lv-cam")}</div>` : ""}${vextHtml(x)}<div class="lv-goals">${B("gf", ic("plus", 18) + "Gol nuestro", "primary")}${B("gc", ic("plus", 18) + "Gol rival")}</div>${ids.length ? ventPanel(m, x) : ""}${ids.length ? `<div class="lv-ctl lv-more">${B("sub", "🔄 Cambio")}${B("ta", '<i class="tj a"></i>Amarilla')}${B("tr", '<i class="tj r"></i>Roja')}</div>` : ""}${pick}${capgk}${liveStats(m, x)}<h3 class="lv-h">Goles, cambios y tarjetas</h3>${liveEvents(x, true)}${anotHtml(x)}<div class="lv-share"><h3>Enlace para compartir</h3><p class="muted">Quien tenga el enlace verá los equipos, el marcador, el minuto, los goleadores, los cambios, las tarjetas y las faltas acumuladas, sin necesidad de cuenta. Las estadísticas de cada jugador solo las ves tú. Se actualiza solo.</p><input id="lvUrl" readonly value="${esc(liveUrl(x))}" aria-label="Enlace del directo"><div class="lv-ctl">${B("share", ic("share", 18) + "Compartir enlace", "primary")}${B("off", "Desactivar enlace", "danger")}</div></div></section>`;
+    return `<section class="panel live"><div class="bar"><div><div class="kicker">Directo</div><h2>${MN()}</h2><p class="muted">${jorTxt(m.alineacion) ? esc(jorTxt(m.alineacion)) + " · " : ""}${esc(fmtDate(m.fecha))}</p></div><button class="secondary small" data-live="close">${ic("back", 18)}Volver</button></div>${pendHtml()}${liveBoard(x, serverNow(), true, true)}${viendoHtml(x.id)}<div class="lv-ctl">${ctl}</div>${adj}<div class="lv-ctl">${B("cam", ic("live", 18) + "Cámara: grabar el partido", "secondary lv-cam")}</div>${x.anotador ? `<div class="lv-ctl">${B("tri", "📱 Dejar en el trípode: el anotador abre la cámara", "secondary lv-cam")}</div>` : ""}${vextHtml(x)}<div class="lv-goals">${B("gf", ic("plus", 18) + "Gol nuestro", "primary")}${B("gc", ic("plus", 18) + "Gol rival")}</div>${ids.length ? ventPanel(m, x) : ""}${ids.length ? `<div class="lv-ctl lv-more">${B("sub", "🔄 Cambio")}${B("ta", '<i class="tj a"></i>Amarilla')}${B("tr", '<i class="tj r"></i>Roja')}</div>` : ""}${pick}${capgk}${liveStats(m, x)}<h3 class="lv-h">Goles, cambios y tarjetas</h3>${liveEvents(x, true)}${anotHtml(x)}<div class="lv-share"><h3>Enlace para compartir</h3><p class="muted">Quien tenga el enlace verá los equipos, el marcador, el minuto, los goleadores, los cambios, las tarjetas y las faltas acumuladas, sin necesidad de cuenta. Las estadísticas de cada jugador solo las ves tú. Se actualiza solo.</p><input id="lvUrl" readonly value="${esc(liveUrl(x))}" aria-label="Enlace del directo"><div class="lv-ctl">${B("share", ic("share", 18) + "Compartir enlace", "primary")}${B("off", "Desactivar enlace", "danger")}</div></div></section>`;
   }
   /* Estadísticas en directo: eliges qué apuntar (robo, pérdida, tiro…) y tocas al jugador */
   function liveStats(m, x) {
@@ -15653,8 +15678,15 @@
         eventos: [],
       },
       r;
+    /* Saque inicial: si el servidor aún no tiene la columna (falta supabase-saque.sql), se crea sin ella */
+    if (!lvSqNo) row.saque = null;
     try {
       r = await db.from("directos").insert(row).select();
+      if (r.error && "saque" in row && /saque/i.test(r.error.message || "")) {
+        lvSqNo = true;
+        delete row.saque;
+        r = await db.from("directos").insert(row).select();
+      }
     } catch (e) {
       r = { error: e };
     }
@@ -15664,6 +15696,7 @@
         return null;
       }
       /* Sin cobertura: el directo se crea en este móvil y se envía al volver la conexión */
+      if (!lvSqCol) delete row.saque;
       x = liveRows[id] = { ...row, _nuevo: true, _offl: true, _seen: new Set() };
       x._clk = liveClk(x);
       pendMarcaD(x, true);
@@ -15673,6 +15706,10 @@
     x = liveRows[id] = (r.data && r.data[0]) || row;
     x._seen = new Set((Array.isArray(x.eventos) ? x.eventos : []).map((e) => e.id));
     x._clk = liveClk(x);
+    if (lvSqOn(x)) {
+      if (!lvSqNo) lvSqCol = true;
+      x._sqS = x.saque || null;
+    }
     liveSync(x);
     liveJor(x, m);
     liveLug(x, m);
@@ -15781,6 +15818,7 @@
             acum_ms: Math.round(Number(x.acum_ms) || 0),
             desde: x.desde,
             eventos: x.eventos,
+            ...(lvSqCol && !lvSqNo ? { saque: x.saque === "n" || x.saque === "r" ? x.saque : null } : {}),
           }),
           r,
           ch = [],
@@ -15847,6 +15885,7 @@
           x._seen = new Set((Array.isArray(s.eventos) ? s.eventos : []).map((e) => e.id));
           x._clk = liveClk(s);
           x._del = null;
+          if (lvSqOn(s)) x._sqS = s.saque || null;
         }
         for (let [pid, d] of ch) await liveMatch(x, pid, d);
         if (x._fin) {
@@ -15908,6 +15947,16 @@
       x._cambio = true;
     }
     x._seen = ids;
+    /* Saque inicial: si el anotador lo ha cambiado y aquí no se ha tocado, manda el del servidor */
+    if (lvSqOn(s)) {
+      let sv = s.saque || null;
+      if (x._sqS === undefined) x._sqS = sv;
+      if (sv !== x._sqS && (x.saque || null) === x._sqS) {
+        x.saque = sv;
+        x._cambio = true;
+      }
+      x._sqS = sv;
+    }
     /* Reloj: si el anotador lo ha movido (empezar, pausar, descanso, 2ª parte, terminar) y aquí
        no se ha tocado, manda el del servidor. Si los dos lo han tocado, gana este móvil. */
     let sc = liveClk(s);
@@ -16435,6 +16484,13 @@
       return proLimite(`En el plan gratuito, el anotador puede apuntar los <b>tiros a puerta y fuera de cada jugador</b> en <b>${LIM.at} partidos al mes</b>. Todo lo demás del anotador (goles, faltas, cambios, tarjetas y el reloj) sigue igual, y tú puedes apuntar los tiros en tu Directo siempre gratis.`);
     if (e.target.closest("[data-lvloc-pro]"))
       return proLimite(`En el plan gratuito puedes marcar en el campo dónde fue cada acción (para el <b>mapa de calor</b> y el <b>campograma de tiro</b>) en <b>${LIM.mp} partidos al mes</b>. Apuntar los datos sigue siendo gratis.`);
+    let sqb = e.target.closest("[data-saque]");
+    if (sqb && !e.target.closest("#anData")) {
+      let q = sqb.dataset.saque;
+      x.saque = x.saque === q ? null : q;
+      liveSave(x);
+      return render();
+    }
     if (e.target.closest("[data-lvloc-tg]")) {
       try {
         localStorage.setItem("mf_lvloc", locOn() ? "0" : "1");
@@ -19795,6 +19851,8 @@
       ? "Falta un paso en el servidor para llevar la grabación desde aquí. Avisa al entrenador."
       : /SIN_CAMARA/.test(t)
       ? "La cámara no está abierta en el móvil que graba. Que la abran en el Directo («Cámara») y vuelve a probar."
+      : /anotar_saque/i.test(t)
+      ? "Falta un paso en el servidor para elegir el saque inicial desde aquí. Avisa al entrenador."
       : /anotar_reloj/i.test(t)
       ? "Falta un paso en el servidor para llevar el reloj desde aquí. Avisa al entrenador."
       : /NO_EXISTE/.test(t)
@@ -20011,7 +20069,7 @@
             : st === "DES"
               ? R("start2", "Empezar 2ª parte", "primary")
               : "";
-    box.innerHTML = `<div class="kicker">Anotador · ${esc(MN(x.modalidad))}</div>${liveBoard(x, serverNow(), false)}${
+    box.innerHTML = `<div class="kicker">Anotador · ${esc(MN(x.modalidad))}</div>${liveBoard(x, serverNow(), false, anBusy ? "dis" : true)}${
       reloj ? `<div class="lv-ctl an-reloj" role="group" aria-label="Reloj del partido">${reloj}</div>` : ""
     }${
       st === "pre" ? '<p class="hint">El partido aún no ha empezado. Puedes empezarlo tú o el entrenador: el reloj es el mismo para los dos.</p>' : ""
@@ -20125,8 +20183,14 @@
         xx = e.target.closest("[data-anx]"),
         sd = e.target.closest("[data-ans]"),
         rl = e.target.closest("[data-anr]"),
-        cm = e.target.closest("[data-anc]");
+        cm = e.target.closest("[data-anc]"),
+        sqb = e.target.closest("[data-saque]");
       if (anBusy) return;
+      if (sqb) {
+        let q = sqb.dataset.saque,
+          nv = anRow && anRow.saque === q ? "" : q;
+        return anCall("anotar_saque", { q: nv }, () => (nv ? "Saque inicial apuntado: " + (nv === "n" ? anRow.equipo : anRow.rival || "Rival") + "." : "Saque inicial quitado."));
+      }
       if (cm) {
         if (cm.dataset.anc === "emit0" && !confirm("¿Cortar el directo para la familia? La grabación sigue.")) return;
         if (cm.dataset.anc === "stop" && !confirm("¿Parar la grabación? Después hay que guardar el vídeo en el móvil que graba (desde aquí no se puede).")) return;
