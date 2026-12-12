@@ -53,8 +53,10 @@ M=lambda pg:pg.evaluate("(()=>{let m=window.__db.futbol_personal_partidos[0];ret
 wait=lambda pg,js:pg.wait_for_function('(()=>{let d=(window.__db.directos||[])[0];return '+js+'})()',timeout=4000)
 
 
-# v11.108 Minutos jugados de cada jugador al hacer un cambio (campo y banquillo), calculados con el reloj y los cambios
+# v11.108/v11.109 Minutos (y segundos, en vivo) jugados de cada jugador al hacer un cambio (campo y banquillo), calculados con el reloj y los cambios
 EV=lambda pg:pg.evaluate("(window.__db.directos[0].eventos||[]).filter(e=>e.t==='s')")
+def sg(v):
+    a,b=v.split(':');return int(a)*60+int(b)
 def mins(pg,attr):
     return pg.evaluate("(a)=>Object.fromEntries([...document.querySelectorAll('.lv-pick [data-'+a+']')].map(b=>[b.getAttribute('data-'+a),(b.querySelector('.lvmin')||{}).textContent||'']))",attr)
 with sync_playwright() as p:
@@ -67,22 +69,27 @@ with sync_playwright() as p:
     pg.click('[data-live=start]');wait(pg,"d.estado==='1T'")
     pg.click('[data-live=sub]');pg.wait_for_selector('.lv-multi')
     o=mins(pg,'lvso');i=mins(pg,'lvsi')
-    check('al empezar: todos con 0 minutos (campo y banquillo)',len(o)==7 and len(i)==1 and all(v=="0'" for v in list(o.values())+list(i.values())),(o,i))
-    check('el texto explica los minutos','minutos que lleva jugados' in pg.text_content('.lv-multi .hint'))
+    check('al empezar: todos con 0 minutos (campo y banquillo)',len(o)==7 and len(i)==1 and all(sg(v)<=3 for v in o.values()) and i.get('q7')=="0:00",(o,i))
+    check('el texto explica los minutos','minutos y segundos que lleva jugados' in pg.text_content('.lv-multi .hint'))
     pg.click('[data-live=nopick]')
     pg.clock.fast_forward('10:05');pg.wait_for_timeout(300)
     pg.click('[data-live=sub]');pg.wait_for_selector('.lv-multi')
     o=mins(pg,'lvso');i=mins(pg,'lvsi')
-    check('a los 10 min: los titulares llevan 10\' y el suplente 0\'',all(v=="10'" for v in o.values()) and i.get('q7')=="0'",(o,i))
+    check('a los 10 min: los titulares llevan 10\' y el suplente 0\'',all(605<=sg(v)<=615 for v in o.values()) and len(set(o.values()))==1 and i.get('q7')=="0:00",(o,i))
     pg.click('[data-lvso=q0]');pg.click('[data-lvsi=q7]');pg.click('[data-live=subok]')
     pg.wait_for_function("(window.__db.directos[0].eventos||[]).some(e=>e.t==='s')",timeout=4000)
-    m=EV(pg)[0]['m']
+    e=EV(pg)[0]
+    check('el cambio guarda el segundo exacto',605000<=e.get('ms',-1)<=615000,e.get('ms'))
     pg.clock.fast_forward('15:00');pg.wait_for_timeout(300)
     pg.click('[data-live=sub]');pg.wait_for_selector('.lv-multi')
     o=mins(pg,'lvso');i=mins(pg,'lvsi')
-    check('tras el cambio: el que salió se queda con sus minutos (banquillo)',i.get('q0')=="%d'"%m,(i,m))
-    check('el que entró cuenta desde que entró',o.get('q7')=="%d'"%(25-m),(o.get('q7'),m))
-    check('los que siguen en el campo llevan 25\'',o.get('q1')=="25'",o.get('q1'))
+    check('tras el cambio: el que salió se queda con lo que jugó (banquillo)',sg(i.get('q0'))==e['ms']//1000,(i,e['ms']))
+    check('el que entró cuenta desde el segundo del cambio',abs(sg(o.get('q7'))+sg(i.get('q0'))-sg(o.get('q1')))<=1,(o.get('q7'),i.get('q0'),o.get('q1')))
+    check('los que siguen en el campo llevan más de 25 min',1505<=sg(o.get('q1'))<=1520,o.get('q1'))
+    pg.clock.run_for(3000);pg.wait_for_timeout(200)
+    o2=mins(pg,'lvso');i2=mins(pg,'lvsi')
+    check('con la pantalla abierta los del campo siguen contando',sg(o2.get('q1'))-sg(o.get('q1'))>=3 and sg(o2.get('q7'))-sg(o.get('q7'))>=3,o2)
+    check('y los del banquillo no',i2.get('q0')==i.get('q0'),i2)
     st=pg.evaluate("(()=>{let e=document.querySelector('.lv-pick .lvmin');let s=getComputedStyle(e);return [s.display,s.fontWeight]})()")
     check('la etiqueta se ve (estilo)',st[0]=='inline-block',st)
     pg.click('[data-live=nopick]')

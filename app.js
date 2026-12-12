@@ -12186,7 +12186,7 @@
         "<b>El reloj</b>: «Empezar partido», «Pausar» / «Reanudar», «Descanso», «Empezar 2ª parte» y «Terminar partido». Con «−1'» y «+1'» corriges el minuto. <b>«↺ Reiniciar reloj»</b> lo deja otra vez en «Sin empezar» (0'), por ejemplo después de un partido de prueba; los goles y lo apuntado se quedan (los quitas con la ✕ si quieres).",
         "<b>Cambios</b>: pulsa «🔄 Cambio» y marca a <b>todos los que salen</b> y a <b>todos los que entran</b> a la vez (salen con su dorsal). Van por parejas en el orden en que los toques: el 1º que sale por el 1º que entra, el 2º por el 2º… Abajo ves las parejas y pulsas «Hacer 2 cambios» (o los que sean). Si sale uno y no entra nadie (por una lesión sin cambios), márcalo solo a él. Toca otra vez a un jugador para desmarcarlo. <b>Tarjetas</b>: pulsa «Amarilla» o «Roja» y elige al jugador. La segunda amarilla cuenta como expulsión. Con la ✕ quitas un gol, cambio o tarjeta apuntado por error.",
         "<b>Ventanas de cambios</b>: desde <b>juvenil en fútbol 11</b> (categoría Juvenil o Senior) se juega con <b>3 ventanas de cambios por parte</b> y en cada ventana cambias a los jugadores que quieras. En el Directo te salen las ventanas de la 1ª y la 2ª parte: toca la que toca («Ventana 1», «Ventana 2»…) o «🔄 Cambio», marca a los que salen y a los que entran y listo, esa ventana queda hecha con sus cambios. En la <b>penúltima</b> te avisa de que después solo te queda una, y en la <b>última</b> te avisa de que metas en ella todos los cambios que quieras hacer. Si ya no te quedan y apuntas otro, te pregunta antes.",
-        "<b>⏱ Minutos jugados al hacer un cambio</b>: al pulsar «🔄 Cambio» (o una ventana), al lado del nombre de cada jugador sale una etiqueta con los <b>minutos que lleva jugados</b>, tanto los que están en el campo como los del banquillo (los que aún no han jugado salen con 0'). Así repartes mejor los minutos entre todos. Se calculan solos con el reloj del directo, los titulares y los cambios y expulsiones que vas apuntando, sin que cada jugador lleve nada encima. También los ve el anotador al apuntar un cambio. Sirve en fútbol 7, fútbol 11 y fútbol sala, y es gratis para todos.",
+        "<b>⏱ Minutos jugados al hacer un cambio</b>: al pulsar «🔄 Cambio» (o una ventana), al lado del nombre de cada jugador sale un contador con los <b>minutos y segundos que lleva jugados</b> (por ejemplo 12:34), tanto los que están en el campo como los del banquillo (los que aún no han jugado salen con 0:00). Los del campo siguen contando en vivo mientras miras, el que entra empieza a contar desde el segundo exacto del cambio y el que sale se queda con lo que ha jugado. Así repartes mejor los minutos entre todos. Se calculan solos con el reloj del directo, los titulares y los cambios y expulsiones que vas apuntando, sin que cada jugador lleve nada encima. También los ve el anotador al apuntar un cambio. Sirve en fútbol 7, fútbol 11 y fútbol sala, y es gratis para todos.",
         "<b>Cambios del descanso</b>: no gastan ventana. Entre la 1ª y la 2ª parte tienes la fila «Descanso»: durante el descanso pulsa «🔄 Cambio» o «+ Cambio del descanso», y si se te olvidó apuntarlos, también puedes hacerlo ya en la 2ª parte con «+ Cambio del descanso». Se guardan con el minuto del descanso y en la lista salen como «Desc.».",
         "<b>En diferido</b>: si no pudiste apuntar los cambios durante el partido, pulsa «Terminar partido» y luego, en la fila de cada parte, toca la ventana que quieras («apuntar»). Pon el minuto, marca los que salen y los que entran y listo. Los del descanso, con «+ Cambio del descanso». Los minutos de cada jugador se recalculan solos.",
         "Las ventanas se activan solas con la categoría Juvenil o Senior en fútbol 11. En cualquier otro partido (fútbol 7 o fútbol 11 de otra categoría) puedes ponerlas o quitarlas con la casilla «Ventanas de cambios (3 por parte)». En fútbol sala no salen, porque los cambios son libres. Gratis: control de ventanas en 3 partidos al mes; con Pro, ilimitado. Cambiar a varios jugadores a la vez es gratis siempre.",
@@ -15226,12 +15226,37 @@
       tar = [];
     lvOrden(Array.isArray(evs) ? evs : [], pm).forEach((e) => {
       if (e.r) return;
-      if (e.t === "s") cam.push({ m: e.ds ? pm : Number(e.m) || 0, sale: e.pid, entra: e.pin });
-      if (e.t === "a" || e.t === "r") tar.push({ m: Number(e.m) || 0, pid: e.pid, c: e.t });
+      let t = e.ds ? pm : e.ms >= 0 ? e.ms / 60000 : Number(e.m) || 0;
+      if (e.t === "s") cam.push({ m: t, sale: e.pid, entra: e.pin });
+      if (e.t === "a" || e.t === "r") tar.push({ m: t, pid: e.pid, c: e.t });
     });
+    lvMinCtx = { jug, x };
     return calcMin(jug, cam, tar, lvAhora(x));
   }
-  const lvMinTag = (mins, id) => (mins && id in mins ? `<small class="lvmin">${Math.floor(mins[id] || 0)}'</small>` : "");
+  /* v11.109: momento exacto (en minutos de partido, con segundos) de un cambio o tarjeta hecho en vivo,
+     para que el que entra cuente desde ese segundo y no desde el minuto redondeado */
+  function lvMs(e, x) {
+    if (x.estado === "1T" || x.estado === "2T") e.ms = Math.round(lvAhora(x) * 60000);
+  }
+  /* «12:34»: minutos y segundos jugados */
+  const lvMmss = (v) => {
+    let t = Math.max(0, Math.floor((v || 0) * 60));
+    return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+  };
+  let lvMinCtx = null;
+  const lvMinTag = (mins, id) => (mins && id in mins ? `<small class="lvmin" data-lvminid="${esc(id)}">${lvMmss(mins[id])}</small>` : "");
+  /* Con la pantalla de cambios abierta, los contadores siguen corriendo cada segundo */
+  setInterval(() => {
+    if (document.hidden || !lvMinCtx) return;
+    let els = document.querySelectorAll(".lvmin[data-lvminid]");
+    if (!els.length) return;
+    let c = lvMinCtx,
+      mins = lvMinutos(c.jug, c.x.eventos, c.x);
+    for (let i = 0; i < els.length; i++) {
+      let id = els[i].getAttribute("data-lvminid");
+      if (id in mins) els[i].textContent = lvMmss(mins[id]);
+    }
+  }, 1000);
   function liveView() {
     let m = state.matches.find((z) => z.id === state.live),
       x = liveRows[state.live];
@@ -15489,7 +15514,7 @@
         fin && !ds
           ? `<label class="lv-smin">Minuto del cambio <small>(diferido)</small><input id="lvSubMin" type="number" min="${state.lvW === 2 ? pm + 1 : 1}" max="${state.lvW === 1 ? pm + 15 : pm * 2 + 15}" inputmode="numeric" value="${state.lvSubMin || (state.lvW === 1 ? pm : pm * 2)}"></label>`
           : "";
-    return `<div class="lv-pick lv-multi"><h3>${t}</h3>${side}${aviso}${minIn}<p class="hint">Toca a todos los que salen y a todos los que entran. Van por parejas en el orden en que los toques (1 por 1, 2 por 2…). Al lado de cada nombre ves los <b>minutos que lleva jugados</b>.</p><h4>▼ Salen <small>${nn ? nn + " marcados" : ""}</small></h4><div class="slotmenu">${onL.map((id) => B(id, "o")).join("") || '<span class="muted">No hay nadie en el campo.</span>'}</div><h4>▲ Entran <small>${S.i.length ? S.i.length + " marcados" : ""}</small></h4><div class="slotmenu">${banL.map((id) => B(id, "i")).join("") || '<span class="muted">No quedan suplentes convocados.</span>'}</div>${par ? `<ul class="lv-par">${par}</ul>` : ""}<div class="lv-ctl"><button class="primary" data-live="subok" ${nn ? "" : "disabled"}>${nn ? `Hacer ${nn > 1 ? nn + " cambios" : "el cambio"}` : "Marca quién sale"}</button><button class="danger" data-live="nopick">Cancelar</button></div></div>`;
+    return `<div class="lv-pick lv-multi"><h3>${t}</h3>${side}${aviso}${minIn}<p class="hint">Toca a todos los que salen y a todos los que entran. Van por parejas en el orden en que los toques (1 por 1, 2 por 2…). Al lado de cada nombre ves los <b>minutos y segundos que lleva jugados</b>, contando en vivo.</p><h4>▼ Salen <small>${nn ? nn + " marcados" : ""}</small></h4><div class="slotmenu">${onL.map((id) => B(id, "o")).join("") || '<span class="muted">No hay nadie en el campo.</span>'}</div><h4>▲ Entran <small>${S.i.length ? S.i.length + " marcados" : ""}</small></h4><div class="slotmenu">${banL.map((id) => B(id, "i")).join("") || '<span class="muted">No quedan suplentes convocados.</span>'}</div>${par ? `<ul class="lv-par">${par}</ul>` : ""}<div class="lv-ctl"><button class="primary" data-live="subok" ${nn ? "" : "disabled"}>${nn ? `Hacer ${nn > 1 ? nn + " cambios" : "el cambio"}` : "Marca quién sale"}</button><button class="danger" data-live="nopick">Cancelar</button></div></div>`;
   }
   function liveSubOk(m, x) {
     let S = state.lvSub || { o: [], i: [] },
@@ -15520,6 +15545,7 @@
     S.o.forEach((o, j) => {
       let e = { id: rid(), m: mi, t: "s", v, p: h || 2 };
       if (!h) e.ds = 1;
+      else if (!fin) lvMs(e, x);
       liveWho(e, o);
       if (S.i[j]) liveWho(e, S.i[j], "i");
       x.eventos.push(e);
@@ -16069,6 +16095,7 @@
     if (!Array.isArray(x.eventos)) x.eventos = [];
     if (lvCount(x) >= 80) return note("Demasiadas jugadas apuntadas en este partido.");
     let e = { id: rid(), m: liveMin(x), t };
+    lvMs(e, x);
     liveWho(e, pid);
     if (pin) liveWho(e, pin, "i");
     x.eventos.push(e);
