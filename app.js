@@ -12186,6 +12186,7 @@
         "<b>El reloj</b>: «Empezar partido», «Pausar» / «Reanudar», «Descanso», «Empezar 2ª parte» y «Terminar partido». Con «−1'» y «+1'» corriges el minuto. <b>«↺ Reiniciar reloj»</b> lo deja otra vez en «Sin empezar» (0'), por ejemplo después de un partido de prueba; los goles y lo apuntado se quedan (los quitas con la ✕ si quieres).",
         "<b>Cambios</b>: pulsa «🔄 Cambio» y marca a <b>todos los que salen</b> y a <b>todos los que entran</b> a la vez (salen con su dorsal). Van por parejas en el orden en que los toques: el 1º que sale por el 1º que entra, el 2º por el 2º… Abajo ves las parejas y pulsas «Hacer 2 cambios» (o los que sean). Si sale uno y no entra nadie (por una lesión sin cambios), márcalo solo a él. Toca otra vez a un jugador para desmarcarlo. <b>Tarjetas</b>: pulsa «Amarilla» o «Roja» y elige al jugador. La segunda amarilla cuenta como expulsión. Con la ✕ quitas un gol, cambio o tarjeta apuntado por error.",
         "<b>Ventanas de cambios</b>: desde <b>juvenil en fútbol 11</b> (categoría Juvenil o Senior) se juega con <b>3 ventanas de cambios por parte</b> y en cada ventana cambias a los jugadores que quieras. En el Directo te salen las ventanas de la 1ª y la 2ª parte: toca la que toca («Ventana 1», «Ventana 2»…) o «🔄 Cambio», marca a los que salen y a los que entran y listo, esa ventana queda hecha con sus cambios. En la <b>penúltima</b> te avisa de que después solo te queda una, y en la <b>última</b> te avisa de que metas en ella todos los cambios que quieras hacer. Si ya no te quedan y apuntas otro, te pregunta antes.",
+        "<b>⏱ Minutos jugados al hacer un cambio</b>: al pulsar «🔄 Cambio» (o una ventana), al lado del nombre de cada jugador sale una etiqueta con los <b>minutos que lleva jugados</b>, tanto los que están en el campo como los del banquillo (los que aún no han jugado salen con 0'). Así repartes mejor los minutos entre todos. Se calculan solos con el reloj del directo, los titulares y los cambios y expulsiones que vas apuntando, sin que cada jugador lleve nada encima. También los ve el anotador al apuntar un cambio. Sirve en fútbol 7, fútbol 11 y fútbol sala, y es gratis para todos.",
         "<b>Cambios del descanso</b>: no gastan ventana. Entre la 1ª y la 2ª parte tienes la fila «Descanso»: durante el descanso pulsa «🔄 Cambio» o «+ Cambio del descanso», y si se te olvidó apuntarlos, también puedes hacerlo ya en la 2ª parte con «+ Cambio del descanso». Se guardan con el minuto del descanso y en la lista salen como «Desc.».",
         "<b>En diferido</b>: si no pudiste apuntar los cambios durante el partido, pulsa «Terminar partido» y luego, en la fila de cada parte, toca la ventana que quieras («apuntar»). Pon el minuto, marca los que salen y los que entran y listo. Los del descanso, con «+ Cambio del descanso». Los minutos de cada jugador se recalculan solos.",
         "Las ventanas se activan solas con la categoría Juvenil o Senior en fútbol 11. En cualquier otro partido (fútbol 7 o fútbol 11 de otra categoría) puedes ponerlas o quitarlas con la casilla «Ventanas de cambios (3 por parte)». En fútbol sala no salen, porque los cambios son libres. Gratis: control de ventanas en 3 partidos al mes; con Pro, ilimitado. Cambiar a varios jugadores a la vez es gratis siempre.",
@@ -15208,6 +15209,29 @@
     });
     return { on, fuera };
   }
+  /* ===== Minutos jugados en directo (v11.108) =====
+     Al hacer un cambio, cada jugador (en el campo y en el banquillo) muestra los minutos que lleva jugados,
+     para repartir mejor los minutos. Salen del reloj del directo, los titulares y los cambios/expulsiones
+     apuntados (los mismos datos que al terminar el partido). Sin dispositivo por jugador. Gratis para todos. */
+  function lvAhora(x) {
+    let pm = Number(x.parte_min) || 45;
+    if (x.estado === "pre") return 0;
+    if (x.estado === "DES") return pm;
+    if (x.estado === "FIN") return pm * 2;
+    return liveElapsed(x, serverNow()) / 60000 + (x.estado === "2T" ? pm : 0);
+  }
+  function lvMinutos(jug, evs, x) {
+    let pm = Number(x.parte_min) || 45,
+      cam = [],
+      tar = [];
+    lvOrden(Array.isArray(evs) ? evs : [], pm).forEach((e) => {
+      if (e.r) return;
+      if (e.t === "s") cam.push({ m: e.ds ? pm : Number(e.m) || 0, sale: e.pid, entra: e.pin });
+      if (e.t === "a" || e.t === "r") tar.push({ m: Number(e.m) || 0, pid: e.pid, c: e.t });
+    });
+    return calcMin(jug, cam, tar, lvAhora(x));
+  }
+  const lvMinTag = (mins, id) => (mins && id in mins ? `<small class="lvmin">${Math.floor(mins[id] || 0)}'</small>` : "");
   function liveView() {
     let m = state.matches.find((z) => z.id === state.live),
       x = liveRows[state.live];
@@ -15426,11 +15450,12 @@
       al = m.alineacion || {},
       ids = entries(m).map((e) => e.id),
       gk = gkOf(al, ids),
+      mins = lvMinutos(entries(m), x.eventos, x),
       srt = (a) => a.slice().sort((p, q) => name(p).localeCompare(name(q), "es")),
       B = (id, k) => {
         let L = S[k],
           j = L.indexOf(id);
-        return `<button data-lvs${k}="${esc(id)}" class="${j >= 0 ? "selected" : ""}" aria-pressed="${j >= 0}">${j >= 0 ? `<b class="lvn">${j + 1}</b>` : ""}${esc(dname(id))}${id === al.capitan ? " (C)" : ""}${id === gk ? " (POR)" : ""}</button>`;
+        return `<button data-lvs${k}="${esc(id)}" class="${j >= 0 ? "selected" : ""}" aria-pressed="${j >= 0}">${j >= 0 ? `<b class="lvn">${j + 1}</b>` : ""}${esc(dname(id))}${id === al.capitan ? " (C)" : ""}${id === gk ? " (POR)" : ""}${lvMinTag(mins, id)}</button>`;
       },
       onL = srt([...c.on]),
       banL = srt(ids.filter((id) => !c.on.has(id) && !c.fuera.has(id))),
@@ -15464,7 +15489,7 @@
         fin && !ds
           ? `<label class="lv-smin">Minuto del cambio <small>(diferido)</small><input id="lvSubMin" type="number" min="${state.lvW === 2 ? pm + 1 : 1}" max="${state.lvW === 1 ? pm + 15 : pm * 2 + 15}" inputmode="numeric" value="${state.lvSubMin || (state.lvW === 1 ? pm : pm * 2)}"></label>`
           : "";
-    return `<div class="lv-pick lv-multi"><h3>${t}</h3>${side}${aviso}${minIn}<p class="hint">Toca a todos los que salen y a todos los que entran. Van por parejas en el orden en que los toques (1 por 1, 2 por 2…).</p><h4>▼ Salen <small>${nn ? nn + " marcados" : ""}</small></h4><div class="slotmenu">${onL.map((id) => B(id, "o")).join("") || '<span class="muted">No hay nadie en el campo.</span>'}</div><h4>▲ Entran <small>${S.i.length ? S.i.length + " marcados" : ""}</small></h4><div class="slotmenu">${banL.map((id) => B(id, "i")).join("") || '<span class="muted">No quedan suplentes convocados.</span>'}</div>${par ? `<ul class="lv-par">${par}</ul>` : ""}<div class="lv-ctl"><button class="primary" data-live="subok" ${nn ? "" : "disabled"}>${nn ? `Hacer ${nn > 1 ? nn + " cambios" : "el cambio"}` : "Marca quién sale"}</button><button class="danger" data-live="nopick">Cancelar</button></div></div>`;
+    return `<div class="lv-pick lv-multi"><h3>${t}</h3>${side}${aviso}${minIn}<p class="hint">Toca a todos los que salen y a todos los que entran. Van por parejas en el orden en que los toques (1 por 1, 2 por 2…). Al lado de cada nombre ves los <b>minutos que lleva jugados</b>.</p><h4>▼ Salen <small>${nn ? nn + " marcados" : ""}</small></h4><div class="slotmenu">${onL.map((id) => B(id, "o")).join("") || '<span class="muted">No hay nadie en el campo.</span>'}</div><h4>▲ Entran <small>${S.i.length ? S.i.length + " marcados" : ""}</small></h4><div class="slotmenu">${banL.map((id) => B(id, "i")).join("") || '<span class="muted">No quedan suplentes convocados.</span>'}</div>${par ? `<ul class="lv-par">${par}</ul>` : ""}<div class="lv-ctl"><button class="primary" data-live="subok" ${nn ? "" : "disabled"}>${nn ? `Hacer ${nn > 1 ? nn + " cambios" : "el cambio"}` : "Marca quién sale"}</button><button class="danger" data-live="nopick">Cancelar</button></div></div>`;
   }
   function liveSubOk(m, x) {
     let S = state.lvSub || { o: [], i: [] },
@@ -15515,13 +15540,14 @@
       al = m.alineacion || {},
       ids = entries(m).map((e) => e.id),
       gk = gkOf(al, ids),
+      mins = k.out ? lvMinutos(entries(m), x.eventos, x) : null,
       L = (arr) =>
         arr
           .slice()
           .sort((a, b) => name(a).localeCompare(name(b), "es"))
           .map(
             (id) =>
-              `<button data-lvp="${esc(id)}">${esc(dname(id))}${id === al.capitan ? " (C)" : ""}${id === gk ? " (POR)" : ""}</button>`,
+              `<button data-lvp="${esc(id)}">${esc(dname(id))}${id === al.capitan ? " (C)" : ""}${id === gk ? " (POR)" : ""}${lvMinTag(mins, id)}</button>`,
           )
           .join(""),
       t,
@@ -19879,8 +19905,9 @@
     let x = anRow,
       jug = anJug(),
       c = anCampo(),
+      mins = k === "sub" || (k && k.out) ? lvMinutos(jug.map((j) => ({ id: j.id, starter: !!j.s })), x.eventos, x) : null,
       L = (ids, attr) =>
-        ids.map((id) => `<button data-${attr}="${esc(id)}">${esc(anJn(id))}</button>`).join(""),
+        ids.map((id) => `<button data-${attr}="${esc(id)}">${esc(anJn(id))}${lvMinTag(mins, id)}</button>`).join(""),
       no = '<button class="danger" data-an="no">Cancelar</button>',
       side =
         k === "sub" || k === "a" || k === "r"
