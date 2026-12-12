@@ -12207,7 +12207,7 @@
         "<b>🎯 Seguir la jugada (estilo Veo)</b>: en la cámara, toca <b>«🎯 Seguir la jugada»</b>. Pon el móvil <b>quieto en el trípode</b>, lo más alto posible y en el centro de la banda, viendo <b>todo el campo</b> (si tu móvil tiene la cámara <b>0,5x</b> o gran angular, la app intenta ponerla sola). La app mira en el propio móvil dónde se mueven los jugadores y el balón y <b>se acerca y mueve la imagen sola</b> hacia la jugada, suave, como si hubiera un cámara. Lo que ves en la pantalla es lo que se graba y lo que ve la familia en el directo. Si nadie se mueve, se queda quieta; si mueves el móvil, espera a que se quede quieto. <b>No se va detrás de la gente que pasa pegada a la cámara</b> (entrenador, público) y solo cambia de lado si la jugada se ha ido de verdad, así que tarda un segundo en girar: es a propósito, para no ir y venir. Ponlo algo separado del banquillo, viendo las dos porterías. Con <b>«🔍 Encuadre»</b> eliges cuánto se acerca: <b>Abierto</b> (el normal: se ve más campo y el balón), <b>Medio</b> o <b>Cerrado</b> (acerca más, pero se ve menos campo y algo menos nítido); la app lo recuerda. Cuando la jugada se va hacia un lado, la imagen llega hasta esa portería. Se quita tocando otra vez el botón. No hace falta internet ni soporte motorizado. En móviles o iPad antiguos mira menos veces por segundo y, si van muy justos, se quita sola y avisa. Plan gratuito: <b>2 partidos o entrenos al mes</b>; con Pro, ilimitado.",
         "<b>Cuántos te siguen</b>: en el Directo, debajo del marcador (y en la cámara), ves cuántas personas tienen abierto ahora el enlace del directo, por ejemplo «👁 12 personas están viendo el directo ahora». Cuenta a todos los que lo miran, con vídeo o solo el marcador, y se actualiza cada 15 segundos. Quien sigue el partido desde el enlace también ve cuántos son. Gratis para todos.",
         "<b>La familia en el enlace del directo</b>: mientras ven el vídeo, su pantalla tampoco se apaga. Si giran el móvil, el vídeo se pone en grande en toda la pantalla, con el marcador dentro. Si se les corta la conexión, el vídeo vuelve solo.",
-        "<b>Si te llaman mientras grabas o emites</b>: no se corta nada. La grabación y el vídeo en directo siguen; mientras dura la llamada la cámara o el sonido pueden quedarse en pausa y sale el aviso «Cámara o sonido en pausa», y la familia ve «Pausa» con el marcador al día. Tu conversación no se graba ni se oye en el directo. Al colgar, la cámara y el sonido vuelven solos (no cierres la cámara). Si contestas y sales de la app, vuelve a ella al colgar. <b>Avisos del móvil</b> (por ejemplo el de batería baja al 20 % en iPhone, o una alarma): cortan un momento el micrófono, pero la grabación sigue; ese momento queda en silencio y el sonido vuelve solo en el mismo vídeo. Para un partido entero, conecta el móvil a una batería externa. Para que no te interrumpan, pon el móvil en modo «No molestar» o en modo avión con wifi durante el partido (en modo avión solo puedes emitir con wifi).",
+        "<b>Si te llaman mientras grabas o emites</b>: no se corta nada. La grabación y el vídeo en directo siguen; mientras dura la llamada la cámara o el sonido pueden quedarse en pausa y sale el aviso «Cámara o sonido en pausa», y la familia ve «Pausa» con el marcador al día. Tu conversación no se graba ni se oye en el directo. Al colgar, la cámara y el sonido vuelven solos (no cierres la cámara). Si contestas y sales de la app, vuelve a ella al colgar. <b>Si sales de la app grabando</b> (por ejemplo a WhatsApp a mandar el enlace): el móvil para la cámara mientras estás fuera, así que la grabación se pausa sola esos segundos y sigue sola al volver; el vídeo guardado no tiene cortes ni el cartel «Pausa» (la familia del directo sí ve «Pausa» ese rato). Mientras, en la cámara pone «⏸ Sin imagen: sigue sola». <b>Avisos del móvil</b> (por ejemplo el de batería baja al 20 % en iPhone, o una alarma): cortan un momento el micrófono, pero la grabación sigue; ese momento queda en silencio y el sonido vuelve solo en el mismo vídeo. Para un partido entero, conecta el móvil a una batería externa. Para que no te interrumpan, pon el móvil en modo «No molestar» o en modo avión con wifi durante el partido (en modo avión solo puedes emitir con wifi).",
         "<b>🎥 Mis vídeos: el vídeo se guarda solo</b>: mientras grabas (con «● Grabar» o al emitir el directo, en el partido o en el entreno), el vídeo se va guardando en tu móvil, sin subirlo a internet. Al pulsar <b>«Parar»</b>, al cortar el directo o si el anotador para la grabación, <b>ya está guardado</b> en <b>«Mis vídeos»</b>, sin tocar nada: lo ves en <b>Inicio › Mis vídeos</b> o en <b>Mi cuenta › 🎥 Mis vídeos</b>. Si la app se cierra grabando (se apaga la pantalla, una llamada, se queda sin batería), lo grabado hasta ese momento también se queda ahí y al volver a abrir la app te sale «🎥 Tu vídeo está a salvo». <b>En Android</b>, además, se baja solo a <b>Descargas</b> y lo ves en la galería (lo quitas en «Mis vídeos» si no lo quieres). <b>En iPhone y iPad</b> el sistema no deja que ninguna app meta un vídeo en Fotos sin que tú lo pulses: desde «Mis vídeos» pulsa «Guardar en Fotos» y elige «Guardar vídeo» cuando quieras. En «Mis vídeos» también puedes verlo (▶ Ver), compartirlo y borrarlo; ocupan espacio en el móvil, así que borra los que ya tengas en la galería. Plan gratuito: «Mis vídeos» guarda <b>3 vídeos</b> (los de más se quedan 7 días); con Pro, sin límite.",
         "Grabar vídeo gasta mucha batería y calienta el móvil. Para un partido entero, conéctalo a una <b>batería externa</b> o al cargador, quita el <b>ahorro de batería</b>, baja el brillo y no lo dejes al sol: si se calienta demasiado o se queda sin batería, el móvil se puede apagar solo.",
         "<b>Enlaces antes del partido</b>: no hace falta esperar a estar en el campo. En «Partidos», debajo de un partido que aún no se ha jugado, pulsa <b>«Preparar enlaces del directo»</b> (o, al editar el partido, «Enlaces del directo»). Ahí mandas por WhatsApp el <b>enlace para la familia</b> y creas y mandas el <b>enlace del anotador</b>. Son los mismos enlaces del Directo: cuando pulses «Empezar partido» se ponen en marcha solos, sin mandar nada más. Si cambias el rival o los convocados, el anotador los ve al momento.",
@@ -12243,7 +12243,7 @@
         "<b>Enviar el entreno a los jugadores</b>: prepara el entreno antes (qué vais a trabajar, los ejercicios con su explicación y el circuito) y pulsa «Enviar el entreno a los jugadores». Te sale el mensaje escrito para mandarlo por WhatsApp al grupo, así llegan sabiendo lo que se va a hacer y pierdes menos tiempo explicando. Gratis: 3 envíos al mes; con Pro, ilimitados.",
         "<b>Grabar el entreno</b>: toca un día y pulsa «Grabar el entreno». Se abre la cámara; pon el móvil en horizontal, pulsa «● Grabar» y luego «Parar». Con «⛶ Pantalla completa» ves la cámara en grande, sin botones («☰ Botones» los vuelve a sacar). El vídeo sale siempre apaisado y sin deformarse, aunque gires el móvil mientras grabas. Con «Guardar en el móvil» o «Compartir / Guardar en galería» el vídeo se queda en tu móvil (no se sube a internet). El vídeo lleva el nombre del equipo y la fecha. Grabar es gratis. Mientras la cámara está abierta la pantalla no se apaga; si grabas mucho rato, conecta el móvil al cargador. Si te llaman mientras grabas, la grabación sigue y la cámara vuelve sola al colgar.",
         "<b>🎯 Seguir la jugada en el entreno</b>: con la cámara abierta («Grabar el entreno» o «📡 Emitir en directo»), toca «🎯 Seguir la jugada» y la imagen se acerca sola a donde están jugando, por ejemplo en un partidillo. Cuenta para los 2 partidos o entrenos al mes del plan gratuito; con Pro, ilimitado.",
-        "<b>Emitir el entreno en directo</b>: toca un día y pulsa «📡 Emitir en directo». Se abre la cámara. Pulsa «Enviar el enlace» para mandarlo por WhatsApp a las familias, al cuerpo técnico o al coordinador, y «📡 Emitir en directo» cuando vayas a empezar: lo ven en vivo desde el enlace, sin cuenta. Arriba ves cuántas personas lo están viendo; con «Cortar» paras la emisión. Puedes emitir y grabar a la vez. El enlace es el mismo todo el día. Plan gratuito: 2 entrenos en directo al mes (emitir varias veces el mismo día cuenta como uno); con Pro, ilimitados. Hasta 25 personas a la vez pueden ver el vídeo.",
+        "<b>Emitir el entreno en directo</b>: toca un día y pulsa «📡 Emitir en directo». Se abre la cámara. Pulsa «Enviar el enlace» para mandarlo por WhatsApp a las familias, al cuerpo técnico o al coordinador, y «📡 Emitir en directo» cuando vayas a empezar: lo ven en vivo desde el enlace, sin cuenta. Arriba ves cuántas personas lo están viendo; con «Cortar» paras la emisión. Puedes emitir y grabar a la vez. El enlace es el mismo todo el día. Si pulsas «Enviar el enlace» mientras grabas: en iPhone y iPad se abre la ventana de compartir encima de la app y la cámara no se para; en Android se abre WhatsApp, la grabación se pausa sola esos segundos y sigue al volver, sin cortes en el vídeo. Plan gratuito: 2 entrenos en directo al mes (emitir varias veces el mismo día cuenta como uno); con Pro, ilimitados. Hasta 25 personas a la vez pueden ver el vídeo.",
         "<b>Cámara externa en el entreno</b>: si emites el entreno con otra cámara a YouTube (por ejemplo con XbotGo), pulsa <b>«📺 Cámara externa»</b>, pega el enlace de YouTube y pulsa «Poner el vídeo». Quien abra el enlace del entreno de hoy (el mismo de «📡 Emitir en directo») lo ve ahí. Con «Enviar el enlace» lo mandas por WhatsApp. Cuenta para los 2 partidos o entrenos al mes con cámara externa del plan gratuito; con Pro, ilimitado.",
         "Abajo tienes la <b>asistencia por jugador</b>: cuántas veces ha venido (y cuántas llegó tarde), faltado o justificado, y su porcentaje.",
         "Cada equipo tiene sus propios entrenamientos. En el plan gratuito puedes guardar hasta 5 entrenamientos por modalidad; con el plan Pro, ilimitados.",
@@ -17244,6 +17244,7 @@
         g.fillText(t2, xx + w1 + pad, y0 + bh / 2);
       }
     }
+    camAutoPausa(c);
     if (document.hidden || camSinImagen(c)) camCartel(c);
     if (c.rec) {
       c.box.querySelectorAll("[data-camt],[data-camt2]").forEach((n) => (n.textContent = (c.pausaDesde ? "⏸ " : "● ") + camHora(camT(c))));
@@ -17257,7 +17258,45 @@
       return !t || t.readyState === "ended" || t.muted;
     },
     camVideo = (frente) => ({ facingMode: frente ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } });
-  /* Cartel «Pausa» dentro del vídeo: lo ve la familia en el directo y queda en la grabación */
+  /* v11.107: un entrenador (Android) grababa y emitía el entreno y, al ir a WhatsApp a mandar el enlace a las
+     familias, el vídeo guardado tenía 4-5 s con el cartel «Pausa»: fuera de la app el móvil para la cámara.
+     Ahora, mientras no hay imagen (app en segundo plano, llamada o cámara en pausa), la grabación se pausa sola
+     y sigue sola en cuanto vuelve la imagen: el vídeo guardado no tiene huecos ni cartel. La familia del directo
+     sigue viendo «Pausa». Es aparte de «⏸ Pausar» (c.pAuto solo la quita la propia app). */
+  function camAutoPausa(c) {
+    let r = c && c.rec;
+    if (!r || typeof r.pause !== "function") return;
+    let sin = document.hidden || camSinImagen(c),
+      ahora = Date.now();
+    try {
+      if (sin) {
+        c.pAutoVis = 0;
+        if (!c.pAuto && !c.pausaDesde && r.state === "recording") {
+          r.pause();
+          c.pAuto = true;
+          c.pausaDesde = ahora;
+          c.pAutoT = c.video.currentTime;
+          c.pAutoN = (c.pAutoN || 0) + 1;
+          camBotones();
+        }
+        return;
+      }
+      if (!c.pAuto) return;
+      /* Al volver, se espera a que la cámara dé imagen nueva (como mucho 3 s) para no grabar la imagen congelada */
+      c.pAutoVis = c.pAutoVis || ahora;
+      if (c.video.currentTime === c.pAutoT && ahora - c.pAutoVis < 3000) return;
+      c.pAuto = false;
+      if (r.state === "paused" && c.pausaDesde) {
+        r.resume();
+        c.pausaMs = (c.pausaMs || 0) + ahora - c.pausaDesde;
+      }
+      c.pausaDesde = 0;
+      camBotones();
+    } catch (e) {
+      c.pAuto = false;
+    }
+  }
+  /* Cartel «Pausa» dentro del vídeo: lo ve la familia en el directo (desde v11.107 la grabación se pausa mientras) */
   function camCartel(c) {
     let cv = c.canvas,
       w = cv.width,
@@ -17299,7 +17338,7 @@
       ? `<button class="danger" data-cam="unemit">${c.emite === "on" ? "● En directo · Cortar" : "Conectando… · Cortar"}</button>`
       : `<button class="secondary" data-cam="emit">${ic("live", 18)}Emitir para la familia${plan === "pro" ? "" : " (Pro)"}</button>`;
     let av = c.pausa
-      ? `<p class="cam-aviso" role="status">⏸️ <b>Cámara o sonido en pausa.</b> Una llamada u otra app los está usando. Vuelven solos en cuanto termine, no cierres la cámara${c.rec ? "; la grabación sigue" : ""}${c.emite ? "; la familia ve «Pausa» y el marcador" : ""}.</p>`
+      ? `<p class="cam-aviso" role="status">⏸️ <b>Cámara o sonido en pausa.</b> Una llamada u otra app los está usando. Vuelven solos en cuanto termine, no cierres la cámara${c.rec ? "; la grabación se pausa sola y sigue en cuanto vuelva la imagen, sin cortes en el vídeo" : ""}${c.emite ? "; la familia ve «Pausa» y el marcador" : ""}.</p>`
       : "";
     if (c.tr) {
       /* v11.52: el entreno también se puede emitir en directo, con su enlace para la familia o el cuerpo técnico */
@@ -17312,7 +17351,7 @@
         vd = xt && (c.emite || c.tr.live) ? viendoHtml(xt.id) : "";
       c.box.querySelector(".cam-ui").innerHTML = c.listo
         ? `<div class="cam-fin">${camFinHtml(c)}<button class="secondary" data-cam="again">Grabar otro trozo</button>${c.emite ? emt : ""}<button class="danger" data-cam="close">Cerrar</button></div>`
-        : `${av}${vd}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row">${emt}${lnk}</div><div class="cam-row">${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}<button class="secondary small" data-cam="grande" aria-label="Ver la cámara a pantalla completa">⛶ Pantalla completa</button></div>${c.dePie ? camDePie : ""}${c.rec ? "" : c.emite ? camSoloEmite : '<p class="cam-tip">Grabar el entreno: el vídeo se guarda solo en tu móvil, no se sube a internet. «📡 Emitir en directo» hace que quien tenga el enlace (la familia, el cuerpo técnico o el coordinador) vea el entreno en vivo, sin cuenta; puedes emitir y grabar a la vez. Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». Consejo: graba cada ejercicio por separado, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); si vas a grabar mucho rato, conecta el móvil al cargador y no lo dejes al sol.</p>'}`;
+        : `${av}${vd}<p class="cam-luz" data-camluz role="status"></p><div class="cam-row">${emt}${lnk}</div><div class="cam-row">${camRecBtns(c)}<button class="secondary" data-cam="flip" aria-label="Cambiar de cámara">Girar cámara</button></div><div class="cam-row"><button class="secondary small" data-cam="giro" aria-label="Enderezar la imagen">🔄 Imagen: ${camGiroTxt(c.giro)}</button>${lenteBtn(c)}${sgBtn(c)}<button class="secondary small" data-cam="grande" aria-label="Ver la cámara a pantalla completa">⛶ Pantalla completa</button></div>${c.dePie ? camDePie : ""}${c.rec ? "" : c.emite ? camSoloEmite : '<p class="cam-tip">Grabar el entreno: el vídeo se guarda solo en tu móvil, no se sube a internet. «📡 Emitir en directo» hace que quien tenga el enlace (la familia, el cuerpo técnico o el coordinador) vea el entreno en vivo, sin cuenta; puedes emitir y grabar a la vez. Si sales a WhatsApp a mandar el enlace mientras grabas, la grabación se pausa sola esos segundos y sigue al volver, sin cortes en el vídeo. Pon el móvil en horizontal; si la imagen sale de lado, toca «🔄 Imagen». Consejo: graba cada ejercicio por separado, los archivos más pequeños se guardan mejor. La pantalla se queda encendida sola mientras la cámara está abierta (si en tu iPhone se apaga igualmente, pon Ajustes › Pantalla y brillo › Bloqueo automático › Nunca); si vas a grabar mucho rato, conecta el móvil al cargador y no lo dejes al sol.</p>'}`;
       luzAviso();
       return;
     }
@@ -17334,7 +17373,9 @@
         ? '<button class="secondary cam-rec" disabled>⏳ Preparando el vídeo…</button>'
         : c.rec
         ? `${
-            c.pausaDesde
+            c.pAuto
+              ? '<button class="secondary" data-cam-pauto disabled>⏸ Sin imagen: sigue sola</button>'
+              : c.pausaDesde
               ? '<button class="primary" data-cam="resume">▶ Reanudar</button>'
               : typeof c.rec.pause === "function"
                 ? '<button class="secondary" data-cam="pause">⏸ Pausar</button>'
@@ -17346,10 +17387,12 @@
       r = c && c.rec;
     if (!r || typeof r.pause !== "function") return false;
     try {
-      if (on && r.state === "recording") {
+      if (on && c.pAuto) c.pAuto = false;
+      else if (on && r.state === "recording") {
         r.pause();
         c.pausaDesde = Date.now();
       } else if (!on && r.state === "paused") {
+        c.pAuto = false;
         r.resume();
         c.pausaMs = (c.pausaMs || 0) + Date.now() - c.pausaDesde;
         c.pausaDesde = 0;
@@ -17807,6 +17850,7 @@
         if (x && !x.ok) {
           x.b = new Blob([x.b, e.data], { type: c.tipo });
           if (c.listoDe === r) c.listo = x.b;
+          camMp4(c, x);
         }
         vgTrozo(c, r, e.data);
         return;
@@ -17843,6 +17887,7 @@
     c.t0 = Date.now();
     c.pausaMs = 0;
     c.pausaDesde = 0;
+    c.pAuto = false;
     c.parteDesde = 0;
     clearInterval(c.rotT);
     c.rotT = setInterval(() => camRota(c), 3000);
@@ -17890,13 +17935,23 @@
   function camParteFin(c, r) {
     if (r.mfFin) return;
     r.mfFin = true;
-    if (r.trozos.length) c.partes[r.mfIdx] = { b: new Blob(r.trozos, { type: c.tipo }), dur: r.mfDur || 0, ok: false };
+    if (r.trozos.length) camMp4(c, (c.partes[r.mfIdx] = { b: new Blob(r.trozos, { type: c.tipo }), dur: r.mfDur || 0, ok: false }));
     r.trozos = [];
     vgFin(c, r, r.mfDur || 0, false);
     if (cam === c && c.listo) {
       c.guardado = camTodoOk(c);
       camBotones();
     }
+  }
+  /* v11.107: duración real en la cabecera del MP4 (si no, WhatsApp solo manda los 3 primeros segundos) */
+  function camMp4(c, p) {
+    let viejo = p && p.b;
+    if (!viejo) return Promise.resolve();
+    return (p.mp4 = mp4Arregla(viejo).then((nb) => {
+      if (nb === viejo || p.b !== viejo) return;
+      p.b = nb;
+      if (c.listo === viejo) c.listo = nb;
+    }));
   }
   const camPartes = (c) => (c.partes || []).map((x, i) => x && ((x.i = i), x)).filter(Boolean),
     camTodoOk = (c) => camPartes(c).every((x) => x.ok);
@@ -17911,7 +17966,7 @@
     c.parando = false;
     c.sinSonido = false;
     let total = camT(c);
-    if (r.trozos.length) c.partes[r.mfIdx] = { b: new Blob(r.trozos, { type: c.tipo }), dur: total - (c.parteDesde || 0), ok: false };
+    if (r.trozos.length) camMp4(c, (c.partes[r.mfIdx] = { b: new Blob(r.trozos, { type: c.tipo }), dur: total - (c.parteDesde || 0), ok: false }));
     r.trozos = [];
     let ps = camPartes(c);
     c.listo = ps.length ? ps[ps.length - 1].b : null;
@@ -17919,6 +17974,7 @@
     c.horaFin = 0;
     c.dur = total;
     c.pausaDesde = 0;
+    c.pAuto = false;
     if (c.rec === r) c.rec = null;
     c.guardado = false;
     c.enArchivos = false;
@@ -17979,7 +18035,8 @@
     "Has salido de la app mientras " +
     (cam && cam.emite ? "emitías" : "grababas") +
     " (una llamada, otra app o la pantalla apagada). " +
-    (cam && cam.emite ? "El directo se vuelve a conectar solo. " : "La grabación sigue, pero ese rato puede no haberse grabado. ") +
+    (cam && cam.emite ? "El directo se vuelve a conectar solo. " : "") +
+    (cam && cam.rec ? "La grabación se ha pausado sola mientras estabas fuera y ya sigue: el vídeo no tendrá cortes de «Pausa». " : "") +
     (luzIOS
       ? "Si la pantalla se apagó sola: en el iPhone o iPad ve a Ajustes › Pantalla y brillo › Bloqueo automático › Nunca durante el partido, y quita el Modo de bajo consumo (con él se bloquea a los 30 segundos)."
       : "Si la pantalla se apagó sola: en Ajustes › Pantalla › Tiempo de espera de la pantalla, pon el máximo durante el partido, y quita el ahorro de batería.");
@@ -18073,7 +18130,7 @@
         c.huboPausa = false;
         note(
           "La cámara y el sonido han vuelto." +
-            (c.rec ? " La grabación ha seguido todo el rato." : "") +
+            (c.rec ? " La grabación se pausó sola mientras no había imagen y ya sigue, sin cortes en el vídeo." : "") +
             (c.emite ? " La familia vuelve a ver el vídeo." : "") +
             (c.sinSonido ? " Ojo: en este vídeo el sonido no vuelve hasta que pulses «Parar» y grabes otro trozo." : ""),
           true,
@@ -18504,6 +18561,7 @@
         m = l.find((x) => x.id === id);
       if (!m || !m.bytes) return;
       if (p) p.vid = id;
+      if (p && p.mp4) await p.mp4;
       if (!final) return;
       /* Si se cortó la copia (sin espacio), el vídeo entero solo está en memoria: hay que guardarlo con el botón */
       if (!r.vgMal) c.vgOk = id;
@@ -18548,6 +18606,160 @@
         );
     });
   }
+  /* v11.107: el vídeo grabado en Android (Chrome graba MP4 «por trozos») no dice cuánto dura: la cabecera pone
+     duración 0. En el móvil se ve entero, pero al mandarlo por WhatsApp, WhatsApp solo cogía los primeros 3 s
+     (lo que dura el primer trozo). Aquí se lee lo que dura cada trozo y se escribe la duración real en la
+     cabecera (mvhd, tkhd, mdhd y una caja mehd). No se copia el vídeo: el archivo nuevo es la cabecera nueva
+     más el resto del original. Si no es un MP4 de ese tipo o algo no cuadra, se deja tal cual. */
+  const mp4Lee = (b) =>
+    b.arrayBuffer
+      ? b.arrayBuffer()
+      : new Promise((ok, ko) => {
+          let fr = new FileReader();
+          fr.onload = () => ok(fr.result);
+          fr.onerror = () => ko(fr.error);
+          fr.readAsArrayBuffer(b);
+        });
+  const mp4Ty = (v, o) => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3));
+  const mp4U64 = (v, o) => v.getUint32(o) * 4294967296 + v.getUint32(o + 4);
+  const mp4P64 = (v, o, n) => {
+    v.setUint32(o, Math.floor(n / 4294967296));
+    v.setUint32(o + 4, n % 4294967296);
+  };
+  /* Cajas dentro de [o, e) de una vista: [{ty, o, sz, hd}] */
+  function mp4Cajas(v, o, e) {
+    let L = [];
+    while (o + 8 <= e) {
+      let sz = v.getUint32(o),
+        ty = mp4Ty(v, o + 4),
+        hd = 8;
+      if (sz === 1) {
+        if (o + 16 > e) break;
+        sz = mp4U64(v, o + 8);
+        hd = 16;
+      } else if (sz === 0) sz = e - o;
+      if (sz < hd || o + sz > e) break;
+      L.push({ ty, o, sz, hd });
+      o += sz;
+    }
+    return L;
+  }
+  async function mp4Arregla(b) {
+    if (!b || !/mp4/i.test(b.type || "") || b.size < 64) return b;
+    try {
+      let N = b.size,
+        o = 0,
+        moov = null,
+        dur = {},
+        n = 0,
+        trex = {};
+      while (o + 8 <= N) {
+        let V = new DataView(await mp4Lee(b.slice(o, Math.min(N, o + 8192)))),
+          sz = V.getUint32(0),
+          ty = mp4Ty(V, 4),
+          hd = 8;
+        if (sz === 1) {
+          sz = mp4U64(V, 8);
+          hd = 16;
+        } else if (sz === 0) sz = N - o;
+        if (sz < hd) break;
+        if (ty === "moov") {
+          if (moov || sz > 4194304) return b;
+          moov = { o, sz, hd, v: new DataView(await mp4Lee(b.slice(o, o + sz))) };
+          let mv = mp4Cajas(moov.v, hd, sz).find((x) => x.ty === "mvex");
+          if (!mv) return b;
+          mp4Cajas(moov.v, mv.o + mv.hd, mv.o + mv.sz)
+            .filter((x) => x.ty === "trex")
+            .forEach((x) => (trex[moov.v.getUint32(x.o + x.hd + 4)] = moov.v.getUint32(x.o + x.hd + 12)));
+        } else if (ty === "moof") {
+          if (!moov) return b;
+          let v = sz <= V.byteLength ? V : new DataView(await mp4Lee(b.slice(o, o + sz)));
+          mp4Cajas(v, hd, sz)
+            .filter((x) => x.ty === "traf")
+            .forEach((tf) => {
+              let id = 0,
+                def = 0,
+                t0 = 0,
+                s = 0;
+              mp4Cajas(v, tf.o + tf.hd, tf.o + tf.sz).forEach((x) => {
+                let p = x.o + x.hd,
+                  ve = v.getUint8(p),
+                  fl = v.getUint32(p) & 0xffffff;
+                if (x.ty === "tfhd") {
+                  id = v.getUint32(p + 4);
+                  let q = p + 8 + (fl & 1 ? 8 : 0) + (fl & 2 ? 4 : 0);
+                  def = fl & 8 ? v.getUint32(q) : trex[id] || 0;
+                } else if (x.ty === "tfdt") t0 = ve === 1 ? mp4U64(v, p + 4) : v.getUint32(p + 4);
+                else if (x.ty === "trun") {
+                  let k = v.getUint32(p + 4),
+                    q = p + 8 + (fl & 1 ? 4 : 0) + (fl & 4 ? 4 : 0),
+                    paso = (fl & 0x100 ? 4 : 0) + (fl & 0x200 ? 4 : 0) + (fl & 0x400 ? 4 : 0) + (fl & 0x800 ? 4 : 0);
+                  if (!(fl & 0x100)) s += k * def;
+                  else for (let i = 0; i < k && q + 4 <= x.o + x.sz; i++, q += paso) s += v.getUint32(q);
+                }
+              });
+              if (id) dur[id] = Math.max(dur[id] || 0, t0 + s);
+            });
+          n++;
+        }
+        o += sz;
+      }
+      if (!moov || !n) return b;
+      /* Cabecera nueva: duraciones puestas y mehd dentro de mvex (20 bytes más) */
+      let v = moov.v,
+        cs = mp4Cajas(v, moov.hd, moov.sz),
+        mvhd = cs.find((x) => x.ty === "mvhd"),
+        mvex = cs.find((x) => x.ty === "mvex");
+      if (!mvhd || !mvex || mvex.hd !== 8 || moov.hd !== 8) return b;
+      let esc = (x) => (v.getUint8(x.o + x.hd) === 1 ? [x.o + x.hd + 20, 8, x.o + x.hd + 24] : [x.o + x.hd + 12, 4, x.o + x.hd + 16]),
+        put = (p, w, val) => (w === 8 ? mp4P64(v, p, val) : v.setUint32(p, Math.min(val, 4294967295))),
+        mts = esc(mvhd),
+        ts = v.getUint32(mts[0]),
+        total = 0;
+      if (!ts) return b;
+      cs.filter((x) => x.ty === "trak").forEach((tk) => {
+        let hs = mp4Cajas(v, tk.o + tk.hd, tk.o + tk.sz),
+          tkhd = hs.find((x) => x.ty === "tkhd"),
+          mdia = hs.find((x) => x.ty === "mdia"),
+          mdhd = mdia && mp4Cajas(v, mdia.o + mdia.hd, mdia.o + mdia.sz).find((x) => x.ty === "mdhd");
+        if (!tkhd || !mdhd) return;
+        let tv = v.getUint8(tkhd.o + tkhd.hd),
+          id = v.getUint32(tkhd.o + tkhd.hd + (tv === 1 ? 20 : 12)),
+          m = esc(mdhd),
+          mt = v.getUint32(m[0]),
+          d = dur[id] || 0;
+        if (!mt || !d) return;
+        put(m[2], m[1], d);
+        let dm = Math.round((d * ts) / mt);
+        total = Math.max(total, dm);
+        put(tkhd.o + tkhd.hd + (tv === 1 ? 28 : 20), tv === 1 ? 8 : 4, dm);
+      });
+      if (!total) return b;
+      put(mts[2], mts[1], total);
+      let viejo = mp4Cajas(v, mvex.o + 8, mvex.o + mvex.sz).find((x) => x.ty === "mehd"),
+        u = new Uint8Array(v.buffer, v.byteOffset, moov.sz),
+        out;
+      if (viejo) {
+        let p = viejo.o + viejo.hd;
+        put(p + 4, v.getUint8(p) === 1 ? 8 : 4, total);
+        out = u;
+      } else {
+        out = new Uint8Array(moov.sz + 20);
+        let w = new DataView(out.buffer),
+          a = mvex.o + 8;
+        out.set(u.subarray(0, a), 0);
+        w.setUint32(a, 20);
+        out.set([109, 101, 104, 100, 1, 0, 0, 0], a + 4);
+        mp4P64(w, a + 12, total);
+        out.set(u.subarray(a), a + 20);
+        w.setUint32(0, moov.sz + 20);
+        w.setUint32(mvex.o, mvex.sz + 20);
+      }
+      return new Blob([b.slice(0, moov.o), out, b.slice(moov.o + moov.sz)], { type: b.type });
+    } catch (e) {
+      return b;
+    }
+  }
   function vgDescarga(f) {
     let u = URL.createObjectURL(f),
       a = document.createElement("a");
@@ -18587,6 +18799,7 @@
       };
     });
   }
+  const vgMp4 = {};
   /* Los vídeos de esta cuenta (con su archivo montado), del más nuevo al más viejo */
   function vgCarga() {
     return vgTx("readonly", (me, tr) => {
@@ -18603,7 +18816,21 @@
             };
           });
       return out;
-    }).then((l) => (Array.isArray(l) ? l : []).sort((a, b) => b.t - a.t));
+    }).then(async (l) => {
+      l = Array.isArray(l) ? l : [];
+      /* v11.107: duración real en el MP4 (para que WhatsApp mande el vídeo entero) */
+      for (let m of l) {
+        let k = vgMp4[m.id];
+        if (k && k.n === m.f.size) m.f = k.f;
+        else {
+          let nb = await mp4Arregla(m.f),
+            f = nb === m.f ? m.f : new File([nb], m.f.name, { type: m.f.type });
+          vgMp4[m.id] = { n: m.f.size, f };
+          m.f = f;
+        }
+      }
+      return l.sort((a, b) => b.t - a.t);
+    });
   }
   async function vgCuenta() {
     let l = await vgMetas(),
@@ -18802,18 +19029,43 @@
     if (k === "gc" && x) liveGoal(x, "c");
     camBotones();
   });
+  /* v11.107: «Enviar el enlace» con la cámara grabando o emitiendo. En iPhone y iPad se abre la ventana de
+     compartir encima de la app (WhatsApp sale ahí mismo y la cámara no se para). En Android WhatsApp se abre
+     aparte: la grabación se pausa sola y sigue al volver (camAutoPausa). */
+  document.addEventListener("click", (e) => {
+    let a = e.target.closest && e.target.closest(".cam [data-cam-lnk]"),
+      c = cam;
+    if (!a || !c) return;
+    c.lnkT = Date.now();
+    if (!(c.rec || c.emite) || !luzIOS || !navigator.share) return;
+    let t = "";
+    try {
+      t = decodeURIComponent(String(a.getAttribute("href") || "").split("text=")[1] || "");
+    } catch (er) {}
+    if (!t) return;
+    e.preventDefault();
+    navigator.share({ text: t }).catch(() => {});
+  });
   /* Al volver a la app con la cámara abierta: el vídeo de la cámara se vuelve a poner en marcha (el iPhone lo pausa) */
   document.addEventListener("visibilitychange", () => {
     let c = cam;
     if (!c) return;
     if (document.hidden) {
       if (c.rec || c.emite) c.fuera = true;
+      camAutoPausa(c);
       /* Una llamada o salir de la app: la familia ve «Pausa» en vez de una imagen congelada */
       camCartel(c);
       return;
     }
     c.v.play().catch(() => {});
-    if (c.fuera && (c.rec || c.emite)) note(camTxtApagada());
+    if (c.fuera && (c.rec || c.emite))
+      note(
+        Date.now() - (c.lnkT || 0) < 600000
+          ? "De vuelta en la cámara. " + (c.rec ? "Mientras estabas en WhatsApp la grabación se pausó sola y ya sigue: el vídeo no tendrá cortes de «Pausa». " : "") + (c.emite ? "El directo sigue." : "")
+          : camTxtApagada(),
+        true,
+      );
+    c.lnkT = 0;
     c.fuera = false;
     camRevisa();
     /* Si el directo se cortó mientras estabas fuera, se vuelve a conectar ya */

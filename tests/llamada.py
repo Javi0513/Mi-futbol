@@ -52,12 +52,12 @@ with sync_playwright() as p:
     check('sin llamada no hay cartel de pausa',not pg.evaluate(PAUSA) and pg.locator('.cam-aviso').count()==0)
     pg.click('[data-cam=rec]');pg.wait_for_selector('[data-cam=stop]');pg.wait_for_timeout(1200)
     pg.evaluate(f"window.__mute({VT},true);window.__mute({AT},true)");pg.wait_for_timeout(500)
-    check('al llegar la llamada sale el aviso «Cámara o sonido en pausa»',pg.locator('.cam-aviso').count()==1 and 'la grabación sigue' in pg.locator('.cam-aviso').inner_text(),pg.locator('.cam-ui').inner_text()[:200])
+    check('al llegar la llamada sale el aviso «Cámara o sonido en pausa»',pg.locator('.cam-aviso').count()==1 and 'la grabación se pausa sola' in pg.locator('.cam-aviso').inner_text(),pg.locator('.cam-ui').inner_text()[:200])
     check('la grabación no se para',pg.locator('[data-cam=stop]').count()==1)
     check('el vídeo lleva el cartel «Pausa» en vez de una imagen congelada',pg.evaluate(PAUSA))
     pg.screenshot(path=OUT+'/llamada_pausa.png')
     pg.evaluate(f"window.__mute({VT},false);window.__mute({AT},false)");pg.wait_for_timeout(500)
-    check('al colgar se quita el aviso y avisa de que han vuelto',pg.locator('.cam-aviso').count()==0 and 'han vuelto' in txt(pg) and 'ha seguido todo el rato' in txt(pg))
+    check('al colgar se quita el aviso y avisa de que han vuelto',pg.locator('.cam-aviso').count()==0 and 'han vuelto' in txt(pg) and 'se pausó sola' in txt(pg))
     pg.wait_for_timeout(300)
     check('y se quita el cartel del vídeo',not pg.evaluate(PAUSA))
     # 2) La llamada corta la cámara (pista terminada): se pide otra vez sola y se sigue grabando
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     vis(pg,True);pg.evaluate(f"window.__mute({VT},true)");n0=pg.evaluate('window.__st.length')
     check('al salir de la app (contestar la llamada) se pinta «Pausa» para la familia',pg.evaluate(PAUSA))
     vis(pg,False)
-    check('al volver avisa de que ese rato puede no haberse grabado','puede no haberse grabado' in txt(pg))
+    check('al volver avisa de que la grabación se pausó sola ese rato','se ha pausado sola' in txt(pg))
     pg.wait_for_function(f"()=>window.__st.length>{n0}",timeout=12000);pg.wait_for_timeout(600)
     check('si la cámara sigue en pausa unos segundos, se vuelve a pedir sola',pg.locator('.cam-aviso').count()==0 and pg.locator('[data-cam=stop]').count()==1)
     # 5) Se corta el micro (v11.72: como con el aviso del 20 % de batería del iPhone): se pide otro y vuelve
