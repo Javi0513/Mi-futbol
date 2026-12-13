@@ -84,7 +84,7 @@ with sync_playwright() as p:
     # 6) Pasado el 31-12-2026 el código ya no sale
     pg=abrir(b,seed(3,5),hoy='2027-01-02T10:00:00Z')
     pg.click('[data-tab=partidos]');pg.click('[data-action=add-match]');pg.wait_for_timeout(200)
-    check('después del 31-12-2026 ya no sale el código',pg.locator('#info .promo-cod').count()==0 and 'Has usado 5/5' in body(pg))
+    check('después del 31-12-2026 ya no sale el código (sale la prueba sin código, v11.111)',pg.locator('#info .promo-cod:not(.prueba-pro)').count()==0 and 'JV32PLAY' not in body(pg) and 'Has usado 5/5' in body(pg))
     pg.context.close()
     # 7) Android (Google Play): sin pago, pero con el código
     pg=abrir(b,seed(3,5),android=True)

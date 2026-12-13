@@ -4719,8 +4719,23 @@
       return true;
     }
   }
+  /* v11.111: desde el 1-1-2027 (cuando caduca JV32PLAY) la prueba del Pro sigue, pero a un toque y sin código:
+     «Probar Pro gratis 7 días» (supabase-prueba-pro.sql, una vez por cuenta; no a quien ya lo probó o pagó) */
+  const PRUEBA = { dias: 7 };
+  const pruebaKey = () => "mf_prueba_usada:" + (curUser || "");
+  function pruebaViva() {
+    if (plan === "pro" || (club && club.activo) || viendo || !curUser || Date.now() <= PROMO.fin || stripeCliente || pruebaHasta) return false;
+    try {
+      return !localStorage.getItem(pruebaKey()) && !localStorage.getItem(promoKey());
+    } catch (e) {
+      return true;
+    }
+  }
   function promoHtml() {
-    if (!promoVivo()) return "";
+    if (!promoVivo())
+      return pruebaViva()
+        ? `<div class="promo-cod prueba-pro"><p>🎁 <b>¿Prefieres probarlo antes?</b> Prueba el <b>plan Pro gratis ${PRUEBA.dias} días</b> con un solo toque: sin tarjeta y sin códigos. Al acabar vuelves solo al plan gratuito sin perder nada.</p><button type="button" class="secondary" data-acct="prueba-pro">Probar Pro gratis ${PRUEBA.dias} días</button><p class="muted" id="codMsg" role="status"></p></div>`
+        : "";
     let d = Math.max(1, Math.ceil((PROMO.fin - Date.now()) / 864e5));
     return `<div class="promo-cod"><p>🎁 <b>¿Prefieres probarlo antes?</b> Con el código <b class="promo-c">${PROMO.cod}</b> tienes el <b>plan Pro gratis ${PROMO.dias} días</b>, sin tarjeta. Al acabar vuelves solo al plan gratuito sin perder nada.</p><p class="promo-fin">El código caduca el <b>${PROMO.finTxt}</b>${d <= 31 ? ` (${d === 1 ? "queda 1 día" : "quedan " + d + " días"})` : ""}.</p><button type="button" class="secondary" data-acct="promo-canjear">Probar Pro gratis ${PROMO.dias} días</button><p class="muted" id="codMsg" role="status"></p></div>`;
   }
@@ -12359,6 +12374,7 @@
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Cuando llegas al tope gratis</b>: al guardar el último jugador, partido o entreno que entra en el plan gratuito (o al usar el último envío del mes de una función con tope), te sale un aviso abajo, una sola vez, junto al «Guardado», con lo que has usado, por ejemplo «Has usado <b>5/5 partidos</b>», y el botón «Ver Pro». Se va solo a los 8 segundos (o con la ✕), así no te tapa ningún botón. Si intentas pasar del tope, la ventana del plan Pro te enseña la misma cuenta con una barra y cómo pasar a Pro. Mientras no lo hayas usado, ahí mismo tienes también el código <b>JV32PLAY</b> (7 días de Pro gratis, sin tarjeta, caduca el <b>31 de diciembre de 2026</b>) con el botón «Probar Pro gratis 7 días», que lo canjea sin tener que escribirlo.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
+        "<b>Probar Pro gratis 7 días (sin código)</b>: el código JV32PLAY acaba el 31 de diciembre de 2026. Desde el 1 de enero, si aún no has probado el plan Pro, al llegar a un tope del plan gratuito o en «Mi cuenta» verás «Probar Pro gratis 7 días». Pulsas y ya tienes el Pro 7 días, <b>sin tarjeta y sin escribir nada</b>; al acabar vuelves solo al plan gratuito sin perder nada. Es una vez por cuenta: no sale si ya probaste el Pro (con un código, como tester) o si lo pagaste alguna vez.",
         { texto: "<b>Dónde se paga:</b> el Pro y los packs de club se contratan en la web, en «Mi cuenta». Una vez contratado, el Pro funciona en todos tus dispositivos, también en la app de Android.", soloWeb: true },
         "<b>Valorar la app</b>: la app te pregunta si quieres dejar tu reseña (en Android, en <b>Google Play</b>; en iPhone, iPad u ordenador, en <b>Trustpilot</b>) cuando ya llevas unos días usándola, o justo después de <b>ganar un partido</b> o de <b>compartir un resumen</b> (al terminar lo que estás haciendo, nunca en mitad del Directo). Como mucho una vez cada 2 semanas y unas pocas veces en total. Puedes decir «Ahora no» (vuelve a preguntar en 2 semanas) o «No, gracias» (no vuelve a preguntar).",
         "<b>Dispositivos</b>: en «Mi cuenta › Mis dispositivos» ves dónde tienes abierta la app y puedes quitar alguno. Al cerrar sesión, ese dispositivo deja su sitio libre. Si entras en un 4º dispositivo con el plan gratuito, la app te pide cerrar la sesión en otro.",
@@ -13433,7 +13449,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-acct="ejemplo">🧪 Ver un equipo de ejemplo</button>'}${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}${plan === "pro" ? "" : promoHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-acct="ejemplo">🧪 Ver un equipo de ejemplo</button>'}${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -13534,6 +13550,38 @@
     render();
     let hasta = pruebaHasta || d.hasta;
     note(`¡Código canjeado! Tienes el plan Pro gratis${hasta ? " hasta el " + fechaLarga(hasta) : ""}: jugadores, partidos y equipos ilimitados y todo sin límites. Después vuelves al plan gratuito sin perder nada.`, true);
+  }
+  /* v11.111: prueba del Pro a un toque (sin código) */
+  async function empezarPrueba(btn) {
+    let msg = $("codMsg");
+    btn.disabled = true;
+    let r;
+    try {
+      r = await db.rpc("empezar_prueba_pro");
+    } catch (e) {
+      r = { error: e };
+    }
+    let d = r && !r.error && r.data;
+    if (!d || !d.r) {
+      btn.disabled = false;
+      if (msg) msg.textContent = r && r.error && redFallo(r.error) ? "No hay conexión. Vuelve a probar cuando tengas cobertura." : "Ahora mismo no se puede empezar la prueba. Vuelve a probar en un rato.";
+      return;
+    }
+    if (d.r === "ok" || d.r === "ya_probado")
+      try {
+        localStorage.setItem(pruebaKey(), "1");
+      } catch (e) {}
+    if (d.r === "ya_probado" || d.r === "no") {
+      if (msg) msg.textContent = d.r === "ya_probado" ? "Ya probaste el plan Pro con tu cuenta. La prueba gratis es una vez por cuenta." : "Ahora mismo no se puede empezar la prueba. Vuelve a probar en un rato.";
+      return;
+    }
+    await loadPlan();
+    showInfo("account");
+    render();
+    if (d.r === "ok") {
+      let hasta = pruebaHasta || d.hasta;
+      note(`¡Ya tienes el plan Pro gratis${hasta ? " hasta el " + fechaLarga(hasta) : ""}! Jugadores, partidos y equipos ilimitados y todo sin límites. Al acabar vuelves solo al plan gratuito sin perder nada.`, true);
+    }
   }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.target && e.target.id === "codPro") {
@@ -14303,6 +14351,7 @@
     }
     if (w === "codigo-canjear") return canjearCodigo(ac);
     if (w === "promo-canjear") return canjearCodigo(ac, PROMO.cod);
+    if (w === "prueba-pro") return empezarPrueba(ac);
     if (w === "novedades-ok") {
       $("info").classList.add("hidden");
       return;
