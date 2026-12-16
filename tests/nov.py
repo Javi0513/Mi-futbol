@@ -59,6 +59,7 @@ with sync_playwright() as p:
     check('y las de la v11.45 (campo desde la federación)',all(tiene(body,x) for x in de('11.45')))
     check('y las de la v11.48 (si te llaman no se corta nada)',all(w in body for w in ('Si te llaman, no se corta nada','Cámara o sonido en pausa','No molestar')))
     check('y las de la v11.49 (mapa de calor después del partido)',all(w in body for w in ('Mapa de calor también después del partido','Dónde fue cada acción','2 partidos al mes')))
+    check('v11.112: copia de seguridad cada semana',all(w in body for w in ('Copia de seguridad cada semana','últimas 6 semanas','mifutboljv32@gmail.com')))
     check('v11.104: biblioteca de ejercicios y sesiones ya hechas con su tutorial',all(w in body for w in ('Biblioteca de ejercicios con balón y sesiones ya hechas','63 ejercicios','Sesiones ya hechas','marcados TOP')) and pg.locator('#infoBody [data-ftut=biblio]').count()>=1)
     check('v11.103: el aviso del tope ya no tapa botones',all(w in body for w in ('El aviso del tope del plan gratuito ya no estorba','se va solo a los 8 segundos')))
     check('v11.101: asistencia a entrenos en PDF para las familias',all(w in body for w in ('Asistencia a entrenos en PDF para las familias','sin minutos ni goles','PDF para las familias','3 PDF de asistencia')) and pg.locator('#infoBody [data-ftut=asistencia]').count()>=1)
