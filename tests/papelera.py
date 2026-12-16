@@ -121,6 +121,7 @@ with sync_playwright() as p:
     pg.locator('#info .ayuda summary',has_text='Papelera').click();pg.wait_for_timeout(150)
     t=pg.locator('#info .ayuda details[open]').inner_text()
     check('la guía explica la papelera de 24 horas','24 horas en la papelera' in t and 'Restablecer' in t and 'no hay vuelta atrás' in t,t[:200])
+    check('y la copia de seguridad semanal (v11.112)','Copia de seguridad semanal' in t and 'últimas 6 semanas' in t,t[-300:])
     pg.context.close()
     b.close()
 errs=[e for e in errs if 'favicon' not in e]

@@ -12001,13 +12001,14 @@
       : `<p class="price">39,99 € <small>al año · IVA incluido · unos 3,33 € al mes · cancela cuando quieras</small></p>${c.proUrlMes ? '<p class="price-mes">o <b>4,99 € al mes</b>, sin permanencia (al año son 59,88 €: con el anual ahorras un 33 %)</p>' : ""}<details class="porque"><summary>¿Por qué cuesta esto?</summary><p>${POR_QUE_PRECIO.replace(/^¿Por qué 39,99 €\? /, "")}</p></details>`;
   const AYUDA = [
     {
-      t: "Papelera: recuperar lo borrado (24 horas)",
+      t: "Papelera y copia de seguridad: recuperar lo borrado",
       p: [
         "Si borras algo sin querer, <b>no se pierde enseguida</b>: equipos (con sus jugadores, partidos y entrenos), jugadores, partidos, entrenamientos, circuitos, «Mis ejercicios» y «Mis jugadas» se guardan <b>24 horas en la papelera</b>.",
         "Arriba del todo sale el aviso <b>«🗑 Papelera»</b> con lo que has borrado y el tiempo que queda («Se borra para siempre en 23 h 40 min»).",
         "Pulsa <b>«↩️ Restablecer»</b> y vuelve todo como estaba, en su equipo. Un equipo vuelve con todo lo que tenía.",
         "Si de verdad quieres quitarlo ya, pulsa <b>«Borrar ya»</b>: la app te avisa de que <b>no hay vuelta atrás</b> y, si aceptas, se borra para siempre en ese momento.",
-        "Pasadas las 24 horas se borra solo y ya no se puede recuperar. Si borras tu cuenta entera, se borra todo al momento (no pasa por la papelera).",
+        "Pasadas las 24 horas se borra de la papelera. Si borras tu cuenta entera, se borra todo al momento (no pasa por la papelera).",
+        "<b>💾 Copia de seguridad semanal</b>: además, cada domingo de madrugada se hace una copia de todos tus datos (equipos, jugadores, partidos, entrenos, circuitos, ejercicios y jugadas) y se guardan las de las <b>últimas 6 semanas</b>. Si pierdes algo que ya no está en la papelera, escribe a <b>mifutboljv32@gmail.com</b> diciendo qué era y más o menos cuándo lo borraste, y lo recuperamos de la copia. No tienes que hacer nada para que se haga.",
       ],
     },
     {
