@@ -11070,7 +11070,7 @@
           localStorage.setItem(tutKey(), "1");
         } catch (e) {}
       /* v11.102: si la app se cerró grabando, primero se avisa de que el vídeo está a salvo en «Mis vídeos» */
-      const sigue = () => novedadesRevisa().then(valoraRevisa, () => {});
+      const sigue = () => novedadesRevisa().then(() => cpRevisa() || valoraRevisa(), () => {});
       vgRevisa().then((hay) => hay || sigue(), sigue);
       if (pasosLink) {
         history.replaceState(null, "", location.pathname);
@@ -11147,6 +11147,7 @@
       proPropio = ["active", "trialing", "past_due"].includes(f.stripe_estado || "") && !f.pro_hasta;
       /* Nombre y foto del entrenador (supabase-escudo.sql): sin esas columnas, no se ofrece */
       perfil = "foto" in f ? { nombre: f.nombre || "", foto: f.foto || "" } : null;
+      cpPerfil(f);
     } catch (e) {}
     pintarCuenta();
   }
@@ -12008,7 +12009,7 @@
         "Pulsa <b>«↩️ Restablecer»</b> y vuelve todo como estaba, en su equipo. Un equipo vuelve con todo lo que tenía.",
         "Si de verdad quieres quitarlo ya, pulsa <b>«Borrar ya»</b>: la app te avisa de que <b>no hay vuelta atrás</b> y, si aceptas, se borra para siempre en ese momento.",
         "Pasadas las 24 horas se borra de la papelera. Si borras tu cuenta entera, se borra todo al momento (no pasa por la papelera).",
-        "<b>💾 Copia de seguridad semanal</b>: además, cada domingo de madrugada se hace una copia de todos tus datos (equipos, jugadores, partidos, entrenos, circuitos, ejercicios y jugadas) y se guardan las de las <b>últimas 6 semanas</b>. Si pierdes algo que ya no está en la papelera, escribe a <b>mifutboljv32@gmail.com</b> diciendo qué era y más o menos cuándo lo borraste, y lo recuperamos de la copia. No tienes que hacer nada para que se haga.",
+        "<b>💾 Copia de seguridad</b>: en <b>«Mi cuenta › 💾 Copia de seguridad»</b> eliges dónde quieres una copia de todo lo tuyo: <b>«A mi correo»</b> (te llega sola cada domingo), <b>«En este móvil»</b> o <b>«En Google Drive»</b> (cada domingo la app te lo recuerda y se hace con un toque; en Drive se abre compartir y eliges Drive). Para recuperar algo, pulsa <b>«Recuperar desde una copia»</b> y elige el archivo «mi-futbol-copia-….json»: vuelve lo que te falte y lo que ya tienes no se toca.",
       ],
     },
     {
@@ -12615,6 +12616,32 @@
         {
           t: "3. Salir y empezar con lo tuyo",
           p: "Arriba tienes «📥 Importar mi plantilla» (pasa tus jugadores de un Excel) y «Salir del ejemplo». Al salir vuelves a tus datos tal cual: el ejemplo no se guarda, no hay nada que borrar y no gasta los topes del plan gratuito.",
+        },
+      ],
+    },
+    copia: {
+      t: "Copia de seguridad: correo, móvil o Drive",
+      v: "11.113",
+      p: "Guarda una copia de todo lo tuyo cada domingo y recupérala si pierdes algo o cambias de móvil.",
+      si: () => !viendo,
+      pasos: [
+        {
+          t: "Tu copia de seguridad",
+          p: "Te enseño dónde está. No se cambia nada mientras miras.",
+          go: () => showInfo("account"),
+        },
+        {
+          el: '#info [data-info="copia"]',
+          t: "1. Mi cuenta › 💾 Copia de seguridad",
+          p: "Aquí eliges dónde la quieres: «A mi correo» (te llega sola cada domingo), «En este móvil» o «En Google Drive» (cada domingo te lo recuerdo y se hace con un toque).",
+        },
+        {
+          t: "2. Recuperar",
+          p: "Si pierdes algo o cambias de móvil, en ese mismo sitio pulsa «Recuperar desde una copia» y elige el archivo «mi-futbol-copia-….json». Vuelve lo que falte, sin tocar lo que ya tienes.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Gratis para todos. Y sigue la papelera de 24 horas para lo que borres sin querer.",
         },
       ],
     },
@@ -13430,6 +13457,7 @@
   function showInfo(k) {
     if (k === "avisos") return pushPanel();
     if (k === "videos") return vgPanel();
+    if (k === "copia") return cpPanel();
     let t, h;
     if (k === "proteam") {
       t = "Plan Pro";
@@ -13450,7 +13478,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}${plan === "pro" ? "" : promoHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-acct="ejemplo">🧪 Ver un equipo de ejemplo</button>'}${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}${plan === "pro" ? "" : promoHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-acct="ejemplo">🧪 Ver un equipo de ejemplo</button>'}${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-info="copia">💾 Copia de seguridad</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -14282,6 +14310,7 @@
       if (w === "si") note("¡Muchas gracias por tu valoración!", true);
       return;
     }
+    if (e.target.closest("#info [data-cp], #info [data-cp-modo]")) return cpClick(e);
     let inf = e.target.closest("#info [data-info]");
     if (inf) {
       proElegido = inf.dataset.info === "pro";
@@ -19040,6 +19069,275 @@
     );
     return true;
   }
+  /* ===== v11.113 Copia de seguridad de cada usuario =====
+     Cada uno elige en «Mi cuenta › 💾 Copia de seguridad» dónde quiere su copia: «A mi correo» (le llega sola
+     cada domingo, la manda la función copia-semanal), «En este móvil» o «En Google Drive» (el domingo la app se lo
+     recuerda y la hace con un toque: el navegador no deja guardar archivos sin que el usuario pulse).
+     NO se guarda ninguna copia en Supabase: en perfiles solo copia_modo / copia_ultima / copia_pedida
+     (supabase-copia-semanal.sql). Sin el SQL, «En este móvil» y «En Google Drive» funcionan igual (se recuerda en el móvil).
+     «Recuperar desde una copia» vuelve a meter lo que falte (mismo id), sin tocar lo que ya hay. */
+  const CP_TABLAS = ["equipos", "futbol_personal_jugadores", "futbol_personal_partidos", "entrenamientos", "directos", "espacios", "circuitos", "ejercicios_guardados", "jugadas_guardadas"];
+  const CP_NOM = { equipos: ["equipo", "equipos"], futbol_personal_jugadores: ["jugador", "jugadores"], futbol_personal_partidos: ["partido", "partidos"], entrenamientos: ["entreno", "entrenos"], directos: ["directo", "directos"], espacios: ["enlace del equipo", "enlaces del equipo"], circuitos: ["circuito", "circuitos"], ejercicios_guardados: ["ejercicio", "ejercicios"], jugadas_guardadas: ["jugada", "jugadas"] };
+  const CP_MODOS = {
+    correo: ["📧", "A mi correo", "Te llega sola cada domingo, sin hacer nada."],
+    movil: ["📱", "En este móvil", "El domingo te lo recuerdo y se guarda con un toque."],
+    drive: ["☁️", "En Google Drive", "El domingo te lo recuerdo: se abre compartir y eliges Drive."],
+  };
+  let cpCols = false,
+    cpModoSrv = "",
+    cpUltSrv = null,
+    cpLeido = null;
+  const cpLs = (k, v) => {
+    try {
+      if (v === undefined) return localStorage.getItem("mf_copia_" + k + "_" + (curUser || "")) || "";
+      localStorage.setItem("mf_copia_" + k + "_" + (curUser || ""), v);
+    } catch (e) {}
+    return "";
+  };
+  const cpModo = () => (cpCols ? cpModoSrv || "" : cpLs("modo"));
+  function cpUltima() {
+    let a = cpLs("ult"),
+      b = cpUltSrv || "";
+    return a > b ? a : b;
+  }
+  function cpPerfil(f) {
+    cpCols = "copia_modo" in f;
+    cpModoSrv = f.copia_modo || "";
+    cpUltSrv = f.copia_ultima || null;
+  }
+  const cpCuenta = (k, n) => n + " " + (CP_NOM[k] ? CP_NOM[k][n === 1 ? 0 : 1] : k);
+  async function cpDatos() {
+    let datos = {};
+    for (let t of CP_TABLAS) {
+      let r = await db.from(t).select("*").eq("owner_id", curUser);
+      if (r.error) {
+        if (redFallo(r.error)) throw new Error("Sin conexión: conéctate a internet para hacer la copia.");
+        continue;
+      }
+      datos[t] = r.data || [];
+    }
+    return { app: "Mi Fútbol JV32", tipo: "copia-usuario", formato: 1, uid: curUser, email: curEmail, fecha: new Date().toISOString(), datos };
+  }
+  async function cpArchivo() {
+    let d = await cpDatos(),
+      n = "mi-futbol-copia-" + ymd(new Date()) + ".json",
+      b = new Blob([JSON.stringify(d)], { type: "application/json" });
+    try {
+      return new File([b], n, { type: "application/json" });
+    } catch (e) {
+      b.name = n;
+      return b;
+    }
+  }
+  function cpMarca() {
+    let ahora = new Date().toISOString();
+    cpLs("ult", ahora);
+    if (cpCols) {
+      cpUltSrv = ahora;
+      db.rpc("copia_hecha").then(
+        () => {},
+        () => {},
+      );
+    }
+  }
+  async function cpElige(m) {
+    if (cpCols) {
+      let r = await db.rpc("copia_config", { p_modo: m });
+      if (r.error) throw new Error(redFallo(r.error) ? "Sin conexión: inténtalo con internet." : "No se ha podido guardar la opción.");
+      cpModoSrv = m;
+    }
+    cpLs("modo", m);
+  }
+  const cpPuedeCompartir = (f) => {
+    try {
+      return !!(navigator.canShare && navigator.canShare({ files: [f] }));
+    } catch (e) {
+      return false;
+    }
+  };
+  async function cpHacer(m) {
+    if (m === "correo") {
+      if (!cpCols) return note("La copia por correo aún no está disponible. Elige «En este móvil» o «En Google Drive».");
+      let r = await db.rpc("copia_correo_ya");
+      if (r.error) return note(/COPIA_ESPERA/.test(r.error.message || "") ? "Ya la pediste hace poco: espera una hora para pedir otra." : redFallo(r.error) ? "Sin conexión: inténtalo con internet." : "No se ha podido pedir la copia.");
+      return note(`Hecho: en unos minutos te llega la copia a ${curEmail}. Mira también en Spam.`, true);
+    }
+    let f = await cpArchivo();
+    if (m === "drive") {
+      if (cpPuedeCompartir(f)) {
+        let r = await compartirArchivo(f, "Copia de Mi Fútbol JV32");
+        if (r === "cancel") return note("No se ha guardado. Cuando quieras, vuelve a pulsar y elige «Drive».");
+        if (r === "no") shDescarga(f);
+        cpMarca();
+        return note(r === "toque" ? "Pulsa «Compartir» y elige «Drive»." : "Copia lista. Si elegiste Drive, ya está en tu Google Drive.", true);
+      }
+      shDescarga(f);
+      cpMarca();
+      try {
+        window.open("https://drive.google.com/drive/my-drive", "_blank", "noopener");
+      } catch (e) {}
+      return note("Copia descargada. Se ha abierto Google Drive: arrastra ahí el archivo «" + f.name + "» de tus Descargas.", true);
+    }
+    /* En este móvil: Android/ordenador → Descargas; iPhone/iPad → compartir › «Guardar en Archivos» */
+    if (shIOS && cpPuedeCompartir(f)) {
+      let r = await compartirArchivo(f, "Copia de Mi Fútbol JV32");
+      if (r === "cancel") return note("No se ha guardado. Vuelve a pulsar y elige «Guardar en Archivos».");
+      if (r === "no") shDescarga(f);
+      cpMarca();
+      return note(r === "toque" ? "Pulsa «Compartir» y elige «Guardar en Archivos»." : "Copia guardada en tu iPhone (app Archivos).", true);
+    }
+    shDescarga(f);
+    cpMarca();
+    note("Copia guardada en Descargas: «" + f.name + "».", true);
+  }
+  function cpBotones(sel, conHacer) {
+    return Object.keys(CP_MODOS)
+      .map((k) => {
+        let [ic, t, d] = CP_MODOS[k];
+        if (k === "correo" && !cpCols) return "";
+        return `<button type="button" class="${sel === k ? "primary" : "secondary"} cp-op" data-cp-modo="${k}" aria-pressed="${sel === k}">${ic} ${t}<small>${esc(d)}</small></button>`;
+      })
+      .join("") + (conHacer && sel ? `<button type="button" class="primary" data-cp="ya">${sel === "correo" ? "📧 Mandármela al correo ahora" : "💾 Hacer la copia ahora"}</button>` : "");
+  }
+  function cpFecha(s) {
+    if (!s) return "";
+    let d = new Date(s);
+    return fechaLarga(ymd(d)) + " a las " + d.toTimeString().slice(0, 5);
+  }
+  function cpPanel() {
+    let m = cpModo(),
+      u = cpUltima();
+    ciOpen(
+      "💾 Copia de seguridad",
+      `<p>Haz una copia de todo lo tuyo (equipos, jugadores, partidos, entrenos, estadísticas, circuitos, ejercicios y jugadas) por si algún día pierdes algo o cambias de móvil. <b>Cada domingo</b> te la recuerdo.</p><p class="muted">${u ? "Tu última copia: <b>" + esc(cpFecha(u)) + "</b>" + (m === "correo" ? " (por correo)" : "") + "." : "Aún no has hecho ninguna copia."}</p><p><b>¿Dónde quieres tu copia?</b></p><div class="stack cp-ops">${cpBotones(m, true)}</div><h3>♻️ Recuperar desde una copia</h3><p>Elige el archivo de tu copia (el «mi-futbol-copia-….json» del correo, de Descargas, de Archivos o de Drive). Vuelve lo que te falte; lo que ya tienes no se toca.</p><label class="secondary cp-file">📂 Elegir el archivo de la copia<input type="file" accept=".json,application/json" data-cp-file hidden></label>`,
+    );
+  }
+  /* El domingo, al abrir la app: si no ha hecho la copia esta semana (los de «A mi correo» no, les llega sola) */
+  function cpRevisa() {
+    if (navigator.webdriver && !window.__probarCopia) return false;
+    if (viendo || !curUser || !$("info").classList.contains("hidden") || $("tut") || cam) return false;
+    let hoy = new Date();
+    if (hoy.getDay() !== 0) return false;
+    let m = cpModo();
+    if (m === "correo") return false;
+    let u = cpUltima();
+    if (u && Date.now() - new Date(u).getTime() < 6 * 864e5) return false;
+    if (cpLs("no") === ymd(hoy)) return false;
+    ciOpen(
+      "💾 Es domingo: haz tu copia de seguridad",
+      `<p>Guarda una copia de tus equipos, jugadores, partidos y entrenos por si algún día pierdes algo o cambias de móvil. Tardas 5 segundos.</p>${m ? "" : "<p><b>Elige dónde la quieres</b> (se queda guardado para los próximos domingos):</p>"}<div class="stack cp-ops">${m ? `<button type="button" class="primary" data-cp="ya">${CP_MODOS[m][0]} Hacer la copia ${m === "drive" ? "en Google Drive" : "en este móvil"}</button>` : cpBotones("", false)}<button type="button" class="lnk" data-cp="no">Ahora no</button>${m ? '<button type="button" class="lnk" data-info="copia">Cambiar dónde se guarda</button>' : ""}</div>`,
+    );
+    return true;
+  }
+  async function cpLee(file) {
+    let t = await file.text(),
+      d;
+    try {
+      d = JSON.parse(t);
+    } catch (e) {
+      throw new Error("Ese archivo no es una copia de Mi Fútbol JV32.");
+    }
+    if (!d || d.tipo !== "copia-usuario" || !d.datos) throw new Error("Ese archivo no es una copia de Mi Fútbol JV32 (busca el «mi-futbol-copia-….json»).");
+    if (d.uid !== curUser) throw new Error(`Esa copia es de otra cuenta${d.email ? " (" + d.email + ")" : ""}. Entra con esa cuenta para recuperarla.`);
+    return d;
+  }
+  async function cpFaltan(d) {
+    let falta = {};
+    for (let t of CP_TABLAS) {
+      let L = Array.isArray(d.datos[t]) ? d.datos[t] : [];
+      if (!L.length) continue;
+      let r = await db.from(t).select("id").eq("owner_id", curUser);
+      if (r.error) {
+        if (redFallo(r.error)) throw new Error("Sin conexión: conéctate a internet para recuperar la copia.");
+        continue;
+      }
+      let ya = new Set((r.data || []).map((x) => x.id));
+      let f = L.filter((x) => x && x.id && x.owner_id === curUser && !ya.has(x.id));
+      if (f.length) falta[t] = f;
+    }
+    return falta;
+  }
+  async function cpElegido(file) {
+    ciOpen("♻️ Recuperar desde una copia", `<p class="muted">Leyendo la copia…</p>`);
+    try {
+      let d = await cpLee(file),
+        falta = await cpFaltan(d);
+      cpLeido = falta;
+      let ks = Object.keys(falta);
+      if (!ks.length)
+        return ciOpen("♻️ Recuperar desde una copia", `<p>Copia del <b>${esc(cpFecha(d.fecha))}</b>.</p><p>✅ <b>No te falta nada</b>: todo lo que hay en esta copia ya está en tu app.</p><div class="stack"><button type="button" class="secondary" data-info="copia">Volver</button></div>`);
+      ciOpen(
+        "♻️ Recuperar desde una copia",
+        `<p>Copia del <b>${esc(cpFecha(d.fecha))}</b>.</p><p>Te falta esto, que volverá a tu app:</p><ul>${ks.map((k) => `<li>${esc(cpCuenta(k, falta[k].length))}</li>`).join("")}</ul><p class="muted">Lo que ya tienes no se toca ni se borra.</p><div class="stack"><button type="button" class="primary" data-cp="recupera">♻️ Recuperar</button><button type="button" class="lnk" data-info="copia">Cancelar</button></div>`,
+      );
+    } catch (e) {
+      ciOpen("♻️ Recuperar desde una copia", `<p>${esc(e.message)}</p><div class="stack"><button type="button" class="secondary" data-info="copia">Volver</button></div>`);
+    }
+  }
+  async function cpRecupera() {
+    let falta = cpLeido || {},
+      ok = 0,
+      mal = 0;
+    cpLeido = null;
+    ciOpen("♻️ Recuperar desde una copia", `<p class="muted">Recuperando…</p>`);
+    for (let t of CP_TABLAS) {
+      let L = falta[t];
+      if (!L || !L.length) continue;
+      let r = await db.from(t).insert(L);
+      if (!r.error) {
+        ok += L.length;
+        continue;
+      }
+      for (let x of L) {
+        let q = await db.from(t).insert(x);
+        if (q.error) mal++;
+        else ok++;
+      }
+    }
+    $("info").classList.add("hidden");
+    try {
+      await load();
+    } catch (e) {}
+    note(mal ? `Recuperado en parte: ${ok} cosas han vuelto y ${mal} no se han podido recuperar (puede ser por el límite del plan gratuito).` : `Recuperado: ${ok} ${ok === 1 ? "cosa ha vuelto" : "cosas han vuelto"} a tu app.`, !mal);
+  }
+  async function cpClick(e) {
+    let b = e.target.closest("#info [data-cp], #info [data-cp-modo]");
+    if (!b) return false;
+    if (b.disabled) return true;
+    b.disabled = true;
+    try {
+      if (b.dataset.cpModo) {
+        let m = b.dataset.cpModo,
+          enAviso = !!$("info").querySelector('[data-cp="no"]');
+        await cpElige(m);
+        if (enAviso) {
+          $("info").classList.add("hidden");
+          await cpHacer(m);
+        } else cpPanel();
+        return true;
+      }
+      let w = b.dataset.cp;
+      if (w === "no") {
+        cpLs("no", ymd(new Date()));
+        $("info").classList.add("hidden");
+        note("Vale. Puedes hacerla cuando quieras en «Mi cuenta › 💾 Copia de seguridad».", true);
+      } else if (w === "ya") {
+        let m = cpModo();
+        if ($("info").querySelector('[data-cp="no"]')) $("info").classList.add("hidden");
+        await cpHacer(m);
+        if (!$("info").classList.contains("hidden")) cpPanel();
+      } else if (w === "recupera") await cpRecupera();
+    } catch (x) {
+      note(x.message || "No se ha podido hacer la copia.");
+    } finally {
+      b.disabled = false;
+    }
+    return true;
+  }
+  document.addEventListener("change", (e) => {
+    let i = e.target.closest && e.target.closest("[data-cp-file]");
+    if (i && i.files && i.files[0]) cpElegido(i.files[0]);
+  });
   async function vgPanel() {
     ciOpen("🎥 Mis vídeos", `<p class="muted">Cargando…</p>`);
     vgLista = await vgCarga();
