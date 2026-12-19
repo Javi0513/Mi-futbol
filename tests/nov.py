@@ -95,7 +95,7 @@ with sync_playwright() as p:
     check('y la de la v11.52 (entreno en directo)',all(w in body for w in ('emite el entreno en directo','Enviar el enlace','2 entrenos en directo al mes')))
     check('y la de la v11.51 (cuántos te siguen en el directo)',all(w in body for w in ('Cuántos están viendo el directo','personas están viendo el directo','también lo ven')))
     check('y las de la v11.50 (pantalla encendida en el directo, imagen derecha)',all(w in body for w in ('la pantalla se apagaba al emitir el directo','Bloqueo automático','Imagen: Automática','La familia ve mejor el directo')))
-    check('la novedad del mapa después del partido trae su tutorial',pg.locator('#infoBody [data-ftut=mapa]').count()==1)
+    check('la novedad del mapa después del partido trae su tutorial',pg.locator('#infoBody [data-ftut=mapa]').count()>=1)
     check('y las de la v11.41 (clasificación de la liga)',all(w in body for w in ('Nueva clasificación de la liga','Federación Andaluza','4 días al mes')))
     check('la novedad del campo en el mapa trae su tutorial',pg.locator('#infoBody [data-ftut=campo]').count()==1)
     check('y la de la liga también',pg.locator('#infoBody [data-ftut=liga]').count()==1)

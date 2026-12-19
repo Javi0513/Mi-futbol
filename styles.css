@@ -8584,3 +8584,49 @@ body.presenting .papelera {
   padding: 12px;
   border-radius: 12px;
 }
+
+/* Zona 14 (v11.115): recuadro amarillo discontinuo delante del área rival y su bloque de datos */
+.campo .cp-z14 {
+  fill: rgba(255, 214, 10, 0.1);
+  stroke: #ffd60a;
+  stroke-width: var(--lw);
+}
+.campo .cp-z14t {
+  fill: rgba(255, 214, 10, 0.55);
+  font-weight: 800;
+  pointer-events: none;
+}
+.campo .cp-z14 {
+  pointer-events: none;
+}
+.mapa-f button.z14-b {
+  border-color: rgba(255, 214, 10, 0.6);
+}
+.z14-w {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0;
+}
+.z14-n {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: rgba(255, 214, 10, 0.08);
+  border: 1px solid rgba(255, 214, 10, 0.35);
+}
+.z14-n b {
+  font-size: 1.6rem;
+  line-height: 1.1;
+  color: #ffd60a;
+}
+.z14-n span {
+  font-size: 0.85rem;
+}
+.z14-n small {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
