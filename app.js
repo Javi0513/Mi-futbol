@@ -11148,6 +11148,7 @@
       /* Nombre y foto del entrenador (supabase-escudo.sql): sin esas columnas, no se ofrece */
       perfil = "foto" in f ? { nombre: f.nombre || "", foto: f.foto || "" } : null;
       cpPerfil(f);
+      rsPerfil(f);
     } catch (e) {}
     pintarCuenta();
   }
@@ -12013,6 +12014,14 @@
       ],
     },
     {
+      t: "📬 Resumen semanal por correo",
+      p: [
+        "Cada <b>lunes por la mañana</b> te llega a tu correo el <b>resumen de la semana de tu equipo</b>: los partidos de la semana con su <b>resultado y goleadores</b>, los <b>entrenos</b> y la asistencia media, cómo va la <b>temporada</b> (ganados, empatados, perdidos y goles), los <b>máximos goleadores</b>, los <b>3 jugadores con menos minutos</b> (por si quieres repartir más) y tu <b>próximo partido</b>. Si llevas varios equipos, sale cada uno en su recuadro.",
+        "Solo llega si esa semana has apuntado partidos o entrenos: nunca te llega un correo vacío. Gratis para todos.",
+        "En <b>«Mi cuenta › 📬 Resumen semanal»</b> puedes pulsar <b>«Mandármelo ahora para verlo»</b> (una vez cada 12 horas), <b>«No quiero el resumen»</b> o, si lo quitaste, <b>«Quiero recibirlo»</b>. En cada correo hay también un enlace <b>«Darme de baja»</b>: con un toque deja de llegarte, sin entrar en la app.",
+      ],
+    },
+    {
       t: "Empezar",
       p: [
         "Arriba eliges la modalidad: <b>Fútbol 7</b>, <b>Fútbol 11</b> o <b>Fútbol sala</b>. Cada una tiene sus jugadores y partidos por separado.",
@@ -12616,6 +12625,32 @@
         {
           t: "3. Salir y empezar con lo tuyo",
           p: "Arriba tienes «📥 Importar mi plantilla» (pasa tus jugadores de un Excel) y «Salir del ejemplo». Al salir vuelves a tus datos tal cual: el ejemplo no se guarda, no hay nada que borrar y no gasta los topes del plan gratuito.",
+        },
+      ],
+    },
+    resumen: {
+      t: "Resumen semanal por correo",
+      v: "11.114",
+      p: "Cada lunes te llega a tu correo lo de tu equipo: resultados, goleadores, asistencia y minutos.",
+      si: () => !viendo,
+      pasos: [
+        {
+          t: "Tu resumen de los lunes",
+          p: "Te enseño dónde está. No se cambia nada mientras miras.",
+          go: () => showInfo("account"),
+        },
+        {
+          el: '#info [data-info="resumen"]',
+          t: "1. Mi cuenta › 📬 Resumen semanal",
+          p: "Cada lunes por la mañana te llega a tu correo la semana de tu equipo: partidos con resultado y goleadores, entrenos y asistencia, la temporada, quién lleva menos minutos y el próximo partido. Solo si has tenido partidos o entrenos.",
+        },
+        {
+          t: "2. Verlo ahora o quitarlo",
+          p: "Ahí mismo puedes pulsar «Mandármelo ahora para verlo» o «No quiero el resumen». En cada correo también hay un enlace «Darme de baja» de un toque.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Gratis para todos.",
         },
       ],
     },
@@ -13458,6 +13493,7 @@
     if (k === "avisos") return pushPanel();
     if (k === "videos") return vgPanel();
     if (k === "copia") return cpPanel();
+    if (k === "resumen") return rsPanel();
     let t, h;
     if (k === "proteam") {
       t = "Plan Pro";
@@ -13478,7 +13514,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}${plan === "pro" ? "" : promoHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-acct="ejemplo">🧪 Ver un equipo de ejemplo</button>'}${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-info="copia">💾 Copia de seguridad</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}${plan === "pro" ? "" : promoHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-acct="ejemplo">🧪 Ver un equipo de ejemplo</button>'}${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-info="copia">💾 Copia de seguridad</button><button type="button" class="secondary" data-info="resumen">📬 Resumen semanal</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -14311,6 +14347,7 @@
       return;
     }
     if (e.target.closest("#info [data-cp], #info [data-cp-modo]")) return cpClick(e);
+    if (e.target.closest("#info [data-rs]")) return rsClick(e);
     let inf = e.target.closest("#info [data-info]");
     if (inf) {
       proElegido = inf.dataset.info === "pro";
@@ -19338,6 +19375,79 @@
     let i = e.target.closest && e.target.closest("[data-cp-file]");
     if (i && i.files && i.files[0]) cpElegido(i.files[0]);
   });
+  /* ===== v11.114 Resumen semanal por correo =====
+     Cada lunes, a quien ha tenido partidos o entrenos esa semana le llega un correo con lo de su equipo: partidos con
+     resultado y goleadores, entrenos y asistencia, la temporada, máximos goleadores, quién lleva menos minutos y el
+     próximo partido. Lo hace la base de datos (supabase-resumen-semanal.sql, cron resumen-semanal → Resend por lotes).
+     En perfiles solo resumen_no (no lo quiere) y resumen_ultimo. Baja con un toque: ?resumenbaja=<token firmado>. */
+  let rsCols = false,
+    rsNo = false,
+    rsUlt = null;
+  function rsPerfil(f) {
+    rsCols = "resumen_no" in f;
+    rsNo = !!f.resumen_no;
+    rsUlt = f.resumen_ultimo || null;
+  }
+  function rsPanel() {
+    if (!rsCols)
+      return ciOpen("📬 Resumen semanal", `<p>Muy pronto te llegará cada lunes a tu correo el resumen de la semana de tu equipo.</p><div class="stack"><button type="button" class="secondary" data-info="account">Volver</button></div>`);
+    ciOpen(
+      "📬 Resumen semanal",
+      `<p>Cada <b>lunes por la mañana</b> te llega a <b>${esc(curEmail)}</b> el resumen de la semana de tu equipo:</p><ul><li>⚽ Partidos de la semana: resultado y goleadores.</li><li>🏃 Entrenos y asistencia media.</li><li>📊 La temporada: ganados, empatados y perdidos, y máximos goleadores.</li><li>⏱️ Quién lleva menos minutos, por si quieres repartir más.</li><li>📅 Tu próximo partido.</li></ul><p class="muted">Solo llega si esa semana has tenido partidos o entrenos. Gratis para todos.</p>${rsUlt ? `<p class="muted">El último te llegó el <b>${esc(cpFecha(rsUlt))}</b>.</p>` : ""}<p>Estado: <b>${rsNo ? "❌ No lo recibes" : "✅ Lo recibes cada lunes"}</b></p><div class="stack">${rsNo ? '<button type="button" class="primary" data-rs="si">📬 Quiero recibirlo</button>' : '<button type="button" class="primary" data-rs="ahora">📨 Mandármelo ahora para verlo</button><button type="button" class="secondary" data-rs="no">No quiero el resumen</button>'}<button type="button" class="lnk" data-info="account">Volver</button></div>`,
+    );
+  }
+  async function rsClick(e) {
+    let b = e.target.closest("#info [data-rs]");
+    if (!b) return false;
+    if (b.disabled) return true;
+    b.disabled = true;
+    try {
+      let w = b.dataset.rs;
+      if (w === "si" || w === "no") {
+        let r = await db.rpc("resumen_config", { p_si: w === "si" });
+        if (r.error) throw new Error(redFallo(r.error) ? "Sin conexión: inténtalo con internet." : "No se ha podido guardar.");
+        rsNo = w === "no";
+        rsPanel();
+        note(rsNo ? "Hecho: ya no te llegará el resumen de los lunes." : "Hecho: cada lunes te llegará el resumen de tu equipo.", true);
+      } else if (w === "ahora") {
+        let r = await db.rpc("resumen_ahora");
+        if (r.error) {
+          let m = r.error.message || "";
+          throw new Error(/RESUMEN_ESPERA/.test(m) ? "Ya te lo mandamos hace poco: espera unas horas para pedir otro." : /RESUMEN_TOPE/.test(m) ? "Hoy ya se han mandado muchos resúmenes. Pídelo mañana." : redFallo(r.error) ? "Sin conexión: inténtalo con internet." : "No se ha podido mandar.");
+        }
+        rsUlt = new Date().toISOString();
+        rsPanel();
+        note(`Hecho: en un minuto te llega el resumen a ${curEmail}. Mira también en Spam.`, true);
+      }
+    } catch (x) {
+      note(x.message || "No se ha podido hacer.");
+    } finally {
+      b.disabled = false;
+    }
+    return true;
+  }
+  /* Baja con un toque desde el enlace del correo, sin entrar en la cuenta */
+  const RSB = ((new URLSearchParams(location.search).get("resumenbaja") || "").match(/^[0-9a-f-]{36}\.[0-9a-f]{32}$/i) || [""])[0];
+  let rsAviso = false;
+  async function rsBaja() {
+    try {
+      history.replaceState(null, "", location.pathname);
+    } catch (e) {}
+    let r = { error: true };
+    try {
+      r = await db.rpc("resumen_baja", { p_token: RSB });
+    } catch (e) {}
+    let ok = !r.error && r.data === "ok";
+    rsAviso = true;
+    setTimeout(() => (rsAviso = false), 5000);
+    if (ok && curUser && RSB.indexOf(curUser) === 0) rsNo = true;
+    ciOpen(
+      "📬 Resumen semanal",
+      ok
+        ? `<p>✅ <b>Listo: ya no te llegará el resumen de los lunes.</b></p><p class="muted">Si cambias de idea, entra en la app › Mi cuenta › 📬 Resumen semanal › «Quiero recibirlo».</p>`
+        : `<p>No se ha podido dar de baja con este enlace${r.error && r.error !== true && redFallo(r.error) ? " (sin conexión)" : ""}.</p><p class="muted">Entra en la app › Mi cuenta › 📬 Resumen semanal › «No quiero el resumen», o escríbenos a ${esc(c.contactEmail || "mifutboljv32@gmail.com")}.</p>`,
+    );
+  }
   async function vgPanel() {
     ciOpen("🎥 Mis vídeos", `<p class="muted">Cargando…</p>`);
     vgLista = await vgCarga();
@@ -22431,7 +22541,7 @@
       live: null,
       tab: iniOn() ? "inicio" : "plantilla",
     });
-    $("info").classList.add("hidden");
+    if (!rsAviso) $("info").classList.add("hidden");
     $("login").classList.remove("hidden");
     $("app").classList.add("hidden");
     if (amode === "newpass" && !recovering) setAm("login");
@@ -22563,7 +22673,7 @@
   function introPlay(despues) {
     if (introHecha) return false;
     introHecha = true;
-    if (c.noIntro || PUB || EQ || PF || AN || JGP || (navigator.webdriver && !window.__probarIntro)) return false;
+    if (c.noIntro || PUB || EQ || PF || AN || JGP || RSB || (navigator.webdriver && !window.__probarIntro)) return false;
     try {
       if (sessionStorage.getItem("mf_intro") === "1") return false;
       sessionStorage.setItem("mf_intro", "1");
@@ -22933,6 +23043,7 @@
     });
   }
   if (JGP) startJg();
+  if (RSB) rsBaja();
   if (!introPlay(actualizaRevisa)) actualizaRevisa();
   setTimeout(() => checkUpdate(true), 2500);
   setInterval(() => checkUpdate(false), 600000);
