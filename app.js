@@ -1603,7 +1603,31 @@
     },
     campoDe = (mod) => CAMPO[mod] || CAMPO["7"],
     locDe = (e) => (e && Array.isArray(e.loc) ? e.loc.filter((z) => Array.isArray(z) && z.length >= 3 && LOC_K.some((k) => k[0] === z[0])) : []),
-    locNom = (k) => (LOC_K.find((z) => z[0] === k) || ["", k])[1];
+    locNom = (k) => (k === "z14" ? "Zona 14" : (LOC_K.find((z) => z[0] === k) || ["", k])[1]);
+  /* Zona 14 (v11.115): el espacio central justo delante del área del rival. Es la casilla 14 si
+     divides el campo en 18 (6 franjas a lo largo × 3 a lo ancho): el carril central, desde el
+     borde del área hacia atrás 1/6 del largo. En coordenadas 0-100, siempre atacando a la derecha. */
+  function z14De(mod) {
+    let c = campoDe(mod),
+      x1 = ((c.w - (c.ar ? c.ar[0] : 6)) / c.w) * 100;
+    return { x0: x1 - 100 / 6, x1, y0: 100 / 3, y1: 200 / 3 };
+  }
+  const enZ14 = (mod, z) => {
+    let r = z14De(mod);
+    return z[1] >= r.x0 && z[1] <= r.x1 && z[2] >= r.y0 && z[2] <= r.y1;
+  };
+  /* El rectángulo amarillo discontinuo de la zona 14 (en metros), con «14» dentro si t */
+  function z14Svg(mod, t) {
+    let c = campoDe(mod),
+      r = z14De(mod),
+      x = (r.x0 / 100) * c.w,
+      w = ((r.x1 - r.x0) / 100) * c.w,
+      y = (r.y0 / 100) * c.h,
+      h = ((r.y1 - r.y0) / 100) * c.h,
+      f = Math.min(w, h) * 0.42,
+      dd = Math.max(0.5, (c.w / 105) * (c.sala ? 2.2 : 1.4));
+    return `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" class="cp-z14" stroke-dasharray="${dd.toFixed(2)} ${(dd * 0.7).toFixed(2)}"/>${t ? `<text x="${(x + w / 2).toFixed(2)}" y="${(y + h / 2 + f * 0.36).toFixed(2)}" class="cp-z14t" font-size="${f.toFixed(2)}" text-anchor="middle">14</text>` : ""}`;
+  }
   function locAdd(e, k, x, y, mi, ev) {
     let L = Array.isArray(e.loc) ? e.loc.slice() : [];
     if (L.length >= LOC_MAX) return false;
@@ -1690,10 +1714,12 @@
         fw = W / n;
       for (let i = 0; i < n; i += 2) ry += `<rect x="${(i * fw).toFixed(2)}" y="0" width="${fw.toFixed(2)}" height="${H}" class="cp-ray"/>`;
     }
+    /* Zona 14 marcada encima de las líneas (v11.115) */
+    let zz = o.z14 ? z14Svg(mod, !o.vert) : "";
     /* Campograma: la mitad del rival en vertical, con su portería arriba */
     if (o.vert)
-      return `<svg class="campo${c.sala ? " sala" : ""}${o.cls ? " " + o.cls : ""}" viewBox="${-m} ${-m} ${H + 2 * m} ${W / 2 + m * 1.5}" data-w="${W}" data-h="${H}" style="--lw:${lw}" role="img" aria-label="${esc(o.label || "Campo")}"><rect x="${-m}" y="${-m}" width="${H + 2 * m}" height="${W / 2 + m * 1.5}" class="cp-bg"/><g transform="translate(0 ${W}) rotate(-90)">${L}${inner || ""}</g></svg>`;
-    return `<svg class="campo${c.sala ? " sala" : ""}${o.cls ? " " + o.cls : ""}" viewBox="${x0} ${-m} ${vw} ${H + 2 * m}" data-w="${W}" data-h="${H}" style="--lw:${lw}" ${o.attr || ""} role="img" aria-label="${esc(o.label || "Campo")}"><rect x="${x0}" y="${-m}" width="${vw}" height="${H + 2 * m}" class="cp-bg"/>${o.rayas ? `<rect x="0" y="0" width="${W}" height="${H}" class="cp-cesped"/>${ry}${inner || ""}${L}` : L + (inner || "")}${o.flecha ? `<text x="${W / 2}" y="${-m * 0.25}" class="cp-tx" font-size="${Math.max(1.4, 2.6 * s)}" text-anchor="middle">Atacamos hacia aquí →</text>` : ""}</svg>`;
+      return `<svg class="campo${c.sala ? " sala" : ""}${o.cls ? " " + o.cls : ""}" viewBox="${-m} ${-m} ${H + 2 * m} ${W / 2 + m * 1.5}" data-w="${W}" data-h="${H}" style="--lw:${lw}" role="img" aria-label="${esc(o.label || "Campo")}"><rect x="${-m}" y="${-m}" width="${H + 2 * m}" height="${W / 2 + m * 1.5}" class="cp-bg"/><g transform="translate(0 ${W}) rotate(-90)">${L}${zz}${inner || ""}</g></svg>`;
+    return `<svg class="campo${c.sala ? " sala" : ""}${o.cls ? " " + o.cls : ""}" viewBox="${x0} ${-m} ${vw} ${H + 2 * m}" data-w="${W}" data-h="${H}" style="--lw:${lw}" ${o.attr || ""} role="img" aria-label="${esc(o.label || "Campo")}"><rect x="${x0}" y="${-m}" width="${vw}" height="${H + 2 * m}" class="cp-bg"/>${o.rayas ? `<rect x="0" y="0" width="${W}" height="${H}" class="cp-cesped"/>${ry}${inner || ""}${L}${zz}` : L + zz + (inner || "")}${o.flecha ? `<text x="${W / 2}" y="${-m * 0.25}" class="cp-tx" font-size="${Math.max(1.4, 2.6 * s)}" text-anchor="middle">Atacamos hacia aquí →</text>` : ""}</svg>`;
   }
   const locXY = (mod, z) => {
     let c = campoDe(mod);
@@ -1779,7 +1805,7 @@
     return campoSvg(
       mod,
       url ? `<image class="mc-img" x="0" y="0" width="${c.w}" height="${c.h}" preserveAspectRatio="none" href="${url}" xlink:href="${url}"/>` : "",
-      { flecha: 1, label, cls: "mc", rayas: 1, attr: `data-n="${L.length}"` },
+      { flecha: 1, label, cls: "mc", rayas: 1, z14: 1, attr: `data-n="${L.length}"` },
     );
   }
   /* Campograma de tiro: mitad del rival; gol verde, a puerta amarillo, fuera rojo hueco */
@@ -1796,11 +1822,28 @@
           ? `<circle cx="${x}" cy="${y}" r="${r}" class="cg-tp"/>`
           : `<circle cx="${x}" cy="${y}" r="${r}" class="cg-tf"/>`;
       };
-    return campoSvg(mod, L.filter((z) => z[0] === "tf").map(mk).join("") + L.filter((z) => z[0] === "tp").map(mk).join("") + L.filter((z) => z[0] === "gol").map(mk).join(""), { vert: 1, label, cls: "cg" });
+    return campoSvg(mod, L.filter((z) => z[0] === "tf").map(mk).join("") + L.filter((z) => z[0] === "tp").map(mk).join("") + L.filter((z) => z[0] === "gol").map(mk).join(""), { vert: 1, label, cls: "cg", z14: 1 });
   }
   /* Bloque completo: filtros + mapa de calor + campograma. L: [[k,x,y,m,ev?]], todos de la misma modalidad */
   let mapaCtx = null;
-  function mapasHtml(mod, L, quien) {
+  /* Bloque «Zona 14» (v11.115): cuántas acciones, tiros y goles salen de ahí. porJ: [{n, L}] para ver quién la pisa más */
+  function z14Html(mod, L, porJ) {
+    if (!L.length) return "";
+    let Z = L.filter((z) => enZ14(mod, z)),
+      pc = Math.round((Z.length / L.length) * 100),
+      T = L.filter((z) => TIRO_K.includes(z[0])),
+      TZ = Z.filter((z) => TIRO_K.includes(z[0])),
+      gz = TZ.filter((z) => z[0] === "gol").length,
+      gt = T.filter((z) => z[0] === "gol").length,
+      ks = LOC_K.filter((k) => Z.some((z) => z[0] === k[0])).map((k) => `${k[1]} <b>${Z.filter((z) => z[0] === k[0]).length}</b>`),
+      J = (porJ || [])
+        .map((j) => ({ n: j.n, c: j.L.filter((z) => enZ14(mod, z)).length }))
+        .filter((j) => j.c)
+        .sort((a, b) => b.c - a.c)
+        .slice(0, 5);
+    return `<h3 class="ci-h3">Zona 14</h3><div class="z14-w"><div class="z14-n"><b>${Z.length}</b><span>${Z.length === 1 ? "acción" : "acciones"} en la zona 14</span><small>${pc} % de las marcadas</small></div><div class="z14-n"><b>${TZ.length}</b><span>${TZ.length === 1 ? "tiro" : "tiros"} desde ahí</span><small>${T.length ? Math.round((TZ.length / T.length) * 100) + " % de los tiros" : "sin tiros marcados"}</small></div><div class="z14-n"><b>${gz}</b><span>${gz === 1 ? "gol" : "goles"} desde ahí</span><small>${gt ? Math.round((gz / gt) * 100) + " % de los goles" : "sin goles marcados"}</small></div></div>${ks.length ? `<p class="muted z14-k">${ks.join(" · ")}</p>` : ""}${J.length > 1 || (J.length && porJ.length > 1) ? `<p class="muted z14-j">Quién más la pisa: ${J.map((j) => `${esc(j.n)}: <b>${j.c}</b>`).join(" · ")}</p>` : ""}<p class="hint">La <b>zona 14</b> es el espacio central justo delante del área del rival (el recuadro amarillo del mapa). Es donde más ocasiones de gol se crean: cuantas más acciones tengáis ahí (asistencias, robos, tiros), más peligro. Toca «Zona 14» arriba para ver solo lo de esa zona.</p>`;
+  }
+  function mapasHtml(mod, L, quien, porJ) {
     if (!L.length)
       return `<h3 class="ci-h3">Mapa de calor y campograma de tiro</h3><p class="muted">Aún no hay acciones marcadas en el campo. En el Directo, después de apuntar un robo, un tiro o un gol, toca en el campo dónde ha sido. También después del partido, en «Editar partido › 📍 Dónde fue cada acción». Aquí saldrán sus mapas.</p>`;
     mapaCtx = { mod, L, k: "" };
@@ -1812,7 +1855,7 @@
     let cg = T.length
       ? `<h3 class="ci-h3">Campograma de tiro</h3><div class="mapa-w">${campograma(mod, T, "Campograma de tiro de " + quien)}</div><p class="cg-ley"><span><i class="cg-i gol"></i>Gol <b>${g}</b></span><span><i class="cg-i tp"></i>A puerta <b>${tp}</b></span><span><i class="cg-i tf"></i>Fuera <b>${tf}</b></span></p><p class="muted">${T.length} tiros marcados${g ? ` · ${Math.round((g / T.length) * 100)} % acaban en gol` : ""}${tp + g ? ` · ${Math.round(((tp + g) / T.length) * 100)} % entre los palos` : ""}. La portería del rival, arriba.</p>`
       : "";
-    return `<h3 class="ci-h3">Mapa de calor</h3><div class="mapa-f" role="group" aria-label="Qué acciones ver"><button type="button" data-mapk="" class="on" aria-pressed="true">Todas <b>${L.length}</b></button>${ks.map((k) => `<button type="button" data-mapk="${k[0]}" aria-pressed="false">${k[1]} <b>${L.filter((z) => z[0] === k[0]).length}</b></button>`).join("")}</div><div class="mapa-w" id="mapaHeat">${mapaCalor(mod, L, "Mapa de calor de " + quien)}</div><p class="mc-ley"><span>Pocas</span><i class="mc-grad"></i><span>Muchas acciones</span></p><p class="hint">Azul = pocas acciones en esa zona; turquesa y verde claro = donde más se repiten. Siempre atacando hacia la derecha (la portería del rival).</p>${cg}`;
+    return `<h3 class="ci-h3">Mapa de calor</h3><div class="mapa-f" role="group" aria-label="Qué acciones ver"><button type="button" data-mapk="" class="on" aria-pressed="true">Todas <b>${L.length}</b></button>${ks.map((k) => `<button type="button" data-mapk="${k[0]}" aria-pressed="false">${k[1]} <b>${L.filter((z) => z[0] === k[0]).length}</b></button>`).join("")}<button type="button" data-mapk="z14" class="z14-b" aria-pressed="false">Zona 14 <b>${L.filter((z) => enZ14(mod, z)).length}</b></button></div><div class="mapa-w" id="mapaHeat">${mapaCalor(mod, L, "Mapa de calor de " + quien)}</div><p class="mc-ley"><span>Pocas</span><i class="mc-grad"></i><span>Muchas acciones</span></p><p class="hint">Azul = pocas acciones en esa zona; turquesa y verde claro = donde más se repiten. Siempre atacando hacia la derecha (la portería del rival). El recuadro amarillo «14» es la zona 14.</p>${z14Html(mod, L, porJ)}${cg}`;
   }
   document.addEventListener("click", (e) => {
     let b = e.target.closest("[data-mapk]");
@@ -1824,14 +1867,14 @@
       n.classList.toggle("on", n === b);
       n.setAttribute("aria-pressed", n === b);
     });
-    w.innerHTML = mapaCalor(mapaCtx.mod, k ? mapaCtx.L.filter((z) => z[0] === k) : mapaCtx.L, k ? locNom(k) : "Todas las acciones");
+    w.innerHTML = mapaCalor(mapaCtx.mod, k === "z14" ? mapaCtx.L.filter((z) => enZ14(mapaCtx.mod, z)) : k ? mapaCtx.L.filter((z) => z[0] === k) : mapaCtx.L, k ? locNom(k) : "Todas las acciones");
   });
   /* Directo: hoja de abajo para tocar dónde ha sido. state.lvLoc = {pid, k, ev?} */
   function lvLocHtml(m) {
     let q = state.lvLoc;
     if (!q) return "";
     let nom = q.k === "gol" ? "Gol" : (ESTP.find((s) => s[0] === q.k) || [])[1] || "";
-    return `<div class="lv-loc" role="dialog" aria-label="Dónde ha sido"><div class="lv-loc-in"><p class="lv-loc-t"><b>📍 ¿Dónde ha sido?</b> ${esc(nom)} · ${esc(dname(q.pid))}</p>${campoSvg(m.modalidad, "", { flecha: 1, label: "Toca dónde ha sido", attr: 'data-lvloc="1"', cls: "lv-campo" })}<div class="lv-ctl"><button type="button" class="secondary" data-lvloc-no>Sin marcar</button><button type="button" class="secondary" data-lvloc-off>No preguntar más</button></div></div></div>`;
+    return `<div class="lv-loc" role="dialog" aria-label="Dónde ha sido"><div class="lv-loc-in"><p class="lv-loc-t"><b>📍 ¿Dónde ha sido?</b> ${esc(nom)} · ${esc(dname(q.pid))}</p>${campoSvg(m.modalidad, "", { flecha: 1, label: "Toca dónde ha sido", attr: 'data-lvloc="1"', cls: "lv-campo", z14: 1 })}<div class="lv-ctl"><button type="button" class="secondary" data-lvloc-no>Sin marcar</button><button type="button" class="secondary" data-lvloc-off>No preguntar más</button></div></div></div>`;
   }
   function lvLocCtl(m) {
     let on = locOn(),
@@ -2213,7 +2256,7 @@
     /* Hoja 3: cada acción con su minuto */
     let S3 = [["Fecha", "Rival", "Jornada", "Minuto", "Parte", "Acción", "Dorsal", "Jugador", "Posición"]];
     /* Hoja 5 (v11.27): dónde fue cada acción marcada en el campo, para Power BI o similares */
-    let S5 = [["Fecha", "Rival", "Jornada", "Minuto", "Parte", "Acción", "Dorsal", "Jugador", "Posición", "X (0-100)", "Y (0-100)", "X (metros)", "Y (metros)", "Tercio", "Carril"]];
+    let S5 = [["Fecha", "Rival", "Jornada", "Minuto", "Parte", "Acción", "Dorsal", "Jugador", "Posición", "X (0-100)", "Y (0-100)", "X (metros)", "Y (metros)", "Tercio", "Carril", "Zona 14"]];
     let S4 = [["Fecha", "Rival", "Jornada", "Goles a favor", "Goles en contra", "Resultado", "Convocados", "Robos", "Pérdidas", "Tiros", "Tiros del rival", "Faltas", "Faltas del rival"]];
     G.forEach((m) => {
       let al = m.alineacion || {},
@@ -2249,7 +2292,7 @@
         locDe(e).forEach((z) => {
           let mi = Number(z[3]) || 0,
             ge = z[4] && ev.find((g) => g.id === z[4]);
-          S5.push([fe, riv, jo, mi, parte(mi, ge ? ge.p : 0), z[0] === "gol" ? "Gol" : (ESTP.find((s) => s[0] === z[0]) || [])[1] || z[0], dor(e.id), name(e.id), pos(e.id), z[1], z[2], Math.round(z[1] * cm.w) / 100, Math.round(z[2] * cm.h) / 100, z[1] < 100 / 3 ? "Defensivo" : z[1] < 200 / 3 ? "Medio" : "Ofensivo", z[2] < 100 / 3 ? "Izquierdo" : z[2] < 200 / 3 ? "Central" : "Derecho"]);
+          S5.push([fe, riv, jo, mi, parte(mi, ge ? ge.p : 0), z[0] === "gol" ? "Gol" : (ESTP.find((s) => s[0] === z[0]) || [])[1] || z[0], dor(e.id), name(e.id), pos(e.id), z[1], z[2], Math.round(z[1] * cm.w) / 100, Math.round(z[2] * cm.h) / 100, z[1] < 100 / 3 ? "Defensivo" : z[1] < 200 / 3 ? "Medio" : "Ofensivo", z[2] < 100 / 3 ? "Izquierdo" : z[2] < 200 / 3 ? "Central" : "Derecho", enZ14(m.modalidad, z) ? "Sí" : "No"]);
         });
       });
       gol.forEach((z) => (z.t === "f" ? acc(Number(z.m) || 0, z.p, "Gol", z.pid && ids.includes(z.pid) ? z.pid : "", z.n || "") : acc(Number(z.m) || 0, z.p, "Gol del rival", "", z.n ? (z.d ? z.d + " · " : "") + z.n : riv)));
@@ -2269,7 +2312,7 @@
       { n: "Partidos", rows: S2, w: [12, 20, 14, 8, 8, 10, 8, 22, 20, 8, 9, 7, 18] },
       { n: "Acciones", rows: S3, w: [12, 20, 14, 9, 7, 16, 8, 22, 20] },
       { n: "Equipo", rows: S4, w: [12, 20, 14] },
-      { n: "Mapa", rows: S5, w: [12, 20, 14, 9, 7, 16, 8, 22, 20, 10, 10, 11, 11, 11, 10] },
+      { n: "Mapa", rows: S5, w: [12, 20, 14, 9, 7, 16, 8, 22, 20, 10, 10, 11, 11, 11, 10, 9] },
       ...xlGkHojas(),
     ];
   }
@@ -5006,7 +5049,7 @@
       riv = [d.tirR ? `Tiros: <b>${d.tirR}</b>` : "", ...d.tjR.map((z) => `<b>${rsMin(z)}</b> <i class="tj ${z.c === "r" ? "r" : "a"}"></i> ${esc(lvN(z.n, z.d))}`), ...d.cbR.map((z) => `<b>${rsMin(z)}</b> 🔄 ▲ ${esc(z.entra || "—")} ▼ ${esc(z.sale || "—")}`)].filter(Boolean);
     return `${head}${sec("Goles", goles)}${sec("Minutos jugados", mins)}${sec("Estadísticas de cada jugador", est)}${(() => {
       let L = entries(m).flatMap(locDe);
-      return L.length ? mapasHtml(m.modalidad, L, "el equipo") : "";
+      return L.length ? mapasHtml(m.modalidad, L, "el equipo", entries(m).map((e) => ({ n: name(e.id), L: locDe(e) }))) : "";
     })()}${sec("Cambios", cb)}${sec("Tarjetas", tj)}${sec("Faltas acumuladas", fal)}${sec(esc(d.riv) + " (rival)", li(riv))}${rjLista(m)}<h3 class="ci-h3">Compartir</h3><p class="muted">Mándalo a quien quieras aunque no tenga la app: le llega como mensaje o como imagen y le queda guardado en el chat.</p>${envQuedan("rs")}<div class="stack"><a class="primary" data-rsx="wa" href="https://wa.me/?text=${encodeURIComponent(rsTexto(m))}" target="_blank" rel="noopener">${ic("share", 20)}Enviar por WhatsApp</a><button type="button" class="secondary" data-rsx="img">${ic("image", 20)}Imagen del resumen</button>${navigator.share ? '<button type="button" class="secondary" data-rsx="share">Compartir…</button>' : ""}<button type="button" class="secondary" data-rsx="copiar">Copiar el texto</button>${viendo ? "" : `<button type="button" class="secondary" data-rsx="edit">${ic("pencil", 20)}Editar el partido</button>`}</div>`;
   }
   function rsAbre(id) {
@@ -5283,6 +5326,8 @@
     if (r.per) L.push(`↩️ Pérdidas: ${r.per}`);
     if (r.par) L.push(`🧤 Paradas: ${r.par}`);
     if (r.fal) L.push(`✋ Faltas: ${r.fal}`);
+    let z14 = r.loc.filter((z) => enZ14(m.modalidad, z)).length;
+    if (z14) L.push(`🟨 Zona 14 (delante del área rival): ${z14} ${z14 === 1 ? "acción" : "acciones"}`);
     r.tj.forEach((z) => L.push(`${z.c === "r" ? "🟥 Roja" : "🟨 Amarilla"}${rsMin(z) ? " " + rsMin(z) : ""}`));
     L.push("", "Hecho con Mi Fútbol JV32 · app.monetizaplus.com");
     return L.join("\n");
@@ -5396,6 +5441,13 @@
       let gd = Math.max(6, 1.6 * s * k);
       g.fillRect(lado ? X(c.w) : X(0) - gd, Y(cy - pt), gd, c.pt * k);
     });
+    /* Zona 14 (v11.115): recuadro amarillo discontinuo */
+    let zr = z14De(mod);
+    g.strokeStyle = "rgba(255,214,10,.95)";
+    g.lineWidth = Math.max(3, 0.3 * k);
+    if (g.setLineDash) g.setLineDash([Math.max(8, k), Math.max(6, 0.7 * k)]);
+    g.strokeRect(X((zr.x0 / 100) * c.w), Y((zr.y0 / 100) * c.h), ((zr.x1 - zr.x0) / 100) * c.w * k, ((zr.y1 - zr.y0) / 100) * c.h * k);
+    if (g.setLineDash) g.setLineDash([]);
     let P = (z) => [X((z[1] / 100) * c.w), Y((z[2] / 100) * c.h)];
     let rr2 = Math.max(9, 1.3 * s * k);
     L.forEach((z) => {
@@ -9934,7 +9986,7 @@
         : ok
           ? `<p class="muted lim-q">Plan gratuito: marcar en el campo en ${LIM.mp} partidos al mes (${(envLee().mp || []).includes(mid) ? "este partido ya cuenta" : "te quedan " + Math.max(0, LIM.mp - envUsados("mp"))}). Con Pro, ilimitado.</p>`
           : `<p class="muted lim-q">Plan gratuito: este mes ya has marcado en el campo en ${LIM.mp} partidos. Para marcar en este, plan Pro. <button type="button" class="linkb" data-mdloc-pro>Ver el plan Pro</button></p>`;
-    return `<div class="md-loc"><h4>📍 Dónde fue cada acción</h4><p class="hint">Después del partido o viendo el vídeo: elige el jugador y la acción y toca en el campo dónde fue. Así salen su mapa de calor y el campograma de tiro.</p>${lim}<div class="formgrid"><label>Jugador<select id="mdLocP">${ps.map((z) => `<option value="${esc(z.id)}" ${z.id === q.pid ? "selected" : ""}>${esc(dname(z.id))}${locDe(z).length ? " · 📍" + locDe(z).length : ""}</option>`).join("")}</select></label><label>Acción<select id="mdLocK">${LOC_K.map((k) => `<option value="${k[0]}" ${k[0] === q.k ? "selected" : ""}>${k[1]} (${L.filter((z) => z[0] === k[0]).length} de ${mdLocTot(p, k[0])})</option>`).join("")}</select></label></div><label class="mdparte">Minuto (opcional)<input id="mdLocM" type="number" min="0" max="130" inputmode="numeric" value="${q.mi === "" || q.mi == null ? "" : Number(q.mi) || 0}" placeholder="Min."></label><p class="md-loc-t">${tx}</p>${ok ? campoSvg(state.mode, dots, { flecha: 1, label: "Toca dónde fue", attr: 'data-mdloc="1"', cls: "lv-campo md-campo" }) : ""}<div class="hbtns"><button type="button" class="secondary small" data-mdloc="undo" ${n ? "" : "disabled"}>↶ Quitar la última</button><button type="button" class="secondary small" data-mdloc="clear" ${n ? "" : "disabled"}>Borrar las ${n || ""} de ${esc(nom)}</button></div><p class="hint">En el campo, más fuerte la acción elegida y más suaves las demás de este jugador. Siempre atacando hacia la derecha.</p></div>`;
+    return `<div class="md-loc"><h4>📍 Dónde fue cada acción</h4><p class="hint">Después del partido o viendo el vídeo: elige el jugador y la acción y toca en el campo dónde fue. Así salen su mapa de calor y el campograma de tiro.</p>${lim}<div class="formgrid"><label>Jugador<select id="mdLocP">${ps.map((z) => `<option value="${esc(z.id)}" ${z.id === q.pid ? "selected" : ""}>${esc(dname(z.id))}${locDe(z).length ? " · 📍" + locDe(z).length : ""}</option>`).join("")}</select></label><label>Acción<select id="mdLocK">${LOC_K.map((k) => `<option value="${k[0]}" ${k[0] === q.k ? "selected" : ""}>${k[1]} (${L.filter((z) => z[0] === k[0]).length} de ${mdLocTot(p, k[0])})</option>`).join("")}</select></label></div><label class="mdparte">Minuto (opcional)<input id="mdLocM" type="number" min="0" max="130" inputmode="numeric" value="${q.mi === "" || q.mi == null ? "" : Number(q.mi) || 0}" placeholder="Min."></label><p class="md-loc-t">${tx}</p>${ok ? campoSvg(state.mode, dots, { flecha: 1, label: "Toca dónde fue", attr: 'data-mdloc="1"', cls: "lv-campo md-campo", z14: 1 }) : ""}<div class="hbtns"><button type="button" class="secondary small" data-mdloc="undo" ${n ? "" : "disabled"}>↶ Quitar la última</button><button type="button" class="secondary small" data-mdloc="clear" ${n ? "" : "disabled"}>Borrar las ${n || ""} de ${esc(nom)}</button></div><p class="hint">En el campo, más fuerte la acción elegida y más suaves las demás de este jugador. Siempre atacando hacia la derecha.</p></div>`;
   }
   document.addEventListener("click", (ev) => {
     let d = state.draft;
@@ -12087,14 +12139,15 @@
         "<b>Después del partido</b> (o viendo el vídeo): abre el partido con el lápiz ✏️ y baja hasta <b>«📍 Dónde fue cada acción»</b>. Elige el jugador y la acción, escribe el minuto si quieres y <b>toca en el campo dónde fue</b>. Ves cuántas llevas marcadas de las que tiene (por ejemplo «Robos (1 de 3)»); si ya están todas, otro toque suma una más a ese dato (los goles no). «↶ Quitar la última» y «Borrar» corrigen los errores. Luego pulsa «Guardar partido».",
         "En la <b>ficha del jugador</b> y en el <b>resumen del partido</b> salen el <b>mapa de calor</b>, como en Power BI: el campo verde a rayas y manchas suaves, <b>azul</b> donde hay pocas acciones y <b>turquesa o verde claro</b> donde más se repiten (puedes ver todas o solo robos, pérdidas, tiros…) y el <b>campograma de tiro</b>: en verde los goles, en amarillo los tiros a puerta y en rojo los tiros fuera, con el porcentaje de acierto.",
         "En el <b>Excel</b> hay una hoja <b>«Mapa»</b> con cada acción marcada: minuto, parte, jugador, las coordenadas X e Y (de 0 a 100 y en metros), el tercio del campo y el carril. Sirve para llevarlo a <b>Power BI</b> u otra herramienta de análisis.",
-        "Con el plan gratuito puedes marcar en el campo en <b>2 partidos al mes</b> (apuntar los datos sigue siendo gratis). Con Pro, sin límite.",
+        "<b>Zona 14</b>: es el espacio central justo delante del área del rival (la casilla 14 si divides el campo en 18: 6 franjas a lo largo y 3 a lo ancho). Es donde más ocasiones de gol se crean. En el mapa de calor, en el campograma y en el campo donde marcas sale como un <b>recuadro amarillo discontinuo con el «14»</b>. Debajo del mapa tienes el apartado <b>«Zona 14»</b>: cuántas acciones hay en ella y qué % de todas, cuántos tiros y goles salen de ahí y, en el resumen del partido, <b>quién más la pisa</b>. Con el botón «Zona 14» del mapa ves solo lo de esa zona. En el Excel, la hoja «Mapa» trae la columna «Zona 14» (Sí o No) y en el resumen del jugador para WhatsApp sale cuántas acciones tuvo ahí.",
+        "Con el plan gratuito puedes marcar en el campo en <b>2 partidos al mes</b> (apuntar los datos sigue siendo gratis). Con Pro, sin límite. Ver la zona 14 es gratis siempre que el partido tenga marcas.",
       ],
     },
     {
       t: "Exportar a Excel",
       p: [
         "En «Estadísticas», en el apartado Jugadores, pulsa <b>«Exportar a Excel»</b> (también está dentro de la ficha de cada jugador). Se crea un archivo <b>.xlsx</b> del equipo que tienes elegido que se abre en Excel, Google Sheets o Numbers.",
-        "Tiene 5 hojas: <b>Jugadores</b> (totales de cada uno con su posición, minutos, goles, asistencias, robos, pérdidas, tiros, paradas, faltas, tarjetas y, si llevas el control de entrenamientos, su asistencia), <b>Partidos</b> (una fila por jugador y partido), <b>Acciones</b> (cada gol, asistencia, robo, pérdida, tiro, parada, falta, cambio y tarjeta con su <b>minuto</b> y su parte) <b>Equipo</b> (resultado y totales de cada partido) y <b>Mapa</b> (dónde fue cada acción marcada en el campo, con sus coordenadas X e Y).",
+        "Tiene estas hojas: <b>Jugadores</b> (totales de cada uno con su posición, minutos, goles, asistencias, robos, pérdidas, tiros, paradas, faltas, tarjetas y, si llevas el control de entrenamientos, su asistencia), <b>Partidos</b> (una fila por jugador y partido), <b>Acciones</b> (cada gol, asistencia, robo, pérdida, tiro, parada, falta, cambio y tarjeta con su <b>minuto</b> y su parte) <b>Equipo</b> (resultado y totales de cada partido) y <b>Mapa</b> (dónde fue cada acción marcada en el campo, con sus coordenadas X e Y y si fue en la zona 14).",
         "Lo que apuntas en el Directo se guarda con su minuto. Lo que pongas a mano después del partido sale en «Acciones» sin minuto.",
         "En el móvil se abre el menú de compartir: guárdalo en Archivos, mándalo por WhatsApp o por email a tu analista. Con el plan gratuito puedes exportar <b>2 veces al mes</b>; con Pro, sin límite.",
       ],
@@ -13348,7 +13401,7 @@
         },
         {
           t: "¡Listo!",
-          p: "El mapa de calor y el campograma salen en la ficha del jugador, en el resumen del partido y en la imagen del jugador, y las coordenadas van a la hoja «Mapa» del Excel. En el plan gratuito, 2 partidos al mes con mapa (los mismos que en el Directo); con Pro, sin límite.",
+          p: "El mapa de calor y el campograma salen en la ficha del jugador, en el resumen del partido y en la imagen del jugador, con la zona 14 (el recuadro amarillo delante del área rival, donde más ocasiones se crean) y cuántas acciones, tiros y goles hubo en ella. Las coordenadas van a la hoja «Mapa» del Excel. En el plan gratuito, 2 partidos al mes con mapa (los mismos que en el Directo); con Pro, sin límite.",
         },
       ],
       fin: ftSinBorrador,
