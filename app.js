@@ -1566,6 +1566,7 @@
     let mp = mapasHtml(p.modalidad || state.mode, ver.flatMap((z) => locDe(z.e)), p.nombre);
     if (ver.length < P.length && P.slice(FICHA_GRATIS).some((z) => locDe(z.e).length))
       mp += `<p class="muted lim-q">Plan gratuito: los mapas salen con los ${FICHA_GRATIS} últimos partidos. Con Pro, con toda la temporada.</p>`;
+    mp += segFichaHtml(p.modalidad || state.mode, ver, p.nombre);
     return cab + base + st + mp + pp + bt;
   }
   function fichaAbre(pid) {
@@ -4703,7 +4704,7 @@
   });
   /* --- Límites del plan gratuito (v11.4) ---
      Lo nuevo tiene un tope en el plan gratuito y es ilimitado con el plan Pro. */
-  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4, inf: 1, asf: 3, vg: 3 };
+  const LIM = { mp: 2, xl: 2, pe: 3, an: 3, vt: 3, cv: 3, tr: 3, vid: 2, pasos: 3, ej: 3, misEj: 5, disp: 3, espTr: 2, espVid: 2, jg: 3, esf: 1, cgSem: 1, rs: 3, rj: 3, at: 2, lg: 4, campos: 3, etv: 2, ext: 2, sig: 2, je: 3, lente: 3, jl: 3, push: 4, inf: 1, asf: 3, vg: 3, seg: 1 };
   /* Con Pro no hay tope de pasos: este es solo de seguridad (la pizarra se guarda en el móvil) */
   const PASOS_MAX = 200;
   const esPro = () => plan === "pro";
@@ -4792,7 +4793,7 @@
   function proLimite(txt, uso) {
     ciOpen(
       "Plan Pro",
-      `${uso || ""}<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la asistencia a entrenos en PDF para las familias, «Mis vídeos» sin límite, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, la biblioteca de ejercicios con balón y las sesiones ya hechas, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`,
+      `${uso || ""}<p>${txt}</p><p>Con el <b>plan Pro</b> todo es <b>ilimitado</b>: vídeo de cámara externa (YouTube, Veo, XbotGo) en el enlace del directo, entrenos en directo, mapa de calor y campograma de tiro, «📍 Seguir a un jugador» en el vídeo (mapa de calor automático), «Mis campos» del mapa, pegar la clasificación de la liga, exportar a Excel, el informe de temporada en PDF, la asistencia a entrenos en PDF para las familias, «Mis vídeos» sin límite, la ficha de cada jugador con todos sus partidos, enlaces del directo antes del partido, anotador del directo (también los tiros de cada jugador), ventanas de cambios, avisos al móvil, convocatorias, envíos de entrenos, resúmenes de partido y de cada jugador compartidos, vídeos de jugadas, jugadas de la pizarra enviadas por WhatsApp, enlace del equipo (y el esfuerzo de los jugadores), enlace del preparador físico, jugadas guardadas, pizarra limpia, jugadas con todos los pasos que quieras, la biblioteca de ejercicios con balón y las sesiones ya hechas, ejercicios, «Mis ejercicios», dispositivos, jugadores, partidos, entrenamientos y equipos.</p>${precioProHtml()}<div class="stack">${proBtn()}${promoHtml() || codBtn()}${clubLinkBtn()}</div>`,
     );
     $("infoBody").scrollTop = 0;
     return false;
@@ -4841,6 +4842,8 @@
           ? `En el plan gratuito puedes enviar por WhatsApp <b>${LIM.je} jugadas de la pizarra al mes</b> (imagen o vídeo; volver a mandar la misma no gasta) y este mes ya las has usado. <b>Guardarlas en el móvil sigue siendo gratis</b>: luego puedes mandarlas tú desde la galería. El mes que viene vuelves a tener ${LIM.je}.`
           : tipo === "etv"
           ? `En el plan gratuito puedes <b>emitir en directo ${LIM.etv} entrenos al mes</b> y este mes ya los has usado. Grabar el entreno en el móvil sigue siendo gratis. El mes que viene vuelves a tener ${LIM.etv}.`
+          : tipo === "seg"
+          ? `En el plan gratuito puedes guardar el <b>seguimiento en el vídeo de ${LIM.seg} jugador al mes</b> («📍 Seguir a un jugador»: su mapa de calor automático) y este mes ya lo has usado. Seguirlo y ver el mapa en pantalla es siempre gratis. El mes que viene vuelves a tener ${LIM.seg}.`
           : tipo === "cv"
           ? `En el plan gratuito puedes enviar <b>${LIM.cv} convocatorias al mes</b> y este mes ya las has usado. El mes que viene vuelves a tener ${LIM.cv}.`
           : `En el plan gratuito puedes enviar <b>${LIM.tr} entrenos al mes</b> a tus jugadores y este mes ya los has usado. El mes que viene vuelves a tener ${LIM.tr}.`,
@@ -4867,7 +4870,7 @@
     }
     return true;
   }
-  const ENV_NOM = { pe: "partidos con los enlaces preparados", an: "partidos con anotador", lg: "días de pegar la liga", rj: "resúmenes de jugador compartidos", asf: "PDF de asistencia a entrenos", rs: "resúmenes compartidos", ext: "partidos o entrenos con cámara externa", sig: "partidos o entrenos con «Seguir la jugada»", lente: "partidos o entrenos con la lente 0,5x", je: "jugadas enviadas", etv: "entrenos emitidos", cv: "convocatorias", tr: "envíos de entreno" };
+  const ENV_NOM = { pe: "partidos con los enlaces preparados", an: "partidos con anotador", lg: "días de pegar la liga", rj: "resúmenes de jugador compartidos", asf: "PDF de asistencia a entrenos", rs: "resúmenes compartidos", ext: "partidos o entrenos con cámara externa", sig: "partidos o entrenos con «Seguir la jugada»", lente: "partidos o entrenos con la lente 0,5x", je: "jugadas enviadas", etv: "entrenos emitidos", cv: "convocatorias", tr: "envíos de entreno", seg: "jugadores seguidos en el vídeo" };
   const envQuedan = (tipo) =>
     esPro() ? "" : `<p class="muted lim-q">Plan gratuito: te quedan ${Math.max(0, LIM[tipo] - envUsados(tipo))} de ${LIM[tipo]} ${tipo === "cv" ? "convocatorias" : tipo === "rs" ? "resúmenes para compartir" : "envíos de entreno"} este mes. Con Pro, ilimitados.</p>`;
 
@@ -12237,6 +12240,7 @@
         "<b>La familia en el enlace del directo</b>: mientras ven el vídeo, su pantalla tampoco se apaga. Si giran el móvil, el vídeo se pone en grande en toda la pantalla, con el marcador dentro. Si se les corta la conexión, el vídeo vuelve solo.",
         "<b>Si te llaman mientras grabas o emites</b>: no se corta nada. La grabación y el vídeo en directo siguen; mientras dura la llamada la cámara o el sonido pueden quedarse en pausa y sale el aviso «Cámara o sonido en pausa», y la familia ve «Pausa» con el marcador al día. Tu conversación no se graba ni se oye en el directo. Al colgar, la cámara y el sonido vuelven solos (no cierres la cámara). Si contestas y sales de la app, vuelve a ella al colgar. <b>Si sales de la app grabando</b> (por ejemplo a WhatsApp a mandar el enlace): el móvil para la cámara mientras estás fuera, así que la grabación se pausa sola esos segundos y sigue sola al volver; el vídeo guardado no tiene cortes ni el cartel «Pausa» (la familia del directo sí ve «Pausa» ese rato). Mientras, en la cámara pone «⏸ Sin imagen: sigue sola». <b>Avisos del móvil</b> (por ejemplo el de batería baja al 20 % en iPhone, o una alarma): cortan un momento el micrófono, pero la grabación sigue; ese momento queda en silencio y el sonido vuelve solo en el mismo vídeo. Para un partido entero, conecta el móvil a una batería externa. Para que no te interrumpan, pon el móvil en modo «No molestar» o en modo avión con wifi durante el partido (en modo avión solo puedes emitir con wifi).",
         "<b>🎥 Mis vídeos: el vídeo se guarda solo</b>: mientras grabas (con «● Grabar» o al emitir el directo, en el partido o en el entreno), el vídeo se va guardando en tu móvil, sin subirlo a internet. Al pulsar <b>«Parar»</b>, al cortar el directo o si el anotador para la grabación, <b>ya está guardado</b> en <b>«Mis vídeos»</b>, sin tocar nada: lo ves en <b>Inicio › Mis vídeos</b> o en <b>Mi cuenta › 🎥 Mis vídeos</b>. Si la app se cierra grabando (se apaga la pantalla, una llamada, se queda sin batería), lo grabado hasta ese momento también se queda ahí y al volver a abrir la app te sale «🎥 Tu vídeo está a salvo». <b>En Android</b>, además, se baja solo a <b>Descargas</b> y lo ves en la galería (lo quitas en «Mis vídeos» si no lo quieres). <b>En iPhone y iPad</b> el sistema no deja que ninguna app meta un vídeo en Fotos sin que tú lo pulses: desde «Mis vídeos» pulsa «Guardar en Fotos» y elige «Guardar vídeo» cuando quieras. En «Mis vídeos» también puedes verlo (▶ Ver), compartirlo y borrarlo; ocupan espacio en el móvil, así que borra los que ya tengas en la galería. Plan gratuito: «Mis vídeos» guarda <b>3 vídeos</b> (los de más se quedan 7 días); con Pro, sin límite.",
+        "<b>📍 Seguir a un jugador en el vídeo (mapa de calor automático)</b>: en <b>«Mis vídeos»</b>, pulsa <b>«📍 Seguir a un jugador»</b> en un vídeo (o «📂 Usar un vídeo del móvil» para uno de la galería, de Veo o de otra cámara). <b>1.</b> Arrastra los 4 puntos a las esquinas del campo (1 y 2 en la banda de enfrente, 3 y 4 en la tuya; si no se ven, déjalos fuera de la imagen, donde estarían) hasta que las líneas amarillas encajen con las del campo, y elige si se ve todo el campo o una mitad y hacia dónde atacáis. <b>2.</b> Elige el partido y el jugador, busca un momento en que se le vea solo y <b>tócalo</b>: sale un punto con su dorsal. <b>3.</b> Pulsa <b>«▶ Seguirlo»</b>: el vídeo avanza (1x, 2x o 3x) y la app lo sigue sola. Si se cruza con otro o se tapan y no está segura, se para y te pide tocarlo otra vez; si ves que se equivoca, pon el dedo encima de él y llévalo. En el descanso pulsa <b>«⇄ Cambio de campo»</b>. Al terminar, «Ver el mapa»: su mapa de calor, el tiempo en defensa, medio y ataque, por qué carril se mueve y los metros que ha recorrido (aproximados). «Guardar en el partido» y lo verás en su ficha («📍 Dónde se mueve»). Para que salga bien: <b>móvil quieto en trípode</b>, viendo el campo abierto y <b>sin «Seguir la jugada»</b> (si la imagen se mueve o hace zoom, las posiciones no valen). Todo se hace en tu móvil, no se sube nada. Plan gratuito: guardar <b>1 jugador al mes</b> (seguirlo y ver el mapa, siempre); con Pro, sin límite.",
         "Grabar vídeo gasta mucha batería y calienta el móvil. Para un partido entero, conéctalo a una <b>batería externa</b> o al cargador, quita el <b>ahorro de batería</b>, baja el brillo y no lo dejes al sol: si se calienta demasiado o se queda sin batería, el móvil se puede apagar solo.",
         "<b>Enlaces antes del partido</b>: no hace falta esperar a estar en el campo. En «Partidos», debajo de un partido que aún no se ha jugado, pulsa <b>«Preparar enlaces del directo»</b> (o, al editar el partido, «Enlaces del directo»). Ahí mandas por WhatsApp el <b>enlace para la familia</b> y creas y mandas el <b>enlace del anotador</b>. Son los mismos enlaces del Directo: cuando pulses «Empezar partido» se ponen en marcha solos, sin mandar nada más. Si cambias el rival o los convocados, el anotador los ve al momento.",
         "Si prefieres mandarlo todo junto, en la <b>Convocatoria</b> (la tarjeta «Ver y enviar» de «Partidos» o «Editar partido › Convocatoria») marca <b>«Añadir el enlace del directo»</b> y el enlace va al final del mensaje. Sale cuando el partido ya está guardado con el mismo día (y rival) que la convocatoria.",
@@ -12625,6 +12629,41 @@
         {
           t: "3. Salir y empezar con lo tuyo",
           p: "Arriba tienes «📥 Importar mi plantilla» (pasa tus jugadores de un Excel) y «Salir del ejemplo». Al salir vuelves a tus datos tal cual: el ejemplo no se guarda, no hay nada que borrar y no gasta los topes del plan gratuito.",
+        },
+      ],
+    },
+    seguir: {
+      t: "Seguir a un jugador en el vídeo",
+      v: "11.116",
+      p: "Tocas a un jugador en el vídeo, la app lo sigue sola y saca su mapa de calor.",
+      pasos: [
+        {
+          t: "Mapa de calor automático",
+          p: "Te enseño dónde está. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "inicio";
+            render();
+          },
+        },
+        {
+          el: '#view [data-ini="videos"]',
+          t: "1. Inicio › Mis vídeos",
+          p: "En cada vídeo sale «📍 Seguir a un jugador». También puedes usar un vídeo de tu galería con «📂 Usar un vídeo del móvil».",
+        },
+        {
+          t: "2. Marca el campo y toca al jugador",
+          p: "Arrastra los 4 puntos a las esquinas del campo hasta que las líneas encajen. Después elige el partido y el jugador y tócalo en el vídeo: sale un punto con su dorsal.",
+        },
+        {
+          t: "3. «▶ Seguirlo»",
+          p: "El vídeo avanza y la app lo sigue sola. Si no está segura (choques, se tapan), se para y te pide tocarlo otra vez; con el dedo encima lo llevas tú. Mejor con el móvil quieto en trípode y sin «Seguir la jugada».",
+        },
+        {
+          t: "¡Listo!",
+          p: "Sale su mapa de calor, el tiempo por zonas y los metros recorridos; guárdalo en el partido y lo ves en su ficha. Plan gratuito: guardar 1 jugador al mes. Con Pro, sin límite.",
         },
       ],
     },
@@ -19467,6 +19506,7 @@
     if (!esPro() && !viendo) h += limUso(Math.min(n, LIM.vg), LIM.vg, "vídeos guardados en «Mis vídeos» (con Pro, sin límite)");
     h += `<p class="muted" data-vg-esp></p>`;
     if (!n) h += `<p class="muted">Aún no hay vídeos. Graba desde el <b>Directo</b> (botón de la cámara) o desde un <b>entreno</b>.</p>`;
+    if (!viendo || viendo.ejemplo) h += `<div class="sgj-ini"><p><b>📍 Seguir a un jugador</b>: toca a un jugador en el vídeo y la app lo sigue sola y saca su <b>mapa de calor</b>. Pulsa «📍 Seguir a un jugador» en un vídeo de abajo o usa uno de tu móvil (de la galería, de otra cámara…).</p><div class="btools"><button type="button" class="secondary small" data-seg-elige>📂 Usar un vídeo del móvil</button></div></div>`;
     h += l
       .map((v) => {
         let d = new Date(v.t),
@@ -19477,7 +19517,7 @@
           fo
             ? `<button type="button" class="primary small" data-vg="share" data-id="${esc(v.id)}">${ic("image", 18)}Guardar en Fotos</button><button type="button" class="secondary small" data-vg="save" data-id="${esc(v.id)}">Guardar en Archivos</button>`
             : `<button type="button" class="primary small" data-vg="save" data-id="${esc(v.id)}">${ic("image", 18)}Guardar en el móvil</button>${navigator.canShare ? `<button type="button" class="secondary small" data-vg="share" data-id="${esc(v.id)}">${ic("share", 18)}Compartir</button>` : ""}`
-        }<button type="button" class="danger small" data-vg="del" data-id="${esc(v.id)}">Borrar</button></div><div data-vg-player="${esc(v.id)}"></div></div>`;
+        }<button type="button" class="secondary small" data-vg="seg" data-id="${esc(v.id)}">📍 Seguir a un jugador</button><button type="button" class="danger small" data-vg="del" data-id="${esc(v.id)}">Borrar</button></div><div data-vg-player="${esc(v.id)}"></div></div>`;
       })
       .join("");
     $("infoBody").innerHTML = h;
@@ -19503,6 +19543,7 @@
     let v = vgLista.find((x) => x.id === b.dataset.id);
     if (!v) return;
     let k = b.dataset.vg;
+    if (k === "seg") return segAbre(v.f, { id: v.id, t: v.t });
     if (k === "ver") {
       let box = $("infoBody").querySelector(`[data-vg-player="${CSS.escape(v.id)}"]`);
       if (!box) return;
@@ -19533,6 +19574,875 @@
     vgPinta();
     note(luzIOS ? "Si Safari pregunta «¿Descargar?», pulsa «Descargar»: queda en Archivos › Descargas (" + v.f.name + ")." : "Vídeo guardado en Descargas del móvil (" + v.f.name + ").", true);
   });
+  /* ===== v11.116 «📍 Seguir a un jugador» en el vídeo: mapa de calor automático =====
+     Sobre un vídeo de «Mis vídeos» (o uno del móvil): 1) se marcan las 4 esquinas del campo (o de la
+     mitad que se ve), 2) se toca al jugador (sale un punto con su dorsal) y 3) la app lo sigue sola
+     mientras el vídeo avanza (a 1x, 2x o 3x). Sin inteligencia artificial ni servidores (no hay librerías
+     por la CSP y tiene que ir en iPad antiguos): se busca en cada fotograma, cerca de donde estaba, el
+     trozo de imagen que más se parece al jugador (comparando colores, como una plantilla que se va
+     actualizando). Si no está seguro (choques, montoneras, sale de la imagen) se para y pide tocarlo otra
+     vez; y con el dedo encima se le puede llevar a mano. Las 4 esquinas dan una homografía imagen → campo,
+     así cada posición (los pies) pasa a x,y 0-100 como el mapa de calor (atacando siempre a la derecha).
+     Se guarda en el partido, en el convocado: e.seg = [[x, y, segundo]] (no toca loc ni las estadísticas).
+     Plan gratuito: LIM.seg jugadores guardados al mes; Pro sin límite. Todo en el móvil, nada se sube. */
+  const SEG_W = 640,
+    SEG_DT = 0.12,
+    SEG_MAX = 1500,
+    SEG_GX = 8,
+    SEG_GY = 16,
+    SEG_DUDAS = 12;
+  let seg = null;
+  const segHh = (s) => camHora(Math.max(0, s) * 1000);
+  /* Homografía de 4 puntos (a → b): resuelve el sistema 8x8 */
+  function segHomo(a, b) {
+    let M = [],
+      v = [];
+    for (let i = 0; i < 4; i++) {
+      let [x, y] = a[i],
+        [u, w] = b[i];
+      M.push([x, y, 1, 0, 0, 0, -u * x, -u * y]);
+      v.push(u);
+      M.push([0, 0, 0, x, y, 1, -w * x, -w * y]);
+      v.push(w);
+    }
+    for (let c = 0; c < 8; c++) {
+      let p = c;
+      for (let r = c + 1; r < 8; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      if (Math.abs(M[p][c]) < 1e-12) return null;
+      [M[c], M[p]] = [M[p], M[c]];
+      [v[c], v[p]] = [v[p], v[c]];
+      for (let r = 0; r < 8; r++) {
+        if (r === c) continue;
+        let f = M[r][c] / M[c][c];
+        if (!f) continue;
+        for (let k = c; k < 8; k++) M[r][k] -= f * M[c][k];
+        v[r] -= f * v[c];
+      }
+    }
+    let h = v.map((z, i) => z / M[i][i]);
+    h.push(1);
+    return h;
+  }
+  const segAp = (h, p) => {
+    let d = h[6] * p[0] + h[7] * p[1] + h[8];
+    return [(h[0] * p[0] + h[1] * p[1] + h[2]) / d, (h[3] * p[0] + h[4] * p[1] + h[5]) / d];
+  };
+  /* Esquinas en el campo (metros) según la parte que se ve: arriba = banda de enfrente */
+  function segDst(s) {
+    let c = campoDe(s.mod),
+      x0 = s.vista === "der" ? c.w / 2 : 0,
+      x1 = s.vista === "izq" ? c.w / 2 : c.w;
+    return [
+      [x0, 0],
+      [x1, 0],
+      [x1, c.h],
+      [x0, c.h],
+    ];
+  }
+  /* Esquinas en la imagen: en unidades de píxel del vídeo reducido (SEG_W de ancho) */
+  const segQpx = (s) => s.q.map((z) => [z[0] * SEG_W, z[1] * s.ph]);
+  function segCalcula(s) {
+    s.H = segHomo(segQpx(s), segDst(s));
+    s.Hi = segHomo(segDst(s), segQpx(s));
+  }
+  /* Altura de un jugador en píxeles en ese punto de la imagen (escala del campo en ese sitio × 1,8 m) */
+  function segAlto(s, pie) {
+    if (!s.H) return 30;
+    let P = segAp(s.H, pie),
+      a = segAp(s.Hi, [P[0] - 0.5, P[1]]),
+      b = segAp(s.Hi, [P[0] + 0.5, P[1]]),
+      m = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return Math.max(8, Math.min(s.ph * 0.6, (isFinite(m) ? m : 15) * 1.8));
+  }
+  /* Posición en el campo (0-100, atacando a la derecha) de los pies; null si cae fuera del campo */
+  function segCampo(s, pie, t) {
+    if (!s.H) return null;
+    let c = campoDe(s.mod),
+      P = segAp(s.H, pie),
+      x = (P[0] / c.w) * 100,
+      y = (P[1] / c.h) * 100;
+    if (!isFinite(x) || !isFinite(y) || x < -6 || x > 106 || y < -6 || y > 106) return null;
+    if (segAtaca(s, t) < 0) {
+      x = 100 - x;
+      y = 100 - y;
+    }
+    return [Math.round(Math.min(100, Math.max(0, x)) * 10) / 10, Math.round(Math.min(100, Math.max(0, y)) * 10) / 10];
+  }
+  /* Hacia dónde atacamos en ese segundo del vídeo (cambia en el descanso con «⇄ Cambio de campo») */
+  function segAtaca(s, t) {
+    let a = s.ataca;
+    s.cambios.forEach((z) => {
+      if (t >= z) a = -a;
+    });
+    return a;
+  }
+  /* Muestra de colores del jugador: rejilla 8x16 dentro de su caja (centro cx,cy; alto h) */
+  function segMuestra(d, dw, dh, ox, oy, cx, cy, h, out) {
+    let w = h * 0.45,
+      x0 = cx - w / 2 - ox,
+      y0 = cy - h / 2 - oy,
+      i = 0;
+    for (let gy = 0; gy < SEG_GY; gy++) {
+      let y = Math.round(y0 + ((gy + 0.5) * h) / SEG_GY);
+      if (y < 0) y = 0;
+      else if (y >= dh) y = dh - 1;
+      for (let gx = 0; gx < SEG_GX; gx++) {
+        let x = Math.round(x0 + ((gx + 0.5) * w) / SEG_GX);
+        if (x < 0) x = 0;
+        else if (x >= dw) x = dw - 1;
+        let o = (y * dw + x) * 4;
+        out[i++] = d[o];
+        out[i++] = d[o + 1];
+        out[i++] = d[o + 2];
+      }
+    }
+    return out;
+  }
+  function segSad(a, b) {
+    let s = 0;
+    for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+    return s / a.length;
+  }
+  /* Lo distinto que es el jugador de un color liso (si es muy poco, el parecido no dice nada) */
+  function segContraste(T) {
+    let m = [0, 0, 0],
+      n = T.length / 3,
+      s = 0;
+    for (let i = 0; i < T.length; i++) m[i % 3] += T[i] / n;
+    for (let i = 0; i < T.length; i++) s += Math.abs(T[i] - m[i % 3]);
+    return s / T.length;
+  }
+  function segFrame(s) {
+    let v = s.v,
+      x = s.cx;
+    if (!v.videoWidth) return false;
+    try {
+      x.drawImage(v, 0, 0, SEG_W, s.ph);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  /* Coge la plantilla del jugador en su sitio actual (pos = centro de la caja, en px) */
+  function segPlantilla(s) {
+    if (!segFrame(s)) return;
+    let h = s.h,
+      w = h * 0.45,
+      x0 = Math.max(0, Math.floor(s.pos[0] - w)),
+      y0 = Math.max(0, Math.floor(s.pos[1] - h)),
+      ww = Math.min(SEG_W - x0, Math.ceil(w * 2) + 2),
+      hh = Math.min(s.ph - y0, Math.ceil(h * 2) + 2);
+    if (ww < 2 || hh < 2) return;
+    let d = s.cx.getImageData(x0, y0, ww, hh).data,
+      T = segMuestra(d, ww, hh, x0, y0, s.pos[0], s.pos[1], h, new Float32Array(SEG_GX * SEG_GY * 3));
+    s.T = T;
+    s.T0 = T.slice();
+    s.con = segContraste(T);
+    s.malas = 0;
+    s.dudas = 0;
+    s.vel = [0, 0];
+  }
+  /* Un paso del seguimiento: busca al jugador cerca de donde debería estar (donde estaba + lo que
+     se venía moviendo). Devuelve true si lo tiene (aunque dude un momento); false = perdido */
+  function segBusca(s, dt) {
+    if (!s.T || !segFrame(s)) return false;
+    let vel = s.vel || [0, 0],
+      k = Math.min(1, dt),
+      pre = [s.pos[0] + vel[0] * k, s.pos[1] + vel[1] * k],
+      pie = [pre[0], pre[1] + s.h / 2],
+      h = segAlto(s, pie),
+      ppm = h / 1.8,
+      R = Math.min(SEG_W / 4, Math.max(4, 6 * Math.min(1.2, Math.max(0.05, dt)) * ppm + h * 0.12)),
+      w = h * 0.45,
+      x0 = Math.max(0, Math.floor(pre[0] - R - w)),
+      y0 = Math.max(0, Math.floor(pre[1] - R - h)),
+      x1 = Math.min(SEG_W, Math.ceil(pre[0] + R + w)),
+      y1 = Math.min(s.ph, Math.ceil(pre[1] + R + h)),
+      dw = x1 - x0,
+      dh = y1 - y0;
+    if (dw < 3 || dh < 3) return false;
+    let d = s.cx.getImageData(x0, y0, dw, dh).data,
+      buf = new Float32Array(SEG_GX * SEG_GY * 3),
+      best = 1e9,
+      bx = pre[0],
+      by = pre[1],
+      todos = [],
+      st = R > 14 ? 2 : 1,
+      prueba = (cx, cy) => {
+        segMuestra(d, dw, dh, x0, y0, cx, cy, h, buf);
+        let v = 0.6 * segSad(buf, s.T) + 0.4 * segSad(buf, s.T0),
+          dd = Math.hypot(cx - pre[0], cy - pre[1]) / R;
+        return v * (1 + 0.35 * dd * dd);
+      };
+    for (let yy = -R; yy <= R; yy += st)
+      for (let xx = -R; xx <= R; xx += st) {
+        if (xx * xx + yy * yy > R * R) continue;
+        let v = prueba(pre[0] + xx, pre[1] + yy);
+        todos.push([v, pre[0] + xx, pre[1] + yy]);
+        if (v < best) {
+          best = v;
+          bx = pre[0] + xx;
+          by = pre[1] + yy;
+        }
+      }
+    if (st > 1)
+      for (let yy = -1; yy <= 1; yy++)
+        for (let xx = -1; xx <= 1; xx++) {
+          let v = prueba(bx + xx, by + yy);
+          if (v < best) {
+            best = v;
+            bx += xx;
+            by += yy;
+          }
+        }
+    /* Si hay otro casi igual de parecido (un compañero con la misma camiseta, o se tapan al cruzarse),
+       manda el movimiento: se queda con el que está donde debería estar el jugador, no se aprende la
+       imagen (estaría mezclada) y, si dura mucho, se pregunta */
+    let cand = todos.filter((z) => z[0] <= best * 1.25);
+    if (cand.length > 1) {
+      let c = cand.reduce((m, z) => (Math.hypot(z[1] - pre[0], z[2] - pre[1]) < Math.hypot(m[1] - pre[0], m[2] - pre[1]) ? z : m));
+      if (Math.hypot(c[1] - bx, c[2] - by) > w * 0.6) {
+        bx = c[1];
+        by = c[2];
+        best = c[0];
+      }
+    }
+    let otro = 1e9;
+    todos.forEach((z) => {
+      if (Math.hypot(z[1] - bx, z[2] - by) > w * 1.1 && z[0] < otro) otro = z[0];
+    });
+    let mal = best / (s.con + 10),
+      duda = otro < best * 1.25,
+      parecido = otro < best * 1.5,
+      fuera = bx < 2 || by < 2 || bx > SEG_W - 2 || by > s.ph - 2;
+    s.est = { best, otro, mal, R, h, duda };
+    let nv = [(bx - s.pos[0]) / Math.max(0.05, dt), (by - s.pos[1]) / Math.max(0.05, dt)];
+    s.pos = [bx, by];
+    s.h = h;
+    if (mal < 0.75 && !fuera) {
+      s.vel = [vel[0] * 0.6 + nv[0] * 0.4, vel[1] * 0.6 + nv[1] * 0.4];
+      if (!duda) {
+        s.malas = 0;
+        s.dudas = 0;
+        /* La plantilla se va adaptando (gira, se aleja), sin olvidar cómo era al principio */
+        if (!parecido) {
+          segMuestra(d, dw, dh, x0, y0, bx, by, h, buf);
+          for (let i = 0; i < buf.length; i++) s.T[i] = s.T[i] * 0.88 + buf[i] * 0.12;
+        }
+        return true;
+      }
+      s.dudas = (s.dudas || 0) + 1;
+      return s.dudas < SEG_DUDAS;
+    }
+    s.vel = [vel[0] * 0.5, vel[1] * 0.5];
+    s.malas++;
+    return s.malas < (fuera ? 2 : 4);
+  }
+  function segPunto(s, t) {
+    let p = segCampo(s, [s.pos[0], s.pos[1] + s.h / 2], t);
+    if (!p) return;
+    let u = s.pts[s.pts.length - 1];
+    if (u && t <= u[2]) return;
+    s.pts.push([p[0], p[1], Math.round(t * 10) / 10]);
+  }
+  /* ----- Pantalla ----- */
+  function segAbre(f, o) {
+    segCierra();
+    o = o || {};
+    /* Se tapa «Mis vídeos» (y vuelve al cerrar); los avisos del plan Pro salen por encima */
+    let deVg = !$("info").classList.contains("hidden") && $("infoTitle").textContent === "🎥 Mis vídeos";
+    $("info").classList.add("hidden");
+    let host = document.createElement("div");
+    host.id = "segHost";
+    host.className = "sgj";
+    host.innerHTML = `<div class="sgj-cab"><b>📍 Seguir a un jugador</b><button type="button" class="secondary small" data-seg="cerrar">Cerrar</button></div><div class="sgj-esc" id="segEsc"><video id="segV" playsinline muted preload="auto"></video><canvas id="segC"></canvas></div><div class="sgj-pie" id="segPie"></div>`;
+    document.body.appendChild(host);
+    document.body.classList.add("sgj-on");
+    let v = $("segV"),
+      url = URL.createObjectURL(f),
+      ms = games(),
+      mid = o.mid || "";
+    if (!mid && ms.length) {
+      /* El partido más cercano a la fecha del vídeo */
+      let dv = ymd(new Date(o.t || f.lastModified || Date.now())),
+        c = ms.filter((m) => m.fecha <= dv)[0] || ms[ms.length - 1];
+      mid = c ? c.id : "";
+    }
+    let guard = null;
+    try {
+      guard = JSON.parse(localStorage.getItem("mf_seg_campo") || "null");
+    } catch (e) {}
+    seg = {
+      f,
+      url,
+      vid: o.id || "",
+      v,
+      paso: "campo",
+      q: guard && Array.isArray(guard.q) && guard.q.length === 4 ? guard.q : [[0.08, 0.3], [0.92, 0.3], [1.05, 0.95], [-0.05, 0.95]],
+      vista: (guard && guard.vista) || "todo",
+      ataca: 1,
+      cambios: [],
+      mod: state.mode,
+      mid,
+      pid: "",
+      pos: null,
+      h: 30,
+      pts: [],
+      rate: 2,
+      cv: document.createElement("canvas"),
+      ph: 360,
+      malas: 0,
+      dedo: false,
+      corre: false,
+      deVg,
+    };
+    seg.cx = seg.cv.getContext("2d", { willReadFrequently: true });
+    v.src = url;
+    v.addEventListener("loadedmetadata", () => {
+      if (!seg || seg.v !== v) return;
+      seg.ph = Math.max(2, Math.round((SEG_W * v.videoHeight) / Math.max(1, v.videoWidth)));
+      seg.cv.width = SEG_W;
+      seg.cv.height = seg.ph;
+      try {
+        v.currentTime = Math.min(1, (v.duration || 2) / 2);
+      } catch (e) {}
+      segCalcula(seg);
+      segPie();
+      segLayout();
+    });
+    v.addEventListener("seeked", () => seg && segDibuja());
+    v.addEventListener("timeupdate", () => seg && !seg.corre && segHora());
+    v.addEventListener("ended", () => seg && seg.corre && segPara("fin"));
+    let cnv = $("segC");
+    cnv.addEventListener("pointerdown", segToca);
+    cnv.addEventListener("pointermove", segMueve);
+    cnv.addEventListener("pointerup", segSuelta);
+    cnv.addEventListener("pointercancel", segSuelta);
+    window.addEventListener("resize", segLayout);
+    segPie();
+    setTimeout(segLayout, 50);
+  }
+  function segCierra() {
+    if (!seg) return;
+    segPara();
+    try {
+      seg.v.pause();
+      seg.v.removeAttribute("src");
+      seg.v.load();
+    } catch (e) {}
+    URL.revokeObjectURL(seg.url);
+    window.removeEventListener("resize", segLayout);
+    let h = $("segHost");
+    if (h) h.remove();
+    document.body.classList.remove("sgj-on");
+    let vg = seg.deVg;
+    seg = null;
+    if (vg) vgPanel();
+  }
+  /* Coloca el vídeo dentro de la escena dejando margen (las esquinas pueden quedar fuera de la imagen) */
+  function segLayout() {
+    let s = seg,
+      e = $("segEsc");
+    if (!s || !e) return;
+    let W = e.clientWidth,
+      H = e.clientHeight,
+      pad = s.paso === "campo" ? 0.1 : 0.02,
+      a = SEG_W / s.ph,
+      bw = W * (1 - 2 * pad),
+      bh = bw / a;
+    if (bh > H * (1 - 2 * pad)) {
+      bh = H * (1 - 2 * pad);
+      bw = bh * a;
+    }
+    s.box = [(W - bw) / 2, (H - bh) / 2, bw, bh];
+    Object.assign(s.v.style, { left: s.box[0] + "px", top: s.box[1] + "px", width: bw + "px", height: bh + "px" });
+    let c = $("segC"),
+      r = window.devicePixelRatio || 1;
+    c.width = Math.round(W * r);
+    c.height = Math.round(H * r);
+    c.style.width = W + "px";
+    c.style.height = H + "px";
+    segDibuja();
+  }
+  /* px del vídeo reducido ↔ px de la pantalla */
+  const segAPant = (s, p) => [s.box[0] + (p[0] / SEG_W) * s.box[2], s.box[1] + (p[1] / s.ph) * s.box[3]];
+  const segDePant = (s, x, y) => [((x - s.box[0]) / s.box[2]) * SEG_W, ((y - s.box[1]) / s.box[3]) * s.ph];
+  function segDibuja() {
+    let s = seg,
+      c = $("segC");
+    if (!s || !c || !s.box) return;
+    let g = c.getContext("2d"),
+      r = window.devicePixelRatio || 1;
+    g.setTransform(r, 0, 0, r, 0, 0);
+    g.clearRect(0, 0, c.width, c.height);
+    if (s.paso === "campo") {
+      /* Las líneas del campo según las 4 esquinas, para ver si encajan con las del vídeo */
+      let cc = campoDe(s.mod),
+        D = segDst(s),
+        lin = (a, b) => {
+          g.beginPath();
+          for (let i = 0; i <= 20; i++) {
+            let P = segAPant(s, segAp(s.Hi, [a[0] + ((b[0] - a[0]) * i) / 20, a[1] + ((b[1] - a[1]) * i) / 20]));
+            i ? g.lineTo(P[0], P[1]) : g.moveTo(P[0], P[1]);
+          }
+          g.stroke();
+        };
+      if (s.Hi) {
+        g.strokeStyle = "rgba(212,255,58,.9)";
+        g.lineWidth = 2;
+        for (let i = 0; i < 4; i++) lin(D[i], D[(i + 1) % 4]);
+        g.setLineDash([6, 5]);
+        if (s.vista === "todo") lin([cc.w / 2, 0], [cc.w / 2, cc.h]);
+        g.beginPath();
+        let ccx = cc.w / 2,
+          r0 = cc.cc || 9.15;
+        for (let i = 0; i <= 40; i++) {
+          let A = (i / 40) * Math.PI * 2,
+            P = segAp(s.Hi, [ccx + r0 * Math.cos(A), cc.h / 2 + r0 * Math.sin(A)]);
+          if (s.vista === "izq" && ccx + r0 * Math.cos(A) > ccx + 0.01) continue;
+          if (s.vista === "der" && ccx + r0 * Math.cos(A) < ccx - 0.01) continue;
+          P = segAPant(s, P);
+          i ? g.lineTo(P[0], P[1]) : g.moveTo(P[0], P[1]);
+        }
+        g.stroke();
+        g.setLineDash([]);
+      }
+      segQpx(s).forEach((p, i) => {
+        let P = segAPant(s, p);
+        g.fillStyle = "rgba(212,255,58,.95)";
+        g.beginPath();
+        g.arc(P[0], P[1], 13, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#050f0a";
+        g.font = "bold 14px sans-serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(String(i + 1), P[0], P[1] + 1);
+      });
+      return;
+    }
+    if (!s.pos) return;
+    let P = segAPant(s, s.pos),
+      k = s.box[2] / SEG_W,
+      h = s.h * k,
+      w = h * 0.45,
+      pe = s.pts.length;
+    /* Rastro de los últimos segundos */
+    if (s.corre && pe > 1 && s.rastro && s.rastro.length > 1) {
+      g.strokeStyle = "rgba(255,213,74,.7)";
+      g.lineWidth = 2;
+      g.beginPath();
+      s.rastro.forEach((z, i) => {
+        let Q = segAPant(s, z);
+        i ? g.lineTo(Q[0], Q[1]) : g.moveTo(Q[0], Q[1]);
+      });
+      g.stroke();
+    }
+    let col = s.perdido ? "#ff5d5d" : s.dedo ? "#59c8ff" : "#d4ff3a";
+    g.strokeStyle = col;
+    g.lineWidth = 2;
+    g.strokeRect(P[0] - w / 2, P[1] - h / 2, w, h);
+    g.fillStyle = col;
+    g.beginPath();
+    g.arc(P[0], P[1] - h / 2 - 12, 11, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#050f0a";
+    g.font = "bold 12px sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(segDor(s) || "•", P[0], P[1] - h / 2 - 11);
+  }
+  function segDor(s) {
+    return dorsal(state.players.find((p) => p.id === s.pid)) || "";
+  }
+  function segHora() {
+    let x = $("segPie") && $("segPie").querySelector("[data-seg-hora]");
+    if (x && seg) x.textContent = segHh(Math.floor(seg.v.currentTime || 0)) + " / " + segHh(Math.floor(seg.v.duration || 0));
+    let r = $("segPie") && $("segPie").querySelector("[data-seg-t]");
+    if (r && seg && seg.v.duration && document.activeElement !== r) r.value = Math.round((1000 * seg.v.currentTime) / seg.v.duration);
+  }
+  function segPie() {
+    let s = seg,
+      el = $("segPie");
+    if (!s || !el) return;
+    let ms = games(),
+      m = ms.find((z) => z.id === s.mid),
+      conv = m ? entries(m).map((e) => e.id).filter((id) => state.players.some((p) => p.id === id)) : roster().map((p) => p.id),
+      barra = `<div class="sgj-barra"><input type="range" min="0" max="1000" value="0" data-seg-t aria-label="Ir a un momento del vídeo"><span data-seg-hora>0:00</span></div>`,
+      h = "";
+    if (s.paso === "campo")
+      h = `<p class="sgj-tx"><b>1. Marca el campo.</b> Arrastra los 4 puntos a las esquinas del campo: <b>1 y 2</b> en la banda de enfrente, <b>3 y 4</b> en la tuya (si no se ven, déjalos fuera de la imagen, donde estarían). Las líneas amarillas tienen que encajar con las del campo. <b>El móvil tiene que estar quieto</b> (trípode) y sin «Seguir la jugada».</p><div class="sgj-ops"><label>Se ve<select data-seg-vista><option value="todo"${s.vista === "todo" ? " selected" : ""}>Todo el campo</option><option value="izq"${s.vista === "izq" ? " selected" : ""}>La mitad izquierda</option><option value="der"${s.vista === "der" ? " selected" : ""}>La mitad derecha</option></select></label><label>Al empezar atacamos hacia<select data-seg-ataca><option value="1"${s.ataca > 0 ? " selected" : ""}>la derecha →</option><option value="-1"${s.ataca < 0 ? " selected" : ""}>← la izquierda</option></select></label></div>${barra}<div class="btools"><button type="button" class="primary" data-seg="campo-ok">Ya encaja · siguiente</button></div>`;
+    else if (s.paso === "jugador")
+      h = `<p class="sgj-tx"><b>2. Elige al jugador y tócalo en el vídeo.</b> Busca un momento en que se le vea solo (mueve la barra) y toca encima de él: sale un punto con su dorsal.</p><div class="sgj-ops"><label>Partido<select data-seg-mid><option value="">Sin guardar (solo ver el mapa)</option>${ms.map((z) => `<option value="${esc(z.id)}"${z.id === s.mid ? " selected" : ""}>${esc(fmtDate(z.fecha))} · ${esc(z.rival || "Rival")}</option>`).join("")}</select></label><label>Jugador<select data-seg-pid>${conv.length ? "" : '<option value="">Sin jugadores</option>'}${conv.map((id) => `<option value="${esc(id)}"${id === s.pid ? " selected" : ""}>${esc(dname(id))}</option>`).join("")}</select></label></div>${barra}<div class="btools"><button type="button" class="secondary small" data-seg="campo">← Campo</button><button type="button" class="primary" data-seg="empieza"${s.pos && s.pid ? "" : " disabled"}>▶ Seguirlo</button></div>`;
+    else if (s.paso === "sigue")
+      h = `<p class="sgj-tx" data-seg-msg>${s.corre ? `Siguiendo a <b>${esc(dname(s.pid))}</b>… Si se equivoca, pon el dedo encima de él y llévalo.` : s.perdido ? `<b>No le encuentro.</b> Tócalo en el vídeo y sigo (o mueve la barra si ha salido de la imagen).` : `En pausa. Toca al jugador si hace falta y pulsa «Seguir».`}</p><div class="sgj-ops sgj-n"><span data-seg-n>${s.pts.length ? "📍 " + s.pts.length + " posiciones · " + segHh(Math.round(segSeg(s))) + " seguido" : "Aún nada"}</span></div>${barra}<div class="btools">${s.corre ? `<button type="button" class="secondary" data-seg="pausa">❚❚ Pausa</button>` : `<button type="button" class="primary" data-seg="sigue"${s.pos ? "" : " disabled"}>▶ Seguir</button>`}<button type="button" class="secondary small" data-seg="vel">${s.rate}x</button><button type="button" class="secondary small" data-seg="cambio">⇄ Cambio de campo</button><button type="button" class="primary" data-seg="fin"${s.pts.length ? "" : " disabled"}>Ver el mapa</button></div>${s.cambios.length ? `<p class="hint">Cambio de campo en ${s.cambios.map((z) => segHh(Math.round(z))).join(", ")}.</p>` : ""}`;
+    else h = segFinHtml(s);
+    el.innerHTML = h;
+    segHora();
+  }
+  /* Segundos seguidos (cada posición vale lo que hay hasta la siguiente, como mucho 1 s) */
+  function segSeg(s) {
+    let t = 0;
+    for (let i = 1; i < s.pts.length; i++) t += Math.min(1, s.pts[i][2] - s.pts[i - 1][2]);
+    return t + (s.pts.length ? SEG_DT : 0);
+  }
+  /* Distancia aproximada (m), con las posiciones suavizadas 1 s y sin contar saltos */
+  function segDist(mod, L) {
+    let c = campoDe(mod),
+      d = 0,
+      P = L.map((z, i) => {
+        let a = Math.max(0, i - 2),
+          b = Math.min(L.length - 1, i + 2),
+          sx = 0,
+          sy = 0,
+          n = 0;
+        for (let j = a; j <= b; j++)
+          if (Math.abs(L[j][2] - z[2]) <= 0.6) {
+            sx += L[j][0];
+            sy += L[j][1];
+            n++;
+          }
+        return [((sx / n) * c.w) / 100, ((sy / n) * c.h) / 100, z[2]];
+      });
+    for (let i = 1; i < P.length; i++) {
+      let dt = P[i][2] - P[i - 1][2],
+        dd = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+      if (dt > 0 && dt <= 1.5 && dd / dt < 10) d += dd;
+    }
+    return d;
+  }
+  /* Resumen: mapa de calor, tercios, carriles, distancia */
+  function segResumen(mod, L) {
+    let n = L.length || 1,
+      pc = (f) => Math.round((100 * L.filter(f).length) / n),
+      dist = segDist(mod, L),
+      t = [pc((z) => z[0] < 100 / 3), pc((z) => z[0] >= 100 / 3 && z[0] < 200 / 3), pc((z) => z[0] >= 200 / 3)],
+      cr = [pc((z) => z[1] < 100 / 3), pc((z) => z[1] >= 100 / 3 && z[1] < 200 / 3), pc((z) => z[1] >= 200 / 3)];
+    return `<div class="tstats fi-st sgj-st"><div class="stat"><small>Defensa</small><b>${t[0]} %</b></div><div class="stat"><small>Medio</small><b>${t[1]} %</b></div><div class="stat"><small>Ataque</small><b>${t[2]} %</b></div><div class="stat"><small>Carril izq. · centro · der.</small><b>${cr[0]} · ${cr[1]} · ${cr[2]}</b></div>${dist > 30 ? `<div class="stat"><small>Recorrido aprox.</small><b>${dist >= 1000 ? (dist / 1000).toFixed(1).replace(".", ",") + " km" : Math.round(dist) + " m"}</b></div>` : ""}</div><p class="hint">Porcentaje del tiempo seguido en cada zona. El recorrido es aproximado (depende de lo bien marcado que esté el campo).</p>`;
+  }
+  const segPos = (L) => L.map((z) => ["pos", z[0], z[1]]);
+  function segFinHtml(s) {
+    let m = games().find((z) => z.id === s.mid),
+      e = m && entries(m).find((z) => z.id === s.pid),
+      ya = e && Array.isArray(e.seg) ? e.seg.length : 0,
+      puede = !viendo && m && e,
+      lim = esPro() || viendo ? "" : `<p class="muted lim-q">Plan gratuito: guardar el seguimiento de ${LIM.seg} jugador${LIM.seg === 1 ? "" : "es"} al mes (${Math.max(0, LIM.seg - envUsados("seg"))} te queda${LIM.seg - envUsados("seg") === 1 ? "" : "n"} este mes). Verlo aquí es gratis. Con Pro, ilimitado.</p>`;
+    return `<p class="sgj-tx"><b>Mapa de calor de ${esc(dname(s.pid))}</b> · ${s.pts.length} posiciones · ${segHh(Math.round(segSeg(s)))} seguido</p><div class="mapa-w">${mapaCalor(s.mod, segPos(s.pts), "Mapa de calor de " + dname(s.pid))}</div>${segResumen(s.mod, s.pts)}${lim}<div class="btools">${
+      puede
+        ? ya
+          ? `<button type="button" class="primary" data-seg="guarda-suma">Añadir al partido (otra parte)</button><button type="button" class="secondary small" data-seg="guarda-cambia">Sustituir lo que tenía (${ya})</button>`
+          : `<button type="button" class="primary" data-seg="guarda-cambia">Guardar en el partido</button>`
+        : `<span class="muted">${viendo ? "En el equipo de ejemplo no se guarda." : "Elige el partido y un convocado para guardarlo."}</span>`
+    }<button type="button" class="secondary small" data-seg="seguir-mas">← Seguir más</button><button type="button" class="secondary small" data-seg="otro">Otro jugador</button></div>`;
+  }
+  /* ----- Tocar en el vídeo ----- */
+  function segXY(e) {
+    let r = $("segC").getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+  function segToca(e) {
+    let s = seg;
+    if (!s || !s.box) return;
+    let [x, y] = segXY(e);
+    if (s.paso === "campo") {
+      let Q = segQpx(s).map((p) => segAPant(s, p)),
+        i = -1,
+        dm = 44;
+      Q.forEach((p, j) => {
+        let d = Math.hypot(p[0] - x, p[1] - y);
+        if (d < dm) {
+          dm = d;
+          i = j;
+        }
+      });
+      if (i < 0) return;
+      s.arr = i;
+      e.preventDefault();
+      try {
+        $("segC").setPointerCapture(e.pointerId);
+      } catch (er) {}
+      return;
+    }
+    if (s.paso !== "jugador" && s.paso !== "sigue") return;
+    let p = segDePant(s, x, y);
+    if (p[0] < 0 || p[1] < 0 || p[0] > SEG_W || p[1] > s.ph) return;
+    e.preventDefault();
+    s.h = segAlto(s, [p[0], p[1] + s.h / 2]);
+    s.pos = p;
+    s.reanuda = s.paso === "sigue" && s.perdido && !s.corre;
+    s.perdido = false;
+    if (s.paso === "jugador") {
+      segPlantilla(s);
+      segDibuja();
+      return segPie();
+    }
+    /* Siguiendo: el dedo manda mientras está encima */
+    s.dedo = true;
+    try {
+      $("segC").setPointerCapture(e.pointerId);
+    } catch (er) {}
+    if (!s.corre) {
+      segPlantilla(s);
+      segDibuja();
+      segPie();
+    }
+  }
+  function segMueve(e) {
+    let s = seg;
+    if (!s || !s.box) return;
+    let [x, y] = segXY(e);
+    if (s.paso === "campo" && s.arr != null) {
+      let p = segDePant(s, x, y);
+      s.q[s.arr] = [Math.round((p[0] / SEG_W) * 1000) / 1000, Math.round((p[1] / s.ph) * 1000) / 1000];
+      segCalcula(s);
+      return segDibuja();
+    }
+    if (s.dedo) {
+      s.pos = segDePant(s, x, y);
+      if (!s.corre) segDibuja();
+    }
+  }
+  function segSuelta() {
+    let s = seg;
+    if (!s) return;
+    if (s.arr != null) {
+      s.arr = null;
+      try {
+        localStorage.setItem("mf_seg_campo", JSON.stringify({ q: s.q, vista: s.vista }));
+      } catch (e) {}
+    }
+    if (s.dedo) {
+      s.dedo = false;
+      segPlantilla(s);
+      segDibuja();
+      /* Se había perdido: al tocarlo sigue solo */
+      if (s.reanuda) {
+        s.reanuda = false;
+        segEmpieza();
+      }
+    }
+  }
+  /* ----- Seguir mientras el vídeo avanza ----- */
+  function segEmpieza() {
+    let s = seg;
+    if (!s || !s.pos || s.corre) return;
+    if (!s.T) segPlantilla(s);
+    s.paso = "sigue";
+    s.corre = true;
+    s.perdido = false;
+    s.rastro = [];
+    s.ult = s.v.currentTime;
+    s.nt = s.v.currentTime;
+    segLayout();
+    segPunto(s, s.v.currentTime);
+    try {
+      s.v.playbackRate = s.rate;
+    } catch (e) {}
+    let p = s.v.play();
+    if (p && p.catch) p.catch(() => segPara());
+    segPie();
+    s.gen = (s.gen || 0) + 1;
+    segVuelta(s.gen);
+  }
+  function segVuelta(g) {
+    let s = seg;
+    if (!s || !s.corre || g !== s.gen) return;
+    let v = s.v,
+      t = v.currentTime,
+      sig = () => {
+        if (!seg || !seg.corre || g !== seg.gen) return;
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => segVuelta(g));
+        else requestAnimationFrame(() => segVuelta(g));
+      };
+    if (t >= s.nt) {
+      let dt = Math.max(0.04, t - s.ult),
+        t0 = performance.now();
+      s.ult = t;
+      s.nt = t + SEG_DT;
+      if (s.dedo) segPunto(s, t);
+      else if (segBusca(s, dt)) {
+        if (!s.malas) segPunto(s, t);
+      } else {
+        s.perdido = true;
+        segPara();
+        if (navigator.vibrate) navigator.vibrate(120);
+      }
+      s.rastro.push(s.pos.slice());
+      if (s.rastro.length > 25) s.rastro.shift();
+      /* Si el móvil va justo, baja la velocidad */
+      if (performance.now() - t0 > 60 && s.rate > 1 && !s.lento) {
+        s.lento = true;
+        s.rate = Math.max(1, s.rate - 1);
+        try {
+          v.playbackRate = s.rate;
+        } catch (e) {}
+      }
+      segDibuja();
+      let n = $("segPie") && $("segPie").querySelector("[data-seg-n]");
+      if (n) n.textContent = "📍 " + s.pts.length + " posiciones · " + segHh(Math.round(segSeg(s))) + " seguido";
+      segHora();
+    }
+    sig();
+  }
+  function segPara(fin) {
+    let s = seg;
+    if (!s) return;
+    let iba = s.corre;
+    s.corre = false;
+    try {
+      s.v.pause();
+    } catch (e) {}
+    if (fin === "fin" && s.pts.length) s.paso = "fin";
+    if (iba || fin) {
+      segPie();
+      segDibuja();
+    }
+  }
+  /* ----- Guardar en el partido ----- */
+  async function segGuarda(suma) {
+    let s = seg,
+      m = s && games().find((z) => z.id === s.mid);
+    if (!m || viendo) return;
+    if (!envPuede("seg", s.mid + ":" + s.pid)) return;
+    let L = s.pts.slice(),
+      P = entries(m).map((x) => {
+        if (x.id !== s.pid) return x;
+        let y = { ...x },
+          A = (suma && Array.isArray(x.seg) ? x.seg : []).concat(L);
+        /* Como mucho SEG_MAX posiciones por jugador y partido: se aclaran por igual */
+        if (A.length > SEG_MAX) {
+          let k = A.length / SEG_MAX;
+          A = Array.from({ length: SEG_MAX }, (z, i) => A[Math.floor(i * k)]);
+        }
+        y.seg = A.map((z) => [Math.round(z[0]), Math.round(z[1]), Math.round(z[2])]);
+        return y;
+      });
+    let r = await db.from("futbol_personal_partidos").update({ participaciones: JSON.stringify(P) }).eq("id", m.id);
+    if (r.error) return note(friendly(r.error.message));
+    m.participaciones = P;
+    note(`✅ Mapa de calor de ${dname(s.pid)} guardado en el partido contra ${m.rival || "el rival"}. Lo ves en su ficha.`, true);
+    s.guardado = true;
+    segPie();
+  }
+  /* Las posiciones del vídeo de un convocado, como marcas de mapa de calor */
+  const segDe = (e) => (e && Array.isArray(e.seg) ? e.seg.filter((z) => Array.isArray(z) && z.length >= 2) : []);
+  function segFichaHtml(mod, ver, quien) {
+    let L = ver.flatMap((z) => segDe(z.e)),
+      n = ver.filter((z) => segDe(z.e).length).length;
+    if (!L.length) return "";
+    return `<h3 class="ci-h3">📍 Dónde se mueve (seguido en el vídeo)</h3><div class="mapa-w sgj-mapa">${mapaCalor(mod, segPos(L), "Dónde se mueve " + quien)}</div>${segResumen(mod, L)}<p class="hint">De ${n} partido${n === 1 ? "" : "s"} seguido${n === 1 ? "" : "s"} en el vídeo con «📍 Seguir a un jugador» (Mis vídeos). Siempre atacando hacia la derecha.</p>`;
+  }
+  document.addEventListener("click", (e) => {
+    let b = e.target.closest("[data-seg]");
+    if (!b || !seg) return;
+    let s = seg,
+      k = b.dataset.seg;
+    if (k === "cerrar") {
+      if (s.pts.length && !s.guardado && !confirm("¿Cerrar sin guardar el seguimiento?")) return;
+      return segCierra();
+    }
+    if (k === "campo-ok") {
+      if (!s.H) return note("Coloca bien las 4 esquinas.");
+      try {
+        localStorage.setItem("mf_seg_campo", JSON.stringify({ q: s.q, vista: s.vista }));
+      } catch (er) {}
+      s.paso = "jugador";
+      if (!s.pid) {
+        let m = games().find((z) => z.id === s.mid),
+          L = m ? entries(m).map((x) => x.id) : roster().map((p) => p.id);
+        s.pid = L.find((id) => state.players.some((p) => p.id === id)) || "";
+      }
+      segPie();
+      return segLayout();
+    }
+    if (k === "campo") {
+      s.paso = "campo";
+      segPie();
+      return segLayout();
+    }
+    if (k === "empieza" || k === "sigue") return segEmpieza();
+    if (k === "pausa") return segPara();
+    if (k === "vel") {
+      s.rate = s.rate >= 3 ? 1 : s.rate + 1;
+      s.lento = false;
+      try {
+        s.v.playbackRate = s.rate;
+      } catch (er) {}
+      return segPie();
+    }
+    if (k === "cambio") {
+      let t = Math.round(s.v.currentTime * 10) / 10;
+      s.cambios = s.cambios.filter((z) => z < t);
+      s.cambios.push(t);
+      note("Cambio de campo desde el " + segHh(Math.round(t)) + " del vídeo (descanso): a partir de aquí atacáis hacia el otro lado.", true);
+      return segPie();
+    }
+    if (k === "fin") {
+      segPara();
+      s.paso = "fin";
+      return segPie();
+    }
+    if (k === "seguir-mas") {
+      s.paso = "sigue";
+      s.guardado = false;
+      return segPie();
+    }
+    if (k === "otro") {
+      if (s.pts.length && !s.guardado && !confirm("¿Empezar con otro jugador sin guardar este?")) return;
+      s.paso = "jugador";
+      s.pts = [];
+      s.pos = null;
+      s.T = null;
+      s.guardado = false;
+      segPie();
+      return segLayout();
+    }
+    if (k === "guarda-suma" || k === "guarda-cambia") return segGuarda(k === "guarda-suma").catch((x) => note(x.message || String(x)));
+  });
+  document.addEventListener("change", (e) => {
+    if (!seg) return;
+    let s = seg,
+      t = e.target;
+    if (t.matches("[data-seg-vista]")) {
+      s.vista = t.value;
+      segCalcula(s);
+      return segDibuja();
+    }
+    if (t.matches("[data-seg-ataca]")) return (s.ataca = Number(t.value) < 0 ? -1 : 1);
+    if (t.matches("[data-seg-mid]")) {
+      s.mid = t.value;
+      let m = games().find((z) => z.id === s.mid);
+      if (m && !entries(m).some((x) => x.id === s.pid)) s.pid = (entries(m)[0] || {}).id || "";
+      return segPie();
+    }
+    if (t.matches("[data-seg-pid]")) {
+      s.pid = t.value;
+      segDibuja();
+      return segPie();
+    }
+  });
+  document.addEventListener("input", (e) => {
+    if (!seg || !e.target.matches("[data-seg-t]")) return;
+    let s = seg;
+    if (s.corre) segPara();
+    if (s.v.duration) s.v.currentTime = (Number(e.target.value) / 1000) * s.v.duration;
+    if (s.paso === "sigue") s.perdido = true;
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-seg-elige]")) segElige();
+  });
+  window.__mfSeg = () => seg;
+  /* Elegir un vídeo del móvil (de la galería, de Veo, de otra cámara…) */
+  function segElige() {
+    let i = document.createElement("input");
+    i.type = "file";
+    i.accept = "video/*";
+    i.addEventListener("change", () => {
+      let f = i.files && i.files[0];
+      if (f) segAbre(f, { t: f.lastModified });
+    });
+    i.click();
+  }
   document.addEventListener("click", async (e) => {
     if (!cam) return;
     let b = e.target.closest("[data-cam]"),
