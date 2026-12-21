@@ -1,4 +1,4 @@
-# Jugadores individuales (v11.117): escuela de tecnificación. Jugadores sueltos (cada uno de su club),
+# Jugadores individuales (v11.117; v11.118 PDF de cada partido): escuela de tecnificación. Jugadores sueltos (cada uno de su club),
 # sus partidos (a mano y «Analizar en directo»), análisis, totales, PDF, WhatsApp, límite del plan gratis y papelera.
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from paths import *
@@ -120,7 +120,24 @@ with sync_playwright() as p:
     # Ver un partido
     pg.locator('[data-indpver]').first.click();pg.wait_for_timeout(200)
     check('se puede ver cada partido',pg.locator('#info').is_visible() and 'CD Maracena' in pg.locator('#infoTitle').text_content())
+    # v11.118: PDF de un partido (desde el partido y desde su fila)
+    check('el partido tiene «PDF de este partido»',pg.locator('#infoBody [data-ind=pdfp]').count()==1)
+    with pg.expect_download(timeout=20000) as dl: pg.click('#infoBody [data-ind=pdfp]')
+    f=os.path.join(OUT,'ind-partido.pdf');dl.value.save_as(f);raw=open(f,'rb').read()
+    info=pg.evaluate('window.__indPdfP')
+    check('PDF del partido válido (1 hoja, nombre con jugador, rival y fecha)',raw.startswith(b'%PDF-1.4') and info['paginas']==1 and dl.value.suggested_filename=='partido-lucas-espinola-vs-cd-maracena-2026-12-20.pdf',(info,dl.value.suggested_filename))
+    try:
+        from pypdf import PdfReader
+        r=PdfReader(f);check('pypdf abre el PDF del partido',len(r.pages)==1 and 'CD Maracena' in (r.metadata or {}).get('/Title',''))
+    except ImportError:check('pypdf',True)
     pg.click('#closeInfo')
+    check('cada fila de partido tiene su botón de PDF',pg.locator('.mrow [data-ind=pdfp]').count()==2)
+    with pg.expect_download(timeout=20000) as dl: pg.locator('.mrow [data-ind=pdfp]').last.click()
+    check('PDF desde la fila del partido',dl.value.suggested_filename.startswith('partido-lucas-espinola-'),dl.value.suggested_filename)
+    # Análisis muy largo: pasa a una segunda hoja
+    pid=pg.evaluate("(()=>{let p=window.__ind().P[0];p.datos=Object.assign({},p.datos,{fu:'Muy bien colocado. '.repeat(60),me:'Tiene que mejorar la pierna izquierda. '.repeat(40),no:'Nota. '.repeat(80)});return p.id})()")
+    with pg.expect_download(timeout=20000) as dl: pg.locator(f'.mrow [data-ind=pdfp][data-id="{pid}"]').click()
+    check('si el análisis es largo, va en una segunda hoja',pg.evaluate('window.__indPdfP.paginas')==2)
     # WhatsApp
     pg.click('[data-ind=wa]');pg.wait_for_timeout(200)
     tx=pg.locator('#infoBody pre').inner_text()
