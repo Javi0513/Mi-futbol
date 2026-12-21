@@ -2572,7 +2572,7 @@
       g.textAlign = al || "left";
       g.fillText(String(s), x, y);
     };
-    const per = `${fmtDate(d.desde)} – ${fmtDate(d.hasta)}`;
+    const per = d.desde === d.hasta ? fmtDate(d.desde) : `${fmtDate(d.desde)} – ${fmtDate(d.hasta)}`;
     /* Cabecera de las páginas interiores */
     const cab = (titulo, sub) => {
       g.fillStyle = "#fff";
@@ -12070,6 +12070,7 @@
         "<b>«▶ Analizar un partido en directo»</b>: mientras ves su partido, pulsa «Empezar el partido» y toca los botones grandes cada vez que haga algo (gol, asistencia, tiro, regate, pase bueno o fallado, recuperación, pérdida, duelo, falta, tarjeta y, si es portero, paradas y goles encajados). Hay dos relojes: el del partido y el de <b>sus minutos en el campo</b> (pulsa «Sale del campo» / «Entra al campo» si le cambian). «Deshacer lo último» quita el último toque. Se va guardando en el móvil: si se cierra la app, sigue donde estaba. Al terminar, pulsa «Terminar y guardar» y completas rival, resultado y tu análisis.",
         "<b>«Apuntar un partido a mano»</b>: fecha, competición, rival, su equipo, resultado, minutos, si fue titular, posición, los mismos 18 datos con botones − / + y <b>tu análisis</b>: nota del 1 al 10, lo que hizo bien, lo que tiene que mejorar, notas y el enlace del vídeo.",
         "<b>«📄 Informe en PDF»</b> con su resumen, la tabla partido a partido y todo tu análisis, y <b>«Resumen por WhatsApp»</b> para mandárselo al jugador, a su familia o a su club aunque no tengan la app.",
+        "<b>PDF de cada partido:</b> toca un partido de la lista y pulsa <b>«PDF de este partido»</b> (o el botón de descarga de su fila). Sale una hoja con el resultado, sus minutos, goles, asistencias, tiros y nota, <b>todos sus datos de ese partido comparados con su media</b> (en verde lo que mejoró), sus porcentajes de acierto y tu análisis. Para mandárselo al jugador, a su familia o a su club por WhatsApp. Sin límite, también en el plan gratuito.",
         "Lo que borres va 24 horas a la papelera y entra en tu copia de seguridad. Solo lo ves tú. <b>Plan gratuito:</b> hasta 2 jugadores individuales con todos sus partidos. <b>Con Pro:</b> todos los que quieras.",
       ],
     },
@@ -12671,7 +12672,7 @@
   const FTUT = {
     ind: {
       t: "Jugadores individuales",
-      v: "11.117",
+      v: "11.118",
       p: "Para escuelas de tecnificación: jugadores sueltos de distintos clubes, con sus partidos y tu análisis.",
       si: () => !viendo,
       pasos: [
@@ -12701,7 +12702,7 @@
         },
         {
           t: "4. Sus números y su informe",
-          p: "Verás sus totales, por partido y cada 90 minutos, sus porcentajes y la evolución de su nota. Sácale un informe en PDF o mándale el resumen por WhatsApp. Gratis: 2 jugadores; con Pro, todos.",
+          p: "Verás sus totales, por partido y cada 90 minutos, sus porcentajes y la evolución de su nota. Sácale un informe en PDF de toda la temporada, o el PDF de cada partido (toca el partido › «PDF de este partido»), o mándale el resumen por WhatsApp. Gratis: 2 jugadores; con Pro, todos.",
         },
       ],
     },
@@ -24268,7 +24269,7 @@
           let x = p.datos || {},
             res = x.gf !== "" && x.gf != null && x.gc !== "" && x.gc != null ? resChip({ resultado: { gf: Number(x.gf), gc: Number(x.gc) } }) : "",
             v = Number(x.val);
-          return `<div class="row mrow" data-indp="${esc(p.id)}">${dtile(p.fecha)}<div class="info fi-tap" data-indpver="${esc(p.id)}" role="button" tabindex="0" aria-label="Ver el análisis del partido contra ${esc(x.rival || "")}"><strong>${esc(x.rival || "Partido")}</strong><small>${res}${esc([x.equipo, x.comp, x.mod ? MN(x.mod) : ""].filter(Boolean).join(" · "))}</small><div class="mini"><span><b>${Number(x.min) || 0}</b>min</span><span><b>${indSt(p, "g")}</b>goles</span><span><b>${indSt(p, "a")}</b>asist.</span><span><b>${indSt(p, "per")}</b>pérd.</span>${x.tit ? "<span>titular</span>" : ""}${v >= 1 ? `<span class="ind-nota ${v >= 7 ? "w" : v >= 5 ? "d" : "l"}"><b>${indN(v)}</b>nota</span>` : ""}</div></div><div class="actions"><button class="ib" data-ind="editp" data-id="${esc(p.id)}" aria-label="Editar el partido contra ${esc(x.rival || "")}" title="Editar">${ic("pencil")}</button><button class="ib d" data-ind="borrap" data-id="${esc(p.id)}" aria-label="Borrar el partido contra ${esc(x.rival || "")}" title="Borrar">${ic("trash")}</button></div></div>`;
+          return `<div class="row mrow" data-indp="${esc(p.id)}">${dtile(p.fecha)}<div class="info fi-tap" data-indpver="${esc(p.id)}" role="button" tabindex="0" aria-label="Ver el análisis del partido contra ${esc(x.rival || "")}"><strong>${esc(x.rival || "Partido")}</strong><small>${res}${esc([x.equipo, x.comp, x.mod ? MN(x.mod) : ""].filter(Boolean).join(" · "))}</small><div class="mini"><span><b>${Number(x.min) || 0}</b>min</span><span><b>${indSt(p, "g")}</b>goles</span><span><b>${indSt(p, "a")}</b>asist.</span><span><b>${indSt(p, "per")}</b>pérd.</span>${x.tit ? "<span>titular</span>" : ""}${v >= 1 ? `<span class="ind-nota ${v >= 7 ? "w" : v >= 5 ? "d" : "l"}"><b>${indN(v)}</b>nota</span>` : ""}</div></div><div class="actions"><button class="ib" data-ind="pdfp" data-id="${esc(p.id)}" aria-label="PDF del partido contra ${esc(x.rival || "")}" title="PDF de este partido">${ic("download")}</button><button class="ib" data-ind="editp" data-id="${esc(p.id)}" aria-label="Editar el partido contra ${esc(x.rival || "")}" title="Editar">${ic("pencil")}</button><button class="ib d" data-ind="borrap" data-id="${esc(p.id)}" aria-label="Borrar el partido contra ${esc(x.rival || "")}" title="Borrar">${ic("trash")}</button></div></div>`;
         }).join("")
       : empty("calendar", "Todavía no hay partidos de " + esc(j.nombre) + ".", "Apunta cada partido que le veas: minutos, goles, asistencias, pérdidas… y tu análisis.");
     return `<section class="panel ind-p"><button type="button" class="linkb ind-back" data-ind="lista">‹ Todos los jugadores individuales</button><div class="bar"><div class="ind-cab">${avatar(j)}<div><div class="kicker">Análisis individual</div><h2>${esc(j.nombre)}</h2>${s ? `<p class="muted">${esc(s)}</p>` : ""}</div></div><button class="ib" data-ind="editj" data-id="${esc(j.id)}" aria-label="Editar ${esc(j.nombre)}" title="Editar">${ic("pencil")}</button></div><div class="ind-kpi">${kpi}</div>${t.pj ? `<p class="muted ind-linea">${t.pj ? pp(t.min).replace(",0", "") + "' por partido" : ""} · titular en ${t.tit} de ${t.pj} · goles + asistencias cada 90': <b>${p90(t.st.g + t.st.a)}</b>${t.v + t.e + t.d ? ` · sus equipos: ${t.v}G ${t.e}E ${t.d}P` : ""}</p>` : ""}<div class="stack ind-acc"><button type="button" class="primary" data-ind="vivo" data-id="${esc(j.id)}">▶ Analizar un partido en directo</button><button type="button" class="secondary" data-ind="nuevop" data-id="${esc(j.id)}">${ic("plus", 18)}Apuntar un partido a mano</button></div>${P.length ? `<div class="btools"><button type="button" class="secondary small" data-ind="pdf" data-id="${esc(j.id)}">${ic("download", 18)}Informe en PDF</button><button type="button" class="secondary small" data-ind="wa" data-id="${esc(j.id)}">${ic("share", 18)}Resumen por WhatsApp</button></div>` : ""}</section><section class="panel"><div class="kicker">Sus números</div><h2 class="h2s">Totales de la temporada</h2>${num}</section>${evo}${ana}<section class="panel"><div class="kicker">Partidos</div><h2 class="h2s">${P.length} ${P.length === 1 ? "partido analizado" : "partidos analizados"}</h2>${filas}</section>`;
@@ -24433,7 +24434,7 @@
       res = x.gf !== undefined && x.gc !== undefined ? `${x.gf}-${x.gc}` : "";
     ciOpen(
       j.nombre + " · " + (x.rival || "Partido"),
-      `<p class="muted">${esc([fmtDate(p.fecha), x.comp, x.equipo ? x.equipo + (res ? " " + res + " " : " vs ") + (x.rival || "") : "", x.mod ? MN(x.mod) : ""].filter(Boolean).join(" · "))}</p><div class="ind-kpi"><div class="ind-k"><b>${Number(x.min) || 0}'</b><small>${x.tit ? "Titular" : "Minutos"}</small></div><div class="ind-k"><b>${indSt(p, "g")}</b><small>Goles</small></div><div class="ind-k"><b>${indSt(p, "a")}</b><small>Asistencias</small></div><div class="ind-k"><b>${Number(x.val) ? indN(Number(x.val)) : "–"}</b><small>Nota</small></div></div>${L.length ? `<div class="ind-st">${L.map((z) => `<div><b>${indSt(p, z[0])}</b><small>${esc(z[2])}</small></div>`).join("")}</div>` : ""}${x.fu ? `<p class="ind-fu"><b>👍 Lo que hizo bien:</b> ${esc(x.fu)}</p>` : ""}${x.me ? `<p class="ind-me"><b>📈 A mejorar:</b> ${esc(x.me)}</p>` : ""}${x.no ? `<p><b>Notas:</b> ${esc(x.no)}</p>` : ""}${x.vid ? `<p><a href="${esc(x.vid)}" target="_blank" rel="noopener">▶ Ver el vídeo del partido</a></p>` : ""}<div class="stack"><button type="button" class="secondary" data-ind="editp" data-id="${esc(p.id)}">${ic("pencil", 18)}Editar</button></div>`,
+      `<p class="muted">${esc([fmtDate(p.fecha), x.comp, x.equipo ? x.equipo + (res ? " " + res + " " : " vs ") + (x.rival || "") : "", x.mod ? MN(x.mod) : ""].filter(Boolean).join(" · "))}</p><div class="ind-kpi"><div class="ind-k"><b>${Number(x.min) || 0}'</b><small>${x.tit ? "Titular" : "Minutos"}</small></div><div class="ind-k"><b>${indSt(p, "g")}</b><small>Goles</small></div><div class="ind-k"><b>${indSt(p, "a")}</b><small>Asistencias</small></div><div class="ind-k"><b>${Number(x.val) ? indN(Number(x.val)) : "–"}</b><small>Nota</small></div></div>${L.length ? `<div class="ind-st">${L.map((z) => `<div><b>${indSt(p, z[0])}</b><small>${esc(z[2])}</small></div>`).join("")}</div>` : ""}${x.fu ? `<p class="ind-fu"><b>👍 Lo que hizo bien:</b> ${esc(x.fu)}</p>` : ""}${x.me ? `<p class="ind-me"><b>📈 A mejorar:</b> ${esc(x.me)}</p>` : ""}${x.no ? `<p><b>Notas:</b> ${esc(x.no)}</p>` : ""}${x.vid ? `<p><a href="${esc(x.vid)}" target="_blank" rel="noopener">▶ Ver el vídeo del partido</a></p>` : ""}<div class="stack"><button type="button" class="primary" data-ind="pdfp" data-id="${esc(p.id)}">${ic("download", 18)}PDF de este partido</button><button type="button" class="secondary" data-ind="editp" data-id="${esc(p.id)}">${ic("pencil", 18)}Editar</button></div>`,
     );
   }
   /* --- Resumen por WhatsApp --- */
@@ -24487,8 +24488,31 @@
       indPdfOcupado = false;
     }
   }
+  /* v11.118 PDF de UN partido (petición del entrenador de la escuela de tecnificación):
+     sus datos de ese partido, comparados con su media por partido, y el análisis. Sin tope en el plan gratuito
+     (el tope ya está en los jugadores). */
+  async function indPdfP(p) {
+    let j = p && indJ(p.jugador_id);
+    if (!j || indPdfOcupado) return;
+    indPdfOcupado = true;
+    note("Preparando el PDF del partido…", true);
+    try {
+      let P = indPdeJ(j.id),
+        x = p.datos || {},
+        d = { eq: j.nombre, mod: indSub(j) || "Análisis individual", j, P: [p], t: indTot(j.id), uno: p, por: indEsPor(j, [p]), desde: p.fecha, hasta: p.fecha },
+        jpgs = await infPaginas(d, { ind: 1 }),
+        blob = pdfDeJpgs(jpgs, "Partido de " + j.nombre + " contra " + (x.rival || "")),
+        sl = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase(),
+        fname = `partido-${sl(j.nombre) || "jugador"}${x.rival ? "-vs-" + sl(x.rival) : ""}-${p.fecha || ymd(new Date())}.pdf`;
+      window.__indPdfP = { paginas: jpgs.length, bytes: blob.size, nombre: fname };
+      if (await bajaArchivo(blob, fname, "Partido de " + j.nombre)) note("PDF listo: " + fname, true);
+    } finally {
+      indPdfOcupado = false;
+    }
+  }
   /* Páginas del PDF (se llama desde infPaginas con sus herramientas de dibujo) */
   function indPags(d, pags, k) {
+    if (d.uno) return indPagsUno(d, pags, k);
     const { g, W, M, fc, fb, DARK, INK, MUT, LINE, SOFT, RC, tx, cab, tabla, RH } = k;
     const t = d.t,
       sub = d.mod + " · " + d.P.length + (d.P.length === 1 ? " partido" : " partidos"),
@@ -24635,6 +24659,135 @@
       cola = A.slice();
       for (let i = 0; i < n; i++) pags.push(pagA(i === 0));
     }
+  }
+  /* Página(s) del PDF de un partido */
+  function indPagsUno(d, pags, k) {
+    const { g, W, M, fc, fb, DARK, INK, MUT, LINE, SOFT, RC, tx, cab, tabla } = k;
+    const p = d.uno,
+      x = p.datos || {},
+      t = d.t,
+      hayRes = x.gf !== "" && x.gf != null && x.gc !== "" && x.gc != null,
+      r = hayRes ? Number(x.gf) - Number(x.gc) : null,
+      titulo = (x.equipo ? x.equipo + (hayRes ? " " + x.gf + "-" + x.gc + " " : " vs ") : "vs ") + (x.rival || "Rival"),
+      sub = [fmtDate(p.fecha), x.comp, x.mod ? MN(x.mod) : "", d.mod].filter(Boolean).join(" · "),
+      media = (v) => (t.pj > 1 ? indN(v / t.pj) : "–"),
+      L = IND_ST.filter((z) => (z[4] !== "po" || d.por) && (indSt(p, z[0]) || ["g", "a", "per", "rec"].includes(z[0]))),
+      pcs = [
+        ["Tiros a puerta", indSt(p, "tp"), indSt(p, "tf")],
+        ["Pases buenos", indSt(p, "pb"), indSt(p, "pm")],
+        ["Duelos ganados", indSt(p, "dg"), indSt(p, "dp")],
+        ["Recuperaciones frente a pérdidas", indSt(p, "rec"), indSt(p, "per")],
+      ].filter((z) => z[1] + z[2]);
+    if (d.por && indSt(p, "par") + indSt(p, "ge")) pcs.push(["Paradas", indSt(p, "par"), indSt(p, "ge")]);
+    const parr = (s, x0, y, w, f, c, lh, max) => {
+      g.font = f;
+      let pal = String(s || "").split(/\s+/),
+        lin = "",
+        n = 0;
+      for (let i = 0; i < pal.length; i++) {
+        let pr = lin ? lin + " " + pal[i] : pal[i];
+        if (g.measureText(pr).width > w && lin) {
+          tx(lin, x0, y + n * lh, f, c);
+          n++;
+          lin = pal[i];
+          if (max && n >= max) return y + n * lh;
+        } else lin = pr;
+      }
+      if (lin) tx(lin, x0, y + n * lh, f, c), n++;
+      return y + n * lh;
+    };
+    const ana = [x.fu && ["Lo que hizo bien", x.fu, RC.w], x.me && ["A mejorar", x.me, "#b45309"], x.no && ["Notas", x.no, MUT]].filter(Boolean);
+    const anaDibuja = (y) => {
+      tx("ANÁLISIS DEL ENTRENADOR", M, y, `800 30px ${fc}`, INK);
+      y += 46;
+      ana.forEach((a) => {
+        tx(a[0].toUpperCase(), M, y, `800 24px ${fc}`, a[2]);
+        y = parr(a[1], M, y + 36, W - 2 * M, `500 25px ${fb}`, INK, 35, 7) + 22;
+      });
+      if (x.vid) {
+        g.font = `500 22px ${fb}`;
+        tx(clipTxt(g, "Vídeo: " + x.vid, W - 2 * M), M, y, g.font, MUT);
+        y += 40;
+      }
+      return y;
+    };
+    /* ¿Cabe el análisis en la misma página? (alto de lo de arriba calculado igual que se dibuja) */
+    let altoAna = ana.length || x.vid ? 46 + ana.reduce((s, a) => s + 36 + Math.min(7, Math.ceil((String(a[1]).length * 12.5) / (W - 2 * M)) + 1) * 35 + 22, 0) + (x.vid ? 40 : 0) : 0,
+      yFin = 320 + 140 + 50 + 40 + 52 + L.length * 50 + 50 + pcs.length * 70 + 20,
+      juntas = !altoAna || yFin + altoAna < 1640;
+    pags.push(() => {
+      let y = cab(titulo, sub);
+      let K = [
+          [x.tit ? "Titular" : "Minutos", (Number(x.min) || 0) + "'"],
+          ["Goles", indSt(p, "g")],
+          ["Asistencias", indSt(p, "a")],
+          ["Tiros", indSt(p, "tp") + indSt(p, "tf")],
+          ["Nota", Number(x.val) ? indN(Number(x.val)) : "–"],
+        ],
+        kw = (W - 2 * M - 4 * 16) / 5;
+      K.forEach((c, i) => {
+        let xx = M + i * (kw + 16);
+        rr(g, xx, y, kw, 140, 18);
+        g.fillStyle = i ? SOFT : DARK;
+        g.fill();
+        if (i) {
+          g.strokeStyle = LINE;
+          g.lineWidth = 2;
+          g.stroke();
+        }
+        let nota = i === 4 && Number(x.val);
+        tx(c[1], xx + kw / 2, y + 82, `800 ${String(c[1]).length > 4 ? 50 : 62}px ${fc}`, i ? (nota ? (nota >= 7 ? RC.w : nota >= 5 ? RC.d : RC.l) : INK) : "#2be36a", "center");
+        g.font = `700 21px ${fc}`;
+        tx(clipTxt(g, c[0].toUpperCase(), kw - 12), xx + kw / 2, y + 118, g.font, i ? MUT : "#cfe3d6", "center");
+      });
+      y += 140 + 50;
+      let lin = [x.tit ? "Titular" : "Salió desde el banquillo", hayRes ? (r > 0 ? "su equipo ganó" : r < 0 ? "su equipo perdió" : "empate") : "", t.pj > 1 ? `su media: ${indN(t.min / t.pj)}' y nota ${t.nv ? indN(t.media) : "–"} en ${t.pj} partidos` : ""].filter(Boolean).join(" · ");
+      g.font = `500 24px ${fb}`;
+      tx(clipTxt(g, lin, W - 2 * M), M, y, g.font, hayRes ? (r > 0 ? RC.w : r < 0 ? RC.l : MUT) : MUT);
+      y += 40;
+      y = tabla(
+        y,
+        t.pj > 1
+          ? [
+              { t: "Dato", w: W - 2 * M - 32 - 440 },
+              { t: "Este partido", w: 220, al: "r" },
+              { t: "Su media por partido", w: 220, al: "r" },
+            ]
+          : [
+              { t: "Dato", w: W - 2 * M - 32 - 220 },
+              { t: "Este partido", w: 220, al: "r" },
+            ],
+        L.map((z) => {
+          let v = indSt(p, z[0]),
+            m = t.pj > 1 ? t.st[z[0]] / t.pj : 0;
+          return { c: t.pj > 1 ? [z[2], v, media(t.st[z[0]])] : [z[2], v], bold: [0, 1], col: t.pj > 1 && v > m + 0.05 ? [0, z[0] === "per" || z[0] === "pm" || z[0] === "dp" || z[0] === "fc" || z[0] === "ge" || z[0] === "ta" || z[0] === "tr" ? RC.l : RC.w] : null };
+        }),
+      );
+      y += 50;
+      pcs.forEach((z) => {
+        let v = Math.round((z[1] * 100) / (z[1] + z[2]));
+        tx(z[0], M, y, `600 25px ${fb}`, INK);
+        tx(`${v}%  (${z[1]} de ${z[1] + z[2]})`, W - M, y, `700 25px ${fb}`, INK, "right");
+        rr(g, M, y + 14, W - 2 * M, 18, 9);
+        g.fillStyle = LINE;
+        g.fill();
+        rr(g, M, y + 14, Math.max(18, ((W - 2 * M) * v) / 100), 18, 9);
+        g.fillStyle = v >= 60 ? RC.w : v >= 40 ? RC.d : RC.l;
+        g.fill();
+        y += 70;
+      });
+      if (altoAna && juntas) {
+        g.fillStyle = LINE;
+        g.fillRect(M, y, W - 2 * M, 2);
+        anaDibuja(y + 50);
+      }
+      if (t.pj > 1) tx("En verde, lo que mejoró respecto a su media (en rojo, si es algo malo como pérdidas o faltas).", M, 1640, `500 20px ${fb}`, MUT);
+    });
+    if (altoAna && !juntas)
+      pags.push(() => {
+        let y = cab("Análisis del partido", titulo + " · " + fmtDate(p.fecha));
+        anaDibuja(y);
+      });
   }
   /* --- Analizar en directo --- */
   const IND_VK = () => "mf_ind_vivo:" + (curUser || "");
@@ -24786,6 +24939,10 @@
     if (k === "borrap") return indBorra("ind_partidos", id).catch((x) => note(x.message || String(x)));
     if (k === "vivo" && j) return IND.vivo && IND.vivo.jid !== j.id && !confirm("Tienes otro análisis en directo a medias. ¿Descartarlo y empezar este?") ? null : indVivoEmpieza(j.id);
     if (k === "wa" && j) return indWa(j);
+    if (k === "pdfp") {
+      let p = IND.P.find((z) => z.id === id);
+      return p && indPdfP(p).catch((x) => note("No se pudo crear el PDF: " + (x.message || x)));
+    }
     if (k === "pdf" && j) return indPdf(j).catch((x) => note("No se pudo crear el PDF: " + (x.message || x)));
     if (k === "copiar" && j) {
       let txt = indTexto(j);
