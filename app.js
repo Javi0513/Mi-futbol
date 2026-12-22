@@ -329,7 +329,7 @@
       ),
     avatar = (p, z) =>
       p?.foto?.startsWith("data:")
-        ? `<img class="avatar${z ? " zoomable" : ""}" src="${esc(p.foto)}" alt="${z ? "Ampliar foto de " + esc(p.nombre) : ""}"${z ? ' tabindex="0" role="button"' : ""}>`
+        ? `<img loading="lazy" decoding="async" class="avatar${z ? " zoomable" : ""}" src="${esc(p.foto)}" alt="${z ? "Ampliar foto de " + esc(p.nombre) : ""}"${z ? ' tabindex="0" role="button"' : ""}>`
         : `<div class="avatar">${esc((p?.nombre || "?")[0].toUpperCase())}</div>`,
     modeCount = () => MODES[state.mode].n,
     /* Equipos: varios por modalidad. Sin equipo guardado = el primero de su modalidad. */
@@ -9840,7 +9840,7 @@
         let pid = slots[i],
           pl = pid && state.players.find((x) => x.id === pid);
         let pc = pid && slotCol(d.alineacion, pid, gk);
-        return `<div class="slot" style="left:${s[1]}%;top:${s[2]}%"><button data-slot="${i}" class="${pid ? "fill" : ""}${pid && pid === gk ? " gk" : ""} ${state.selectedSlot === i ? "sel" : ""}"${pc ? ` style="--pc:${pc};--pi:${inkOn(pc)}"` : ""} aria-label="${pid ? esc(name(pid)) + " en " + s[0] : "Posición " + s[0] + " libre"}" title="${pid ? "Arrastra para mover" : "Elegir jugador"}">${pid ? (pl && pl.foto && pl.foto.startsWith("data:") ? `<img src="${esc(pl.foto)}" alt="">${dorsal(pl) ? `<em class="dn">${dorsal(pl)}</em>` : ""}` : esc(dorsal(pl) || (name(pid)[0] || "?").toUpperCase())) : "+"}</button>${pid && pid === cap ? '<i class="capb" title="Capitán" aria-label="Capitán">C</i>' : ""}<span>${pid ? esc(name(pid)) : s[0]}</span></div>`;
+        return `<div class="slot" style="left:${s[1]}%;top:${s[2]}%"><button data-slot="${i}" class="${pid ? "fill" : ""}${pid && pid === gk ? " gk" : ""} ${state.selectedSlot === i ? "sel" : ""}"${pc ? ` style="--pc:${pc};--pi:${inkOn(pc)}"` : ""} aria-label="${pid ? esc(name(pid)) + " en " + s[0] : "Posición " + s[0] + " libre"}" title="${pid ? "Arrastra para mover" : "Elegir jugador"}">${pid ? (pl && pl.foto && pl.foto.startsWith("data:") ? `<img loading="lazy" decoding="async" src="${esc(pl.foto)}" alt="">${dorsal(pl) ? `<em class="dn">${dorsal(pl)}</em>` : ""}` : esc(dorsal(pl) || (name(pid)[0] || "?").toUpperCase())) : "+"}</button>${pid && pid === cap ? '<i class="capb" title="Capitán" aria-label="Capitán">C</i>' : ""}<span>${pid ? esc(name(pid)) : s[0]}</span></div>`;
       })
       .join("")}</div>
 <div class="slotmenu">${
@@ -12502,6 +12502,8 @@
         "<b>Directo sin cobertura</b>: funciona igual que en Android. El iPhone no envía nada con la app cerrada: lo apuntado se envía en cuanto vuelves a abrir la app con conexión (sale «✓ Todo enviado»).",
         "<b>Importar jugadores</b>: «Elegir archivo» abre la app Archivos. Si tu plantilla está en Numbers, en Numbers toca Compartir › Exportar › Excel (o CSV) y elige ese archivo.",
         "<b>Face ID / Touch ID</b>: en el iPhone la app no lo pide sola al abrirse; toca «Desbloquear» y mira al móvil.",
+        "<b>⚡ Modo ligero</b> (iPad y móviles antiguos): quita las animaciones para que la app vaya más suelta. En iPhone y iPad con <b>iOS 15 o anterior</b> ya viene activado solo; en cualquier otro dispositivo lo activas o lo quitas en <b>«Mi cuenta › ⚡ Modo ligero»</b> (se guarda en ese dispositivo). Todo lo demás funciona igual.",
+        "<b>Abre más rápido</b>: la app se guarda en el dispositivo y solo se descarga de nuevo cuando hay una versión nueva, así que abre al momento, también con poca cobertura.",
       ],
     },
     {
@@ -12670,6 +12672,29 @@
     ftBorrador = true;
   }
   const FTUT = {
+    ligero: {
+      t: "Modo ligero",
+      v: "11.119",
+      p: "Para iPad y móviles antiguos: la app va más suelta, sin animaciones.",
+      pasos: [
+        {
+          t: "Modo ligero",
+          p: "Te enseño dónde está. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+          },
+        },
+        {
+          el: "#acct",
+          t: "1. «Mi cuenta › ⚡ Modo ligero»",
+          p: "En iPad y iPhone con iOS 15 o anterior (y en móviles Android con poca memoria) ya viene activado solo. En cualquier otro lo activas o lo quitas desde aquí, en cada dispositivo.",
+        },
+        {
+          t: "2. Qué cambia",
+          p: "Quita las animaciones y los efectos, que es lo que más le cuesta a una tablet antigua. Todo lo demás funciona igual. Además, la app ya no se vuelve a descargar entera cada vez que la abres: abre al momento, también con poca cobertura.",
+        },
+      ],
+    },
     ind: {
       t: "Jugadores individuales",
       v: "11.118",
@@ -13659,7 +13684,7 @@
     } else if (k === "account") {
       delStep = false;
       t = "Mi cuenta";
-      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}${plan === "pro" ? "" : promoHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-acct="ejemplo">🧪 Ver un equipo de ejemplo</button>'}${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-info="copia">💾 Copia de seguridad</button><button type="button" class="secondary" data-info="resumen">📬 Resumen semanal</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
+      h = `${miPerfilHtml()}<p>Sesión iniciada como <b>${esc(curEmail)}</b></p><p>Plan: <b>${plan === "pro" ? (club && club.activo ? "Pro · gracias a tu club" : enPrueba() ? "Pro · modo prueba" : "Pro · sin límites") : "Gratuito"}</b></p>${enPrueba() ? `<p class="pro-fin">Estás en <b>modo prueba</b>: tienes el plan Pro gratis hasta el <b>${esc(fechaLarga(pruebaHasta))}</b> (${diasQuedan(pruebaHasta) === 1 ? "queda 1 día" : "quedan " + diasQuedan(pruebaHasta) + " días"}). Después pasarás al plan gratuito.</p>` : ""}${plan === "pro" && proHasta ? (club && club.activo ? `<p class="pro-fin">Has cancelado tu suscripción personal: ya no se te volverá a cobrar. Después del <b>${esc(fechaLarga(proHasta))}</b> sigues con el plan Pro gracias a tu club.</p>` : `<p class="pro-fin">Has cancelado tu suscripción. Tu plan Pro estará activo hasta el <b>${esc(fechaLarga(proHasta))}</b>; después pasarás al plan gratuito. Si cambias de idea, puedes reactivarla en «Gestionar o cancelar mi suscripción».</p>`) : ""}${doblePagoHtml(false)}${plan === "pro" ? "" : usageHtml()}${plan === "pro" ? "" : promoHtml()}<div class="stack">${enAndroid ? "" : plan === "pro" ? (enPrueba() && !(club && club.activo) ? '<button type="button" class="primary" data-info="pro">Seguir con Pro después de la prueba</button>' : c.portalUrl && (pagoActivo || stripeCliente) ? `<a class="secondary" href="${esc(c.portalUrl + (c.portalUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(curEmail) + "&locale=es")}" target="_blank" rel="noopener" data-pro-portal>Gestionar o cancelar mi suscripción</a>` : "") : '<button type="button" class="primary" data-info="pro">Pasar a Pro · desde 3,33 €/mes</button>'}${codBtn()}<button type="button" class="secondary" data-info="club">${club ? "Mi club: " + esc(club.nombre) : "Plan para clubes"}</button><button type="button" class="secondary" data-acct="entrenos" aria-pressed="${entrenosOn()}">${entrenosOn() ? "Desactivar el control de entrenamientos" : "Activar el control de entrenamientos"}</button>${bioPuede || (bioCfg() && bioCfg().uid === curUser) ? `<button type="button" class="secondary" data-acct="bio" aria-pressed="${!!(bioCfg() && bioCfg().uid === curUser)}">${bioCfg() && bioCfg().uid === curUser ? "Desactivar entrar con " + esc(bioNombre()) : "Entrar con " + esc(bioNombre())}</button>` : ""}${dispOk ? `<button type="button" class="secondary" data-dsp-ver>Mis dispositivos</button>` : ""}<button type="button" class="secondary" data-info="avisos">🔔 Avisos en este móvil</button><button type="button" class="secondary" data-info="videos">🎥 Mis vídeos</button><button type="button" class="secondary" data-acct="ligero" aria-pressed="${ligeroOn()}">${ligeroBtnTxt()}</button><button type="button" class="secondary" data-info="ayuda">Guía de uso</button><button type="button" class="secondary" data-acct="tutorial">Ver el tutorial</button>${viendo ? "" : '<button type="button" class="secondary" data-acct="ejemplo">🧪 Ver un equipo de ejemplo</button>'}${!viendo && iniOn() && pasosLs("oculto") && pasosLista().some((x) => !x[0]) ? '<button type="button" class="secondary" data-acct="pasos">Primeros pasos</button>' : ""}${viendo ? "" : '<button type="button" class="secondary" data-info="tutoriales">Tutoriales paso a paso</button>'}<button type="button" class="secondary" data-acct="novedades">Novedades de esta versión</button><button type="button" class="secondary" data-info="copia">💾 Copia de seguridad</button><button type="button" class="secondary" data-info="resumen">📬 Resumen semanal</button><button type="button" class="secondary" data-acct="export">Descargar mis datos</button><button type="button" class="secondary" data-info="privacy">Política de privacidad</button><button type="button" class="secondary" data-info="terms">Términos de uso</button><button type="button" class="secondary" data-acct="logout">Cerrar sesión</button><button type="button" class="danger" data-acct="delete">Borrar mi cuenta y mis datos</button></div>`;
     } else if (k === "club") {
       t = club ? club.nombre : "Plan para clubes";
       h = clubHtml();
@@ -13872,7 +13897,7 @@
   const puedeVer = (m) => club.soy_supervisor && club.activo && m.comparte && m.id !== curUser;
   const fotoDe = (m) =>
     m && m.foto && String(m.foto).startsWith("data:")
-      ? `<img class="avatar" src="${esc(m.foto)}" alt="">`
+      ? `<img loading="lazy" decoding="async" class="avatar" src="${esc(m.foto)}" alt="">`
       : `<div class="avatar">${esc(((m && (m.nombre || m.email)) || "?")[0].toUpperCase())}</div>`;
   /* Árbol del club: arriba el escudo y el nombre, debajo cada entrenador con su foto.
      El supervisor toca a un entrenador para ver sus datos (solo lectura). */
@@ -14524,6 +14549,13 @@
     if (w === "pasos") {
       $("info").classList.add("hidden");
       pasosResalta();
+      return;
+    }
+    if (w === "ligero") {
+      let on = !ligeroOn();
+      ligeroPon(on);
+      showInfo("account");
+      note(on ? "⚡ Modo ligero activado en este dispositivo: sin animaciones, va más suelto." : "Modo ligero desactivado en este dispositivo.", true);
       return;
     }
     if (w === "entrenos") {
@@ -23698,7 +23730,7 @@
       if (sessionStorage.getItem("mf_intro") === "1") return false;
       sessionStorage.setItem("mf_intro", "1");
     } catch (e) {}
-    let corta = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches,
+    let corta = ligeroOn() || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches),
       nav = introNavidad(),
       son = introSonOn(),
       d = document.createElement("div"),
@@ -23851,6 +23883,26 @@
     };
     d.append(sp, bt);
     document.body.appendChild(d);
+  }
+  /* v11.119 · Modo ligero (iPad y móviles antiguos). arranque.js lo decide al abrir
+     (automático en iOS 15 o anterior y Android con poca memoria) y pone la clase «ligero» en <html>.
+     Aquí solo se cambia a mano desde «Mi cuenta» (se guarda en este dispositivo, mf_ligero). */
+  function ligeroOn() {
+    return document.documentElement.classList.contains("ligero");
+  }
+  function ligeroAuto() {
+    return !!(window.MF_LIGERO && window.MF_LIGERO.auto);
+  }
+  function ligeroBtnTxt() {
+    return ligeroOn() ? "⚡ Modo ligero: activado · Desactivar" : "⚡ Activar el modo ligero (más rápido en tablets antiguas)";
+  }
+  function ligeroPon(on) {
+    document.documentElement.classList.toggle("ligero", on);
+    try {
+      /* Si coincide con lo automático no se guarda nada: así sigue en «automático» */
+      if (on === ligeroAuto()) localStorage.removeItem("mf_ligero");
+      else localStorage.setItem("mf_ligero", on ? "1" : "0");
+    } catch (e) {}
   }
   async function checkUpdate(force) {
     try {

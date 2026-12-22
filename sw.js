@@ -1,9 +1,12 @@
 /* Service worker de Mi Fútbol JV32.
-   - Código (html/js/css/config/version): primero red, para que las actualizaciones lleguen enseguida;
+   - La página (index.html), config.js y version.json: primero red, para que las actualizaciones lleguen enseguida;
      si no hay conexión, usa la copia guardada (la app abre sin internet).
+   - v11.119 (app más ligera): app.js, styles.css y demás archivos con «?v=» se sacan de la copia guardada
+     de ESA versión exacta. Cada versión nueva cambia el «?v=» y entonces se bajan una sola vez.
+     Antes se volvían a descargar enteros (~2 MB) cada vez que se abría la app.
    - Letras, iconos y librería: primero la copia guardada (no cambian).
    - Las llamadas a Supabase NO se tocan nunca. */
-const VERSION = "11.118";
+const VERSION = "11.119";
 const CACHE = "jv32-" + VERSION;
 const SHELL = [
   "./",
@@ -33,6 +36,9 @@ const SHELL = [
   "barlow-condensed-800.woff2",
 ];
 const NETWORK_FIRST = /\.(html|js|css|json)$|\/$/;
+/* Archivos que index.html pide con «?v=VERSION» */
+const VERSIONADOS = ["styles.css", "logo.css", "app.js", "estrategias-fs.js", "abp.js", "ejercicios-bib.js", "arranque.js"];
+const LIBRERIA = /\/supabase\.js$/;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -42,7 +48,12 @@ self.addEventListener("install", (e) => {
         Promise.all(
           SHELL.map((u) =>
             fetch(u, { cache: "no-store" })
-              .then((r) => r.ok && c.put(u, r))
+              .then((r) => {
+                if (!r.ok) return;
+                /* También con la clave «?v=VERSION», que es como la pide index.html */
+                const v = VERSIONADOS.includes(u) ? c.put(u + "?v=" + VERSION, r.clone()) : null;
+                return Promise.all([c.put(u, r), v]);
+              })
               .catch(() => {}),
           ),
         ),
@@ -70,15 +81,36 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // Supabase, Cloudflare, etc.: no se tocan
   if (url.pathname.endsWith("/sw.js")) return;
+  /* v11.119: archivo de una versión concreta (app.js?v=11.119…): si ya está guardado, se usa al momento */
+  if (url.searchParams.has("v") && VERSIONADOS.some((f) => url.pathname.endsWith("/" + f))) {
+    e.respondWith(
+      caches.match(req).then(
+        (m) =>
+          m ||
+          fetch(req)
+            .then((r) => {
+              if (r.ok) {
+                const copy = r.clone();
+                caches.open(CACHE).then((c) => c.put(req, copy));
+              }
+              return r;
+            })
+            .catch(() => caches.match(req, { ignoreSearch: true }).then((m2) => m2 || Promise.reject(new Error("sin red")))),
+      ),
+    );
+    return;
+  }
   const networkFirst =
-    req.mode === "navigate" || NETWORK_FIRST.test(url.pathname);
+    req.mode === "navigate" || (NETWORK_FIRST.test(url.pathname) && !LIBRERIA.test(url.pathname));
   if (networkFirst) {
-    /* Con poca cobertura (en el campo) no se espera más de 5 s a la red:
+    /* Se guarda sin «?…» (version.json?_=123…): antes cada comprobación dejaba otra copia en el móvil */
+    const clave = req.mode === "navigate" ? req : url.origin + url.pathname;
+    /* Con poca cobertura (en el campo) no se espera más de 4 s a la red:
        si hay copia guardada se abre con ella y la versión nueva llega la próxima vez. */
     const red = fetch(req, { cache: "no-store" }).then((r) => {
       if (r.ok) {
         const copy = r.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy));
+        caches.open(CACHE).then((c) => c.put(clave, copy));
       }
       return r;
     });
@@ -96,7 +128,7 @@ self.addEventListener("fetch", (e) => {
               ok(m);
             }
           });
-        }, 5000);
+        }, 4000);
         red
           .then((r) => {
             clearTimeout(t);

@@ -9014,3 +9014,19 @@ body.sgj-on {
 .ind-bot.g-po {
   border-color: #7c4fb0;
 }
+/* v11.119 · Modo ligero (iPad y móviles antiguos, o activado en «Mi cuenta»):
+   sin animaciones ni transiciones, que son lo que más cuesta mover a esos aparatos.
+   Las animaciones acaban al instante en su estado final (nada se queda escondido). */
+html.ligero *,
+html.ligero *::before,
+html.ligero *::after {
+  -webkit-animation-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  -webkit-animation-iteration-count: 1 !important;
+  animation-iteration-count: 1 !important;
+  -webkit-animation-delay: 0s !important;
+  animation-delay: 0s !important;
+  -webkit-transition: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
