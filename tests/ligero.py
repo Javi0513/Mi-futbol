@@ -73,7 +73,7 @@ with sync_playwright() as p:
     ctx,pg=pagina(b,ls={'mf_novedades_visto':VER});entra(pg)
     pg.click('#acct');pg.click('#info [data-info=ayuda]');pg.wait_for_timeout(300)
     check('la Guía de uso explica el modo ligero',all(w in pg.locator('#infoBody').text_content() for w in ('Modo ligero','iOS 15 o anterior','Abre más rápido')))
-    check('la novedad trae su tutorial',pg.evaluate("fetch('version.json').then(r=>r.json()).then(j=>j.novedades[0].tut==='ligero'&&j.novedades[0].v===j.version)"))
+    check('la novedad trae su tutorial',pg.evaluate("fetch('version.json').then(r=>r.json()).then(j=>j.novedades.some(n=>n.v==='11.119'&&n.tut==='ligero'))"))
     ctx.close()
     # 6) La app se guarda en el dispositivo: al volver a abrir no se descargan otra vez app.js ni styles.css
     ctx,pg=pagina(b,sw='allow');pg.goto('http://localhost:8873/index.html')

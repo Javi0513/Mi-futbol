@@ -59,6 +59,7 @@ with sync_playwright() as p:
     check('y las de la v11.45 (campo desde la federación)',all(tiene(body,x) for x in de('11.45')))
     check('y las de la v11.48 (si te llaman no se corta nada)',all(w in body for w in ('Si te llaman, no se corta nada','Cámara o sonido en pausa','No molestar')))
     check('y las de la v11.49 (mapa de calor después del partido)',all(w in body for w in ('Mapa de calor también después del partido','Dónde fue cada acción','2 partidos al mes')))
+    check('v11.120: aviso de que se buscarán patrocinadores (logos en el Directo)',all(w in body for w in ('buscamos patrocinadores','pantalla del Directo','plan gratuito sigue siendo gratis')))
     check('v11.119: app más ligera y modo ligero, con su tutorial',all(w in body for w in ('más ligera en iPad','Modo ligero','iOS 15 o anterior')) and pg.locator('#infoBody [data-ftut=ligero]').count()>=1)
     check('v11.116: seguir a un jugador en el vídeo, con su tutorial',all(w in body for w in ('Mapa de calor automático','Seguir a un jugador','▶ Seguirlo')) and pg.locator('#infoBody [data-ftut=seguir]').count()>=1)
     check('v11.114: resumen semanal por correo, con su tutorial',all(w in body for w in ('El resumen de tu semana, en tu correo','Cada lunes','darte de baja con un toque')) and pg.locator('#infoBody [data-ftut=resumen]').count()>=1)
