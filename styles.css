@@ -9030,3 +9030,46 @@ html.ligero *::after {
   transition: none !important;
   scroll-behavior: auto !important;
 }
+
+/* v11.120: logos de los patrocinadores en el Directo */
+.spon {
+  margin: 12px 0 4px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--s1);
+  text-align: center;
+}
+.spon-t {
+  margin: 0 0 8px;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.spon-l {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  margin: -5px;
+}
+.spon-l a,
+.spon-l span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 5px;
+  padding: 6px 10px;
+  height: 52px;
+  min-width: 90px;
+  max-width: 46%;
+  border-radius: 10px;
+  background: #fff;
+}
+.spon-l img {
+  display: block;
+  max-height: 40px;
+  max-width: 100%;
+  object-fit: contain;
+}

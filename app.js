@@ -12062,6 +12062,14 @@
       : `<p class="price">39,99 € <small>al año · IVA incluido · unos 3,33 € al mes · cancela cuando quieras</small></p>${c.proUrlMes ? '<p class="price-mes">o <b>4,99 € al mes</b>, sin permanencia (al año son 59,88 €: con el anual ahorras un 33 %)</p>' : ""}<details class="porque"><summary>¿Por qué cuesta esto?</summary><p>${POR_QUE_PRECIO.replace(/^¿Por qué 39,99 €\? /, "")}</p></details>`;
   const AYUDA = [
     {
+      t: "🤝 Patrocinadores de la app",
+      p: [
+        "Para seguir ampliando la app, Mi Fútbol JV32 busca <b>patrocinadores</b>: negocios que quieran apoyar el fútbol base. Sus logos salen en la <b>pantalla del Directo</b>, la tuya y la del <b>enlace que ven las familias</b>, en un recuadro pequeño debajo del marcador («Gracias a nuestros patrocinadores») que no tapa nada. Si tocan un logo se abre la web de ese negocio.",
+        "Para ti no cambia nada: la app sigue igual, el plan gratuito sigue siendo gratis y el Pro mantiene su precio. Mientras no haya patrocinadores, el recuadro no sale.",
+        "¿Tienes un negocio o conoces alguno que quiera aparecer? Escríbenos a <b>mifutboljv32@gmail.com</b> o llama al <b>670 495 859</b>.",
+      ],
+    },
+    {
       t: "🎯 Jugadores individuales (escuela de tecnificación)",
       p: [
         "Para <b>escuelas de tecnificación y entrenadores personales</b> que siguen a jugadores sueltos, cada uno de su club. Pulsa <b>«🎯 Individuales»</b> en la barra de equipos (en cualquier modalidad) y entras en la sección <b>«Jugadores individuales»</b>. Para volver, pulsa «‹ Mis equipos» o cualquier botón de abajo.",
@@ -15364,6 +15372,17 @@
         .join("")}</div>${seg && s ? `<small class="lv-sq-2">${txt}</small>` : ""}</div>`;
     return txt ? `<p class="lv-saque-t">⚽ ${txt}</p>` : "";
   }
+  /* v11.120: logos de los patrocinadores en la pantalla del Directo (entrenador y enlace de las familias).
+     Se ponen en config.js › sponsors: [{nombre, logo, url}]. El logo es un archivo subido junto a la app.
+     Sin patrocinadores no sale nada (ni un hueco vacío). */
+  function sponHtml() {
+    let L = ((window.APP_CONFIG || {}).sponsors || []).filter((s) => s && typeof s.logo === "string" && /^[\w.\-\/]+$/.test(s.logo) && !/\.\./.test(s.logo));
+    if (!L.length) return "";
+    return `<div class="spon" aria-label="Patrocinadores"><p class="spon-t">Gracias a nuestros patrocinadores</p><div class="spon-l">${L.map((s) => {
+      let img = `<img src="${esc(s.logo)}" alt="${esc(s.nombre || "Patrocinador")}">`;
+      return /^https:\/\/[^\s"'<>]+$/.test(s.url || "") ? `<a href="${esc(s.url)}" target="_blank" rel="noopener sponsored" title="${esc(s.nombre || "")}">${img}</a>` : `<span title="${esc(s.nombre || "")}">${img}</span>`;
+    }).join("")}</div></div>`;
+  }
   function liveBoard(x, now, own, edit) {
     let c = liveClock(x, now);
     return `<div class="lv-board"><div class="lv-team">${own ? `<input id="lvTeam" value="${esc(x.equipo)}" maxlength="60" aria-label="Nombre de tu equipo" title="Toca para cambiar el nombre de tu equipo">` : `<span>${esc(x.equipo)}</span>`}</div><div class="lv-score" role="img" aria-label="Marcador ${x.gf} a ${x.gc}"><b>${x.gf}</b><i>-</i><b>${x.gc}</b></div><div class="lv-team"><span>${esc(x.rival)}</span></div></div><div class="lv-clock${x.desde ? " run" : ""}"><span class="lv-st">${x.estado === "1T" || x.estado === "2T" ? "● " + LIVE_EST[x.estado] : x.estado === "pre" ? LIVE_EST.pre : ""}</span><b data-lvmin>${c[0]}</b><small data-lvss>${c[1]}</small></div>${lvSaqueHtml(x, edit)}${liveFalBoard(x)}`;
@@ -15634,7 +15653,7 @@
       capgk = ids.length
         ? `<div class="formgrid lv-cg"><label>Capitán<select id="lvCap">${so(al.capitan || "", "Sin capitán")}</select></label><label>Portero<select id="lvGk">${so(gk, "—")}</select></label></div>`
         : "";
-    return `<section class="panel live"><div class="bar"><div><div class="kicker">Directo</div><h2>${MN()}</h2><p class="muted">${jorTxt(m.alineacion) ? esc(jorTxt(m.alineacion)) + " · " : ""}${esc(fmtDate(m.fecha))}</p></div><button class="secondary small" data-live="close">${ic("back", 18)}Volver</button></div>${pendHtml()}${liveBoard(x, serverNow(), true, true)}${viendoHtml(x.id)}<div class="lv-ctl">${ctl}</div>${adj}<div class="lv-ctl">${B("cam", ic("live", 18) + "Cámara: grabar el partido", "secondary lv-cam")}</div>${x.anotador ? `<div class="lv-ctl">${B("tri", "📱 Dejar en el trípode: el anotador abre la cámara", "secondary lv-cam")}</div>` : ""}${vextHtml(x)}<div class="lv-goals">${B("gf", ic("plus", 18) + "Gol nuestro", "primary")}${B("gc", ic("plus", 18) + "Gol rival")}</div>${ids.length ? ventPanel(m, x) : ""}${ids.length ? `<div class="lv-ctl lv-more">${B("sub", "🔄 Cambio")}${B("ta", '<i class="tj a"></i>Amarilla')}${B("tr", '<i class="tj r"></i>Roja')}</div>` : ""}${pick}${capgk}${liveStats(m, x)}<h3 class="lv-h">Goles, cambios y tarjetas</h3>${liveEvents(x, true)}${anotHtml(x)}<div class="lv-share"><h3>Enlace para compartir</h3><p class="muted">Quien tenga el enlace verá los equipos, el marcador, el minuto, los goleadores, los cambios, las tarjetas y las faltas acumuladas, sin necesidad de cuenta. Las estadísticas de cada jugador solo las ves tú. Se actualiza solo.</p><input id="lvUrl" readonly value="${esc(liveUrl(x))}" aria-label="Enlace del directo"><div class="lv-ctl">${B("share", ic("share", 18) + "Compartir enlace", "primary")}${B("off", "Desactivar enlace", "danger")}</div></div></section>`;
+    return `<section class="panel live"><div class="bar"><div><div class="kicker">Directo</div><h2>${MN()}</h2><p class="muted">${jorTxt(m.alineacion) ? esc(jorTxt(m.alineacion)) + " · " : ""}${esc(fmtDate(m.fecha))}</p></div><button class="secondary small" data-live="close">${ic("back", 18)}Volver</button></div>${pendHtml()}${liveBoard(x, serverNow(), true, true)}${sponHtml()}${viendoHtml(x.id)}<div class="lv-ctl">${ctl}</div>${adj}<div class="lv-ctl">${B("cam", ic("live", 18) + "Cámara: grabar el partido", "secondary lv-cam")}</div>${x.anotador ? `<div class="lv-ctl">${B("tri", "📱 Dejar en el trípode: el anotador abre la cámara", "secondary lv-cam")}</div>` : ""}${vextHtml(x)}<div class="lv-goals">${B("gf", ic("plus", 18) + "Gol nuestro", "primary")}${B("gc", ic("plus", 18) + "Gol rival")}</div>${ids.length ? ventPanel(m, x) : ""}${ids.length ? `<div class="lv-ctl lv-more">${B("sub", "🔄 Cambio")}${B("ta", '<i class="tj a"></i>Amarilla')}${B("tr", '<i class="tj r"></i>Roja')}</div>` : ""}${pick}${capgk}${liveStats(m, x)}<h3 class="lv-h">Goles, cambios y tarjetas</h3>${liveEvents(x, true)}${anotHtml(x)}<div class="lv-share"><h3>Enlace para compartir</h3><p class="muted">Quien tenga el enlace verá los equipos, el marcador, el minuto, los goleadores, los cambios, las tarjetas y las faltas acumuladas, sin necesidad de cuenta. Las estadísticas de cada jugador solo las ves tú. Se actualiza solo.</p><input id="lvUrl" readonly value="${esc(liveUrl(x))}" aria-label="Enlace del directo"><div class="lv-ctl">${B("share", ic("share", 18) + "Compartir enlace", "primary")}${B("off", "Desactivar enlace", "danger")}</div></div></section>`;
   }
   /* Estadísticas en directo: eliges qué apuntar (robo, pérdida, tiro…) y tocas al jugador */
   function liveStats(m, x) {
@@ -20921,7 +20940,11 @@
   }
   /* El vídeo de la cámara externa va en su sitio fijo (#pubExt): no se vuelve a cargar cada 10 s */
   function pubPinta(arriba, abajo) {
-    if (!$("pubTop")) $("pubData").innerHTML = '<div id="pubTop"></div><div id="pubExt" class="pub-ext hidden"></div><div id="pubMore"></div><div id="pubPush"></div>';
+    if (!$("pubTop")) {
+      $("pubData").innerHTML = '<div id="pubTop"></div><div id="pubSpon"></div><div id="pubExt" class="pub-ext hidden"></div><div id="pubMore"></div><div id="pubPush"></div>';
+      /* v11.120: los logos van en su sitio fijo y se pintan una sola vez (no parpadean cada 10 s) */
+      $("pubSpon").innerHTML = sponHtml();
+    }
     $("pubTop").innerHTML = arriba;
     $("pubMore").innerHTML = abajo;
     pubExtPon(pubRow && pubRow.video_ext);
