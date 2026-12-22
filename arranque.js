@@ -135,3 +135,34 @@
     }, 1500);
   });
 })();
+/* v11.119 · Modo ligero (iPad y móviles antiguos).
+   Se decide aquí, antes de pintar nada, para que la app ya abra sin animaciones en esos aparatos.
+   mf_ligero: "1" = siempre, "0" = nunca, sin valor = automático:
+   iPhone/iPad con iOS 15 o anterior, o móviles y tablets Android con 2 GB de memoria o menos. */
+(function () {
+  function iosVer() {
+    var ua = navigator.userAgent || "";
+    var m = /(?:iPhone|iPad|iPod)[^)]* OS (\d+)_/.exec(ua);
+    if (m) return +m[1];
+    /* El iPad con iPadOS 13 o más se presenta como un Mac: se mira la versión de Safari */
+    if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) {
+      m = /Version\/(\d+)/.exec(ua);
+      if (m) return +m[1];
+    }
+    return 0;
+  }
+  function auto() {
+    var v = iosVer();
+    if (v && v <= 15) return true;
+    if (navigator.deviceMemory && navigator.deviceMemory <= 2) return true;
+    return false;
+  }
+  var pref = null;
+  try {
+    pref = localStorage.getItem("mf_ligero");
+  } catch (e) {}
+  var a = auto();
+  var on = pref === "1" ? true : pref === "0" ? false : a;
+  window.MF_LIGERO = { on: on, auto: a, pref: pref };
+  if (on) document.documentElement.className += " ligero";
+})();
