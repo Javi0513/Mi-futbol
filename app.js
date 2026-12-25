@@ -12512,6 +12512,8 @@
         "<b>Face ID / Touch ID</b>: en el iPhone la app no lo pide sola al abrirse; toca «Desbloquear» y mira al móvil.",
         "<b>⚡ Modo ligero</b> (iPad y móviles antiguos): quita las animaciones para que la app vaya más suelta. En iPhone y iPad con <b>iOS 15 o anterior</b> ya viene activado solo; en cualquier otro dispositivo lo activas o lo quitas en <b>«Mi cuenta › ⚡ Modo ligero»</b> (se guarda en ese dispositivo). Todo lo demás funciona igual.",
         "<b>Abre más rápido</b>: la app se guarda en el dispositivo y solo se descarga de nuevo cuando hay una versión nueva, así que abre al momento, también con poca cobertura.",
+        "<b>Sin zoom al escribir</b>: al tocar una casilla (la categoría, el enlace del directo…) la pantalla ya no se acerca sola. Si quieres ampliar algo, abre o cierra dos dedos sobre la pantalla.",
+        "<b>Móviles pequeños</b> (iPhone SE, mini…): en el Directo, al pulsar «Gol nuestro», «Cambio» o una tarjeta, la pantalla baja sola hasta «¿Quién ha marcado?» para que veas a tus jugadores, sin que los tape la barra de abajo.",
       ],
     },
     {
@@ -16785,6 +16787,18 @@
     render();
     note("Enlace desactivado.", true);
   }
+  /* Mueve la pantalla lo justo para que la ventana «¿Quién…?» del Directo se vea entera, sin quedar tapada por la barra de abajo ni por la cabecera */
+  function lvVerPick() {
+    let pk = document.querySelector("#view .lv-pick");
+    if (!pk) return;
+    let r = pk.getBoundingClientRect(),
+      dk = document.querySelector(".dock"),
+      hd = document.querySelector(".head"),
+      abajo = dk && getComputedStyle(dk).display !== "none" ? Math.min(window.innerHeight, dk.getBoundingClientRect().top) : window.innerHeight,
+      arriba = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0;
+    let dy = r.bottom - (abajo - 10);
+    if (dy > 0) window.scrollBy(0, Math.max(0, Math.min(dy, r.top - arriba - 10)));
+  }
   document.addEventListener("click", (e) => {
     let x = state.live && liveRows[state.live];
     if (!x) return;
@@ -16796,6 +16810,8 @@
       lst = e.target.closest("[data-lvst]"),
       lsp = e.target.closest("[data-lvsp]"),
       lso = e.target.closest("[data-lvso],[data-lvsi]");
+    /* v11.121: en móviles pequeños «¿Quién ha marcado?» (y el cambio o la tarjeta) se abría debajo de la barra de abajo */
+    if (b && ["gf", "sub", "ta", "tr", "subw", "subds"].includes(b.dataset.live)) [0, 350, 900].forEach((t) => setTimeout(lvVerPick, t));
     if (e.target.closest("[data-antir-pro]"))
       return proLimite(`En el plan gratuito, el anotador puede apuntar los <b>tiros a puerta y fuera de cada jugador</b> en <b>${LIM.at} partidos al mes</b>. Todo lo demás del anotador (goles, faltas, cambios, tarjetas y el reloj) sigue igual, y tú puedes apuntar los tiros en tu Directo siempre gratis.`);
     if (e.target.closest("[data-lvloc-pro]"))

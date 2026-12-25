@@ -6,7 +6,7 @@
      Antes se volvían a descargar enteros (~2 MB) cada vez que se abría la app.
    - Letras, iconos y librería: primero la copia guardada (no cambian).
    - Las llamadas a Supabase NO se tocan nunca. */
-const VERSION = "11.120";
+const VERSION = "11.121";
 const CACHE = "jv32-" + VERSION;
 const SHELL = [
   "./",
