@@ -91,6 +91,8 @@ with sync_playwright() as p:
     # 3) Aviso a todos: novedad y guía
     pg.click('#acct');pg.click('#info [data-acct=novedades]');pg.wait_for_timeout(400)
     t=pg.locator('#infoBody').inner_text()
+    if 'buscamos patrocinadores' not in t and pg.locator('#info [data-acct=novedades-todas]').count():  # ya no es la última versión: está en el historial
+        pg.click('#info [data-acct=novedades-todas]');pg.wait_for_timeout(400);t=pg.locator('#infoBody').inner_text()
     check('la novedad avisa de que se buscarán patrocinadores','buscamos patrocinadores' in t and 'plan gratuito sigue siendo gratis' in t,t[:200])
     b.close()
 srv.shutdown()
