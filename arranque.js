@@ -9,6 +9,15 @@
   var errs = [];
   var ua = navigator.userAgent || "";
   var android = /Android/i.test(ua);
+  /* v11.121: en iPhone y iPad, al tocar una casilla con letra de menos de 16 px (la categoría, el enlace del directo…)
+     Safari acercaba la pantalla y se quedaba así. Con maximum-scale=1 ya no lo hace, y se puede seguir
+     ampliando con dos dedos (iOS lo permite siempre). Solo en iOS: en Android quitaría el zoom con los dedos. */
+  try {
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+      var vp = document.querySelector('meta[name="viewport"]');
+      if (vp && !/maximum-scale/.test(vp.content)) vp.content += ",maximum-scale=1";
+    }
+  } catch (x) {}
   window.addEventListener(
     "error",
     function (e) {
