@@ -1073,7 +1073,7 @@
   }
   function matches() {
     let g = games();
-    return `<section class="panel"><div class="bar"><div><div class="kicker">Partidos</div><h2>${MN()}</h2><p class="muted">${plan === "pro" ? "" : games().length + " / " + MODES[state.mode].maxM + " partidos · "}Convocatoria, titulares, posiciones y goles.</p></div><div class="mbtns">${viendo ? "" : `<button class="secondary" data-cv="abrir">${ic("users")}Convocatoria</button>`}<button class="primary" data-action="add-match">${ic("plus")}Partido</button></div></div>${cvCard()}<div class="btools rs-tb">${g.length ? `<button type="button" class="secondary small" data-rs="tmp">${ic("share", 18)}Resumen de la temporada</button>` : ""}<button type="button" class="secondary small" data-lg="abrir">🏆 Clasificación de la liga</button></div>${
+    return `<section class="panel"><div class="bar"><div><div class="kicker">Partidos</div><h2>${MN()}</h2><p class="muted">${plan === "pro" ? "" : games().length + " / " + MODES[state.mode].maxM + " partidos · "}Convocatoria, titulares, posiciones y goles.</p></div><div class="mbtns">${viendo ? "" : `<button class="secondary" data-cv="abrir">${ic("users")}Convocatoria</button>`}<button class="primary" data-action="add-match">${ic("plus")}Partido</button></div></div>${cvCard()}<div class="btools rs-tb">${g.length ? `<button type="button" class="secondary small" data-rs="tmp">${ic("share", 18)}Resumen de la temporada</button>` : ""}<button type="button" class="secondary small" data-lg="abrir">🏆 Clasificación de la liga</button>${viendo ? "" : `<button type="button" class="secondary small" data-ipa="abrir">${ic("download", 18)}Importar partidos anteriores</button>`}</div>${
       g.length
         ? g
             .map((m) => {
@@ -1091,7 +1091,7 @@
             "calendar",
             "Todavía no hay partidos.",
             "Crea el primero y coloca a tus titulares en el campo.",
-          )
+          ) + (viendo ? "" : `<div class="stack ej-vacio"><button type="button" class="secondary" data-ipa="abrir">${ic("download", 18)}¿Ya habéis jugado partidos? Impórtalos desde Excel</button></div>`)
     }</section>`;
   }
   function resChip(a) {
@@ -3469,13 +3469,30 @@
     return out;
   }
   /* Primera hoja de un .xlsx → filas de celdas (texto o número) */
-  function leeXlsx(u8) {
+  function leeXlsx(u8, todas) {
     let z = unzip(u8),
       td = new TextDecoder(),
       xml = (k) => (z[k] ? new DOMParser().parseFromString(td.decode(z[k]()), "application/xml") : null),
       T = (d, n) => (d ? Array.from(d.getElementsByTagNameNS("*", n)) : []),
       ss = T(xml("xl/sharedStrings.xml"), "si").map((si) => T(si, "t").map((t) => t.textContent).join("")),
-      ruta = "";
+      ruta = "",
+      hojas = [];
+    try {
+      let wb = T(xml("xl/workbook.xml"), "sheet"),
+        rl = T(xml("xl/_rels/workbook.xml.rels"), "Relationship"),
+        rutaDe = (sh) => {
+          let rid = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"),
+            t = rl.find((r) => r.getAttribute("Id") === rid).getAttribute("Target");
+          return t.charAt(0) === "/" ? t.slice(1) : "xl/" + t.replace(/^\.\//, "");
+        };
+      if (todas)
+        wb.forEach((sh) => {
+          try {
+            let r = rutaDe(sh);
+            if (z[r]) hojas.push({ n: sh.getAttribute("name") || "", r });
+          } catch (e) {}
+        });
+    } catch (e) {}
     try {
       let sh = T(xml("xl/workbook.xml"), "sheet")[0],
         rid = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"),
@@ -3485,14 +3502,15 @@
     } catch (e) {}
     if (!z[ruta]) ruta = z["xl/worksheets/sheet1.xml"] ? "xl/worksheets/sheet1.xml" : Object.keys(z).filter((k) => /^xl\/worksheets\/[^/]+\.xml$/.test(k)).sort()[0];
     if (!ruta) throw Error("hoja");
-    let rows = [],
-      col = (ref) => {
+    let col = (ref) => {
         let m = /^([A-Z]+)/.exec(ref || ""),
           c = 0;
         if (!m) return -1;
         for (let i = 0; i < m[1].length; i++) c = c * 26 + m[1].charCodeAt(i) - 64;
         return c - 1;
       };
+    const filas = (ruta) => {
+    let rows = [];
     T(xml(ruta), "row").forEach((r, ri) => {
       let fila = [],
         y = parseInt(r.getAttribute("r")) - 1;
@@ -3510,6 +3528,9 @@
       rows[y >= 0 && y < 5000 ? y : ri] = fila;
     });
     return Array.from(rows, (r) => Array.from(r || [], (v) => (v == null ? "" : v)));
+    };
+    if (todas) return (hojas.length ? hojas : [{ n: "", r: ruta }]).map((h) => ({ n: h.n, rows: filas(h.r) }));
+    return filas(ruta);
   }
   /* Texto CSV (o celdas pegadas, separadas por tabulador) → filas */
   function leeCsv(txt) {
@@ -3621,7 +3642,7 @@
     return null;
   }
   /* Fecha (número de Excel, 15/03/2014, 15-3-14, 2014-03-15…) → "AAAA-MM-DD" */
-  function impFecha(v) {
+  function impFecha(v, fut) {
     if (v === "" || v == null) return "";
     let y, m, d, hoy = new Date();
     if (typeof v === "number" || /^\d{4,5}(\.\d+)?$/.test(String(v).trim())) {
@@ -3648,7 +3669,7 @@
     }
     let f = new Date(Date.UTC(y, m - 1, d));
     if (f.getUTCFullYear() !== y || f.getUTCMonth() !== m - 1 || f.getUTCDate() !== d) return null;
-    if (y < 1940 || f > hoy) return null;
+    if (y < 1940 || (!fut && f > hoy) || (fut && f - hoy > 400 * 864e5)) return null;
     return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   }
   /* Filas leídas → jugadores con su estado: ok, aviso, ya (ya está), err, cap (no cabe en el plan gratuito) */
@@ -3897,6 +3918,452 @@
   document.addEventListener("change", (e) => {
     if (e.target && e.target.matches && e.target.matches("[data-imp-file]"))
       impLeeArchivo(e.target.files && e.target.files[0]).catch((x) => note("No se pudo leer el archivo: " + (x.message || x)));
+  });
+  /* ===== Importar partidos anteriores (v11.123, idea de Javi) =====
+     Para quien empieza a usar la app con la temporada ya empezada: pasa los partidos que ya jugó
+     desde una hoja de cálculo (Excel, Google Sheets, Numbers, CSV) o pegando las celdas.
+     Hoja «Partidos» (una fila por partido): Fecha, Rival, Goles a favor, Goles en contra (o Resultado
+     «3-1»), Competición, Jornada, Goleadores («Hugo 2, Pablo») y Asistencias. Hoja opcional «Jugadores»
+     (una fila por jugador y partido): Fecha, Rival, Jugador, Titular, Minutos, Goles, Asistencias,
+     Amarillas, Rojas. Los jugadores se buscan en la plantilla por nombre, nombre de pila o dorsal.
+     Se guardan como partidos normales (alineacion.importado = 1) y suman en estadísticas, fichas,
+     informe y Excel. Importar es gratis; cuentan para el tope de partidos del plan gratuito
+     (MODES[].maxM, el mismo que comprueba el servidor). Sin SQL. */
+  const IPA_MAX = 300;
+  let ipaDatos = null;
+  const ipaSi = (v) => /^(si|s|x|1|true|verdadero|titular|t|yes|y)$/.test(impN(v));
+  const ipaNum = (v) => {
+    let t = String(v == null ? "" : v).trim().replace(",", ".");
+    if (t === "") return "";
+    let n = Number(t);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+  };
+  /* Columnas de la hoja de partidos */
+  function ipaColsP(h) {
+    let c = {};
+    h.forEach((v, i) => {
+      let t = impN(v);
+      if (!t) return;
+      let k = /^(fecha|dia|f partido|fecha del partido|date)\b/.test(t)
+        ? "fec"
+        : /rival|contrario|oponente|adversario|^equipo$|^contra\b/.test(t)
+          ? "riv"
+          : /goles a favor|^gf$|^a favor|goles nuestros|goles marcados|^marcados|^favor/.test(t)
+            ? "gf"
+            : /goles en contra|^gc$|^en contra|encajados|recibidos|^contra$/.test(t)
+              ? "gc"
+              : /^resultado|^marcador|^res\b/.test(t)
+                ? "res"
+                : /competicion|torneo|^tipo/.test(t)
+                  ? "comp"
+                  : /jornada|ronda|^j$/.test(t)
+                    ? "jor"
+                    : /goleador|marcaron|^goles de|quien marco/.test(t)
+                      ? "gol"
+                      : /asistencia|asistente|pase de gol|pases de gol/.test(t)
+                        ? "asi"
+                        : "";
+      if (k && c[k] === undefined) c[k] = i;
+    });
+    return c;
+  }
+  /* Columnas de la hoja de jugadores por partido */
+  function ipaColsJ(h) {
+    let c = {};
+    h.forEach((v, i) => {
+      let t = impN(v);
+      if (!t) return;
+      let k = /^(fecha|dia|date)\b/.test(t)
+        ? "fec"
+        : /rival|contrario|oponente|adversario/.test(t)
+          ? "riv"
+          : /^(jugador|jugadora|nombre|nombre y apellidos|name|deportista)\b/.test(t)
+            ? "nom"
+            : /dorsal|^n$|^no$|^num|^#$/.test(t)
+              ? "dor"
+              : /titular|inicial|^once\b|^xi$/.test(t)
+                ? "tit"
+                : /^min/.test(t)
+                  ? "min"
+                  : /^goles?$|^goles marcados|^gol\b/.test(t)
+                    ? "gol"
+                    : /asistencia|^asist|^asi$/.test(t)
+                      ? "asi"
+                      : /amarilla|^ta$/.test(t)
+                        ? "ama"
+                        : /roja|^tr$/.test(t)
+                          ? "roj"
+                          : "";
+      if (k && c[k] === undefined) c[k] = i;
+    });
+    return c;
+  }
+  const ipaEsJ = (c) => c.nom !== undefined && c.fec !== undefined && (c.min !== undefined || c.tit !== undefined || c.gol !== undefined);
+  /* Nombre escrito en la hoja → jugador de la plantilla (o null) */
+  function ipaJug(txt) {
+    let t = impN(txt).replace(/^#\s*/, "");
+    if (!t) return null;
+    let R = roster(),
+      x = R.find((p) => impN(p.nombre) === t);
+    if (x) return x;
+    if (/^\d{1,2}$/.test(t)) {
+      let d = R.filter((p) => dorsal(p) === String(+t));
+      return d.length === 1 ? d[0] : null;
+    }
+    let w = t.split(" "),
+      L = R.filter((p) => {
+        let q = impN(p.nombre).split(" ");
+        return w.every((a) => q.includes(a));
+      });
+    if (L.length === 1) return L[0];
+    L = R.filter((p) => impN(p.nombre).startsWith(t));
+    return L.length === 1 ? L[0] : null;
+  }
+  /* «Hugo 2, Pablo García, Luis (2), 7» → [{txt, n}] */
+  function ipaLista(v) {
+    return String(v == null ? "" : v)
+      .split(/[,;/\n]|\s+y\s+|\s+-\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => {
+        let m = /^(.*?)[\s(]*(?:x\s*)?(\d{1,2})\s*\)?\s*(?:goles?)?$/i.exec(s),
+          n = 1;
+        if (m && m[1].trim() && !/^#?\d+$/.test(s)) {
+          s = m[1].trim();
+          n = +m[2];
+        }
+        return { txt: s.replace(/[()]/g, "").trim(), n: Math.max(1, Math.min(20, n)) };
+      })
+      .filter((z) => z.txt);
+  }
+  const ipaComp = (v) => {
+    let t = impN(v);
+    if (!t) return "";
+    let x = JOR_T.find((z) => t.startsWith(z[0]));
+    return x ? x[0] : /amist/.test(t) ? "amistoso" : /liga|campeonato|federad/.test(t) ? "liga" : null;
+  };
+  /* Hojas leídas → partidos con su estado: ok, aviso, ya (ya está o repetido), err, cap */
+  function ipaAnaliza(hojas) {
+    let limpia = (rows) => (rows || []).filter((r) => r && r.some((v) => String(v).trim() !== "")),
+      HP = null,
+      HJ = null;
+    hojas.forEach((h) => {
+      let rows = limpia(h.rows);
+      if (!rows.length) return;
+      let cj = ipaColsJ(rows[0]),
+        cp = ipaColsP(rows[0]),
+        nj = impN(h.n);
+      if (/como rellenar|instruc|ayuda/.test(nj)) return;
+      if (!HJ && (ipaEsJ(cj) || (/jugador/.test(nj) && cj.nom !== undefined && cj.fec !== undefined))) HJ = { rows: rows.slice(1), c: cj };
+      else if (!HP && (cp.fec !== undefined || cp.riv !== undefined)) HP = { rows: rows.slice(1), c: cp, cab: true };
+      else if (!HP && !HJ) HP = { rows, c: { fec: 0, riv: 1, gf: 2, gc: 3, comp: 4, jor: 5, gol: 6, asi: 7 }, cab: false };
+    });
+    let mod = state.mode,
+      clave = (f, r) => f + "|" + impN(r),
+      ya = new Set(games().map((m) => clave(m.fecha, m.rival))),
+      libres = esPro() ? Infinity : Math.max(0, MODES[mod].maxM - games().length),
+      M = new Map(),
+      L = [],
+      noEsta = new Set(),
+      mas = false;
+    const nuevo = (fila, f, riv, hoja) => {
+      let o = { fila, hoja, fecha: f, rival: riv, res: null, jor: null, comp: "", av: [], P: new Map(), tar: [], deJ: false, gTxt: [], aTxt: [] };
+      L.push(o);
+      return o;
+    };
+    if (HP) {
+      if (HP.rows.length > IPA_MAX) mas = true;
+      HP.rows.slice(0, IPA_MAX).forEach((r, i) => {
+        let g = (k) => (HP.c[k] === undefined ? "" : r[HP.c[k]] == null ? "" : r[HP.c[k]]),
+          fv = g("fec"),
+          f = impFecha(fv, true),
+          riv = String(g("riv")).replace(/\s+/g, " ").trim().slice(0, 80),
+          o = nuevo(i + (HP.cab ? 2 : 1), f || "", riv, "p");
+        if (!f) o.err = fv === "" ? "Falta la fecha" : `Fecha «${String(fv).trim()}» no válida`;
+        else if (!riv) o.err = "Falta el rival";
+        let gf = ipaNum(g("gf")),
+          gc = ipaNum(g("gc")),
+          rs = /^\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*$/.exec(String(g("res")));
+        if (gf === "" && gc === "" && rs) {
+          gf = +rs[1];
+          gc = +rs[2];
+        }
+        if (gf === null || gc === null || gf > 99 || gc > 99) o.av.push("resultado no válido: sin resultado");
+        else if (gf !== "" || gc !== "") o.res = { gf: gf === "" ? 0 : gf, gc: gc === "" ? 0 : gc };
+        else if (String(g("res")).trim()) o.av.push(`resultado «${String(g("res")).trim()}» no válido`);
+        let cp = ipaComp(g("comp")),
+          jn = String(g("jor")).trim().slice(0, 20);
+        if (cp === null) o.av.push(`competición «${String(g("comp")).trim()}» no reconocida`);
+        if (cp || jn) o.jor = { t: cp || "", n: jn };
+        o.gTxt = ipaLista(g("gol"));
+        o.aTxt = ipaLista(g("asi"));
+        if (o.fecha && o.rival && !o.err) {
+          let k = clave(o.fecha, o.rival);
+          if (!M.has(k)) M.set(k, o);
+          else o.rep = true;
+        }
+      });
+    }
+    const part = (o, p) => {
+      if (!o.P.has(p.id)) o.P.set(p.id, { id: p.id, nombre: p.nombre, minutes: 0, goals: 0, starter: false, asi: 0 });
+      return o.P.get(p.id);
+    };
+    /* Jugadores por partido */
+    if (HJ) {
+      if (HJ.rows.length > IPA_MAX * 25) mas = true;
+      HJ.rows.slice(0, IPA_MAX * 25).forEach((r) => {
+        let g = (k) => (HJ.c[k] === undefined ? "" : r[HJ.c[k]] == null ? "" : r[HJ.c[k]]),
+          f = impFecha(g("fec"), true),
+          riv = String(g("riv")).replace(/\s+/g, " ").trim().slice(0, 80);
+        if (!f) return;
+        let o = riv ? M.get(clave(f, riv)) : null;
+        if (!o) {
+          let mismos = [...M.values()].filter((z) => z.fecha === f);
+          if (!riv && mismos.length === 1) o = mismos[0];
+          else if (riv) {
+            o = nuevo("", f, riv, "j");
+            M.set(clave(f, riv), o);
+          } else return;
+        }
+        let nom = String(g("nom")).trim(),
+          p = ipaJug(nom) || (String(g("dor")).trim() ? ipaJug(String(g("dor"))) : null);
+        if (!p) {
+          if (nom) noEsta.add(nom), o.av.push(`«${nom}» no está en tu plantilla`);
+          return;
+        }
+        o.deJ = true;
+        let e = part(o, p),
+          mi = ipaNum(g("min")),
+          go = ipaNum(g("gol")),
+          as = ipaNum(g("asi")),
+          am = ipaNum(g("ama")),
+          ro = ipaNum(g("roj"));
+        if (mi) e.minutes = Math.min(200, mi);
+        if (go) e.goals = Math.min(30, go);
+        if (as) e.asi = Math.min(30, as);
+        e.starter = ipaSi(g("tit"));
+        for (let k = 0; k < Math.min(2, am || 0); k++) o.tar.push({ id: rid(), m: 0, pid: p.id, c: "a" });
+        if (ro || (am || 0) >= 2) o.tar.push({ id: rid(), m: 0, pid: p.id, c: "r" });
+      });
+    }
+    /* Goleadores y asistencias escritos en la hoja de partidos (si no hay hoja de jugadores para ese partido) */
+    L.forEach((o) => {
+      if (o.deJ) return;
+      [
+        ["gTxt", "goals", "goleador"],
+        ["aTxt", "asi", "asistente"],
+      ].forEach(([lk, k, txt]) =>
+        o[lk].forEach((z) => {
+          let p = ipaJug(z.txt);
+          if (!p) {
+            noEsta.add(z.txt);
+            return o.av.push(`${txt} «${z.txt}» no está en tu plantilla`);
+          }
+          part(o, p)[k] += z.n;
+        }),
+      );
+    });
+    /* Estado de cada partido */
+    L.forEach((o) => {
+      let gj = [...o.P.values()].reduce((s, e) => s + e.goals, 0);
+      if (o.res && gj > o.res.gf) o.av.push(`los goles de los jugadores (${gj}) son más que los del resultado (${o.res.gf})`);
+      if (!o.res && !o.err) o.av.push("sin resultado");
+      if (o.err) (o.est = "err"), (o.msg = o.err);
+      else if (ya.has(clave(o.fecha, o.rival))) (o.est = "ya"), (o.msg = "Ya está en tus partidos");
+      else if (o.rep) (o.est = "ya"), (o.msg = "Repetido en el archivo");
+      else if (libres <= 0) (o.est = "cap"), (o.msg = "No cabe en el plan gratuito");
+      else {
+        libres--;
+        o.est = o.av.length ? "aviso" : "ok";
+        o.msg = o.av.length ? o.av.join(" · ") : "Listo";
+      }
+    });
+    L.sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""));
+    return { L, mas, noEsta: [...noEsta], hayJ: !!HJ, cab: !HP || HP.cab };
+  }
+  function ipaLibresTxt() {
+    if (esPro()) return "Con el plan Pro puedes importar <b>todos los partidos que quieras</b>.";
+    let m = MODES[state.mode].maxM,
+      q = Math.max(0, m - games().length);
+    return `Plan gratuito: hasta <b>${m} partidos</b> en ${esc(MN().toLowerCase())}; ${q === 1 ? "te queda <b>1</b>" : "te quedan <b>" + q + "</b>"}. Con el plan Pro, sin límite.`;
+  }
+  function ipaInicioHtml() {
+    return `<p>¿Empiezas a usar la app con la temporada ya empezada? Pasa los partidos que ya has jugado a <b>${esc(teamName())}</b> · ${esc(MN())} y sus goles, minutos y tarjetas se suman a las estadísticas, a la ficha de cada jugador y al informe de temporada.</p><ol class="imp-pasos"><li>Descarga la <b>plantilla de Excel</b>. En la hoja <b>«Partidos»</b>, una fila por partido: <b>Fecha</b>, <b>Rival</b>, goles a favor y en contra, competición, jornada, goleadores y asistencias.</li><li>Si quieres también los minutos, titulares y tarjetas de cada jugador, rellena la hoja <b>«Jugadores»</b> (opcional): una fila por jugador y partido.</li><li>Elige el archivo (.xlsx o .csv) o pega las celdas, revisa la <b>vista previa</b> y pulsa «Importar».</li></ol>${roster().length ? "" : `<p class="lim-q">Aún no tienes jugadores en la plantilla. Para que los goles y minutos cuenten a cada jugador, <button type="button" class="linkb" data-imp="abrir">importa antes tu plantilla</button>.</p>`}<div class="stack"><button type="button" class="secondary" data-ipa="plantilla">${ic("download", 18)}Descargar la plantilla de Excel</button><label class="primary imp-file">📂 Elegir archivo (Excel o CSV)<input type="file" data-ipa-file accept=".xlsx,.csv,.txt,.tsv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label></div><details class="imp-pega"><summary>¿Lo tienes copiado? Pégalo aquí</summary><textarea data-ipa-txt rows="5" placeholder="Copia las celdas de tus partidos en Excel o Google Sheets (con la fila de títulos) y pégalas aquí"></textarea><button type="button" class="secondary small" data-ipa="pegar">Ver vista previa</button></details><p class="hint">Vale cualquier hoja tuya: se reconocen las columnas por su título («Fecha», «Rival», «GF», «GC», «Resultado» 3-1, «Jornada», «Goleadores»…). En «Goleadores» escribe los nombres separados por comas y, si uno marcó varios, el número detrás: «Hugo 2, Pablo». Los jugadores se buscan en tu plantilla por su nombre, su nombre de pila o su dorsal. Si un partido ya está en la app (misma fecha y rival), no se repite.</p><p class="muted">${ipaLibresTxt()}</p>`;
+  }
+  function ipaVistaHtml() {
+    let { L, mas, noEsta, hayJ } = ipaDatos,
+      cu = (e) => L.filter((x) => x.est === e).length,
+      va = L.filter((x) => x.est === "ok" || x.est === "aviso"),
+      EST = { ok: "✅", aviso: "⚠️", ya: "↩︎", err: "❌", cap: "🔒" },
+      fch = (f) => (f ? f.slice(8, 10) + "/" + f.slice(5, 7) + "/" + f.slice(0, 4) : "");
+    if (!L.length) return `<p>No he encontrado partidos en el archivo. Comprueba que hay una columna «Fecha» y otra «Rival».</p><div class="stack"><button type="button" class="secondary" data-ipa="ini">Elegir otro archivo</button></div>`;
+    let res = [
+      [va.length, va.length === 1 ? "se importa" : "se importan", "ok"],
+      [cu("aviso"), "con avisos", "aviso"],
+      [cu("ya"), "ya están o repetidos", "ya"],
+      [cu("err"), "con errores", "err"],
+      [cu("cap"), "no caben en el plan gratuito", "cap"],
+    ]
+      .filter((x, i) => i === 0 || x[0])
+      .map((x) => `<span class="imp-chip imp-${x[2]}"><b>${x[0]}</b> ${x[1]}</span>`)
+      .join("");
+    return `<p class="muted">${hayJ ? "He leído los partidos y la hoja de jugadores." : "He leído los partidos."}${mas ? ` Solo se leen los ${IPA_MAX} primeros.` : ""}</p><div class="imp-res">${res}</div>${noEsta.length ? `<p class="lim-q">No están en tu plantilla: ${noEsta.slice(0, 12).map(esc).join(", ")}${noEsta.length > 12 ? "…" : ""}. Sus datos no se cuentan. Si son jugadores tuyos, añádelos antes a la plantilla (o escribe el nombre igual que en la app) y vuelve a elegir el archivo.</p>` : ""}<div class="imp-tabla" role="table" aria-label="Vista previa de los partidos"><div class="imp-f imp-h" role="row"><span>Fecha</span><span>Partido</span><span>Estado</span></div>${L.map((x) => {
+      let E = [...x.P.values()],
+        gl = E.filter((e) => e.goals).map((e) => e.nombre.split(" ")[0] + (e.goals > 1 ? " " + e.goals : "")),
+        det = [x.jor ? jorTxt({ jornada: x.jor }) : "", E.length && x.deJ ? E.length + " jugadores" : "", gl.length ? "⚽ " + gl.join(", ") : "", x.tar.length ? x.tar.length + (x.tar.length === 1 ? " tarjeta" : " tarjetas") : ""].filter(Boolean);
+      return `<div class="imp-f imp-${x.est}" role="row" data-ipa-est="${x.est}"><span class="imp-n">${esc(fch(x.fecha) || (x.fila ? "fila " + x.fila : ""))}</span><span><b>${x.res ? `<span class="dor">${x.res.gf}-${x.res.gc}</span>` : ""}${esc(x.rival || "(sin rival)")}</b><small>${det.map(esc).join(" · ")}</small></span><span class="imp-m">${EST[x.est]} ${esc(x.msg)}</span></div>`;
+    }).join("")}</div>${cu("cap") ? `<p class="lim-q">En el plan gratuito caben ${MODES[state.mode].maxM} partidos en ${esc(MN().toLowerCase())}: ${cu("cap") === 1 ? "1 partido se queda" : cu("cap") + " partidos se quedan"} fuera. Con el <b>plan Pro</b> importas la temporada entera.</p>${precioProHtml()}` : ""}<div class="stack">${va.length ? `<button type="button" class="primary" data-ipa="ok">Importar ${va.length} ${va.length === 1 ? "partido" : "partidos"}</button>` : ""}${cu("cap") ? proBtn() + codBtn() : ""}<button type="button" class="secondary" data-ipa="ini">Elegir otro archivo</button></div>`;
+  }
+  function ipaAbre() {
+    if (viendo) return;
+    ipaDatos = null;
+    ciOpen("Importar partidos anteriores", ipaInicioHtml());
+    $("infoBody").scrollTop = 0;
+  }
+  function ipaMuestra(hojas) {
+    ipaDatos = ipaAnaliza(hojas);
+    ciOpen("Vista previa", ipaVistaHtml());
+    $("infoBody").scrollTop = 0;
+  }
+  async function ipaLeeArchivo(file) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return note("El archivo es demasiado grande (más de 5 MB).");
+    let u8 = new Uint8Array(await file.arrayBuffer()),
+      nm = (file.name || "").toLowerCase();
+    if (u8[0] === 0xd0 && u8[1] === 0xcf) return note("Es un Excel antiguo (.xls). Ábrelo y guárdalo como .xlsx o como CSV, y vuelve a elegirlo.");
+    if (/\.numbers$/.test(nm)) return note("Es un archivo de Numbers. En Numbers: Compartir › Exportar › Excel (o CSV), y elige ese archivo.");
+    let hojas;
+    if (u8[0] === 0x50 && u8[1] === 0x4b) {
+      try {
+        hojas = leeXlsx(u8, true);
+      } catch (e) {
+        return note("No he podido leer ese Excel. Prueba a guardarlo otra vez como .xlsx o como CSV.");
+      }
+    } else {
+      let txt;
+      try {
+        txt = new TextDecoder("utf-8", { fatal: true }).decode(u8);
+      } catch (e) {
+        txt = new TextDecoder("windows-1252").decode(u8);
+      }
+      if (/[\x00-\x08]/.test(txt.slice(0, 2000))) return note("Ese archivo no es un Excel (.xlsx) ni un CSV.");
+      hojas = [{ n: "", rows: leeCsv(txt) }];
+    }
+    ipaMuestra(hojas);
+  }
+  function ipaPlantilla() {
+    let hojas = [
+      {
+        n: "Partidos",
+        nf: true,
+        w: [14, 26, 10, 10, 14, 10, 34, 30],
+        rows: [["Fecha", "Rival", "Goles a favor", "Goles en contra", "Competición", "Jornada", "Goleadores", "Asistencias"]],
+      },
+      { n: "Jugadores", nf: true, w: [14, 26, 28, 9, 9, 8, 12, 11, 8], rows: [["Fecha", "Rival", "Jugador", "Titular", "Minutos", "Goles", "Asistencias", "Amarillas", "Rojas"]] },
+      {
+        n: "Cómo rellenarla",
+        nf: true,
+        w: [24, 100],
+        rows: [
+          ["Hoja / columna", "Qué poner"],
+          ["PARTIDOS", "Una fila por partido ya jugado, empezando en la fila 2."],
+          ["Fecha", "Obligatoria. Por ejemplo 14/09/2026."],
+          ["Rival", "Obligatorio. Nombre del equipo contrario."],
+          ["Goles a favor / en contra", "El resultado: goles de tu equipo y del rival. También vale una columna «Resultado» con 3-1."],
+          ["Competición", "Opcional: Liga, Copa, Torneo o Amistoso."],
+          ["Jornada", "Opcional: número de jornada o ronda (por ejemplo 3 u Octavos)."],
+          ["Goleadores", "Opcional: nombres separados por comas y, si uno marcó varios, el número detrás. Ejemplo: Hugo 2, Pablo García."],
+          ["Asistencias", "Opcional: igual que los goleadores."],
+          ["JUGADORES (opcional)", "Si quieres los minutos, titulares y tarjetas de cada uno: una fila por jugador y partido. Si la rellenas, manda sobre las columnas Goleadores y Asistencias de ese partido."],
+          ["Fecha y Rival", "Las mismas que en la hoja Partidos, para saber de qué partido es."],
+          ["Jugador", "Nombre como está en tu plantilla de la app (vale el nombre de pila si no hay otro igual, o el dorsal)."],
+          ["Titular", "Sí o No."],
+          ["Minutos, Goles, Asistencias, Amarillas, Rojas", "Números. Vacío = 0."],
+          ["Después", "Guarda el archivo y en la app: Partidos › Importar partidos anteriores › Elegir archivo."],
+        ],
+      },
+    ];
+    return bajaArchivo(xlsxBlob(hojas), `partidos-anteriores-${MFN(state.mode)}.xlsx`, "Plantilla de partidos");
+  }
+  async function ipaGuarda() {
+    if (!ipaDatos || viendo) return;
+    let va = ipaDatos.L.filter((x) => x.est === "ok" || x.est === "aviso");
+    if (!esPro()) va = va.slice(0, Math.max(0, MODES[state.mode].maxM - games().length));
+    if (!va.length) return showInfo("pro");
+    let uid = (await db.auth.getUser()).data.user.id,
+      eq = curTeam(),
+      filas = va.map((x) => {
+        let al = { importado: 1 };
+        if (x.res) al.resultado = x.res;
+        if (x.jor) al.jornada = x.jor;
+        if (x.tar.length) al.tarjetas = x.tar;
+        let r = {
+          id: crypto.randomUUID(),
+          owner_id: uid,
+          modalidad: state.mode,
+          fecha: x.fecha,
+          rival: x.rival,
+          participaciones: JSON.stringify(
+            [...x.P.values()].map((e) => {
+              let o = { id: e.id, nombre: e.nombre, minutes: e.minutes, goals: e.goals, starter: e.starter };
+              if (e.asi) o.st = { asi: e.asi };
+              return o;
+            }),
+          ),
+          alineacion: JSON.stringify(al),
+        };
+        if (eq) r.equipo_id = eq;
+        return r;
+      }),
+      hechos = 0,
+      b = $("infoBody").querySelector('[data-ipa="ok"]');
+    if (b) {
+      b.disabled = true;
+      b.textContent = "Importando…";
+    }
+    try {
+      for (let i = 0; i < filas.length; i += 25) {
+        let lote = filas.slice(i, i + 25),
+          { error } = await db.from("futbol_personal_partidos").insert(lote);
+        if (error) throw error;
+        hechos += lote.length;
+      }
+    } catch (x) {
+      if (hechos) await load();
+      if (/LIMITE_PLAN/.test((x && x.message) || "")) {
+        $("info").classList.add("hidden");
+        note(hechos ? `Se han importado ${hechos} partidos; el resto no cabe en el plan gratuito.` : "No caben más partidos en el plan gratuito.");
+        return showInfo("pro");
+      }
+      if (b) {
+        b.disabled = false;
+        b.textContent = "Importar otra vez";
+      }
+      return note((hechos ? `Se han importado ${hechos} partidos, pero el resto falló: ` : "No se pudo importar: ") + ((x && x.message) || x));
+    }
+    ipaDatos = null;
+    $("info").classList.add("hidden");
+    state.tab = "partidos";
+    await load();
+    note(`${hechos === 1 ? "1 partido importado" : hechos + " partidos importados"} a ${MN()}. Ya cuentan en las estadísticas.`, true);
+    limTras("m");
+  }
+  document.addEventListener("click", (e) => {
+    let a = e.target.closest && e.target.closest("[data-ipa]");
+    if (!a) return;
+    let k = a.dataset.ipa;
+    if (k === "abrir" || k === "ini") return ipaAbre();
+    if (k === "plantilla") return ipaPlantilla().catch((x) => note("No se pudo crear la plantilla: " + (x.message || x)));
+    if (k === "pegar") {
+      let t = $("infoBody").querySelector("[data-ipa-txt]");
+      if (!t || !t.value.trim()) return note("Pega primero las celdas copiadas.");
+      return ipaMuestra([{ n: "", rows: leeCsv(t.value) }]);
+    }
+    if (k === "ok") return ipaGuarda();
+  });
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.matches && e.target.matches("[data-ipa-file]"))
+      ipaLeeArchivo(e.target.files && e.target.files[0]).catch((x) => note("No se pudo leer el archivo: " + (x.message || x)));
   });
   /* Edad a partir de "AAAA-MM-DD" */
   function edadDe(f) {
@@ -10857,9 +11324,10 @@
         };
       else delete d.alineacion.resultado;
     }
-    if (d.players.length < modeCount())
+    /* Los partidos importados de antes de usar la app pueden no tener la convocatoria completa */
+    if (!d.alineacion.importado && d.players.length < modeCount())
       return note(`Necesitas al menos ${modeCount()} convocados.`);
-    if (d.players.filter((x) => x.starter).length !== modeCount())
+    if (!d.alineacion.importado && d.players.filter((x) => x.starter).length !== modeCount())
       return note(`Selecciona exactamente ${modeCount()} titulares.`);
     {
       let al = d.alineacion,
@@ -12252,6 +12720,8 @@
       t: "Partidos y alineaciones",
       p: [
         "Pulsa «+ Partido»: pon la fecha y el rival, marca convocados y titulares y elige la formación.",
+        "<b>Importar partidos anteriores</b> (si empiezas a usar la app con la temporada ya empezada): en «Partidos», pulsa «Importar partidos anteriores». Descarga la plantilla de Excel y en la hoja <b>«Partidos»</b> pon una fila por partido: <b>Fecha</b> y <b>Rival</b> (obligatorios), goles a favor y en contra (o una columna «Resultado» con 3-1), competición, jornada, <b>goleadores</b> y asistencias («Hugo 2, Pablo»: si uno marcó varios, el número detrás). Si quieres también los <b>minutos, titulares y tarjetas</b> de cada jugador, rellena la hoja <b>«Jugadores»</b>: una fila por jugador y partido. Elige el archivo (.xlsx o .csv) o pega las celdas copiadas.",
+        "Los jugadores se buscan en tu plantilla por su nombre, su nombre de pila (si no hay otro igual) o su dorsal: <b>importa antes tu plantilla</b>. En la <b>vista previa</b> ves cada partido: ✅ listo, ⚠️ con aviso (sin resultado, un jugador que no está en la plantilla…), ↩︎ ya estaba en la app (misma fecha y rival, no se repite), ❌ falta la fecha o el rival y 🔒 no cabe en el plan gratuito. Los partidos importados suman en las estadísticas, la ficha de cada jugador, el informe de temporada y el Excel, y se pueden editar como cualquier otro (aunque no tengan a todos los titulares). Importar es gratis; en el plan gratuito cuentan para el tope de 5 partidos; con Pro, la temporada entera.",
         "<b>Jornada</b>: debajo del rival elige la <b>competición</b> (Liga, Copa, Torneo o Amistoso) y escribe la <b>jornada o la ronda</b> (por ejemplo «7» u «Octavos»). Es opcional. En un partido nuevo te propone sola la siguiente jornada de liga. La jornada sale en la lista de partidos, en el resumen, en la convocatoria, en el Directo, en el enlace de la familia, en la imagen de la alineación y en el Excel, y puedes buscar «jornada 7» con la lupa.",
         "Arrastra a cada jugador a su sitio en el campo.",
         "<b>Color de las fichas</b>: toca a un jugador del campo y, debajo, elige su color con las muestras o moviendo la barra de color (y la de claro u oscuro). «Poner este color a todo el equipo» pinta a todos igual y «Color normal» lo deja en verde (o en amarillo si es el portero); el portero no coge el color del equipo. El color sale también en la imagen para WhatsApp.",
@@ -12462,8 +12932,8 @@
       t: "Plan gratuito y plan Pro",
       p: [
         "El plan gratuito tiene un límite de jugadores, partidos y entrenamientos en cada modalidad y un equipo por modalidad. En «Mi cuenta» ves cuánto llevas. Jugadores: <b>10 en fútbol 7</b>, <b>10 en fútbol sala</b> y <b>16 en fútbol 11</b>. Si ya tenías más antes de este cambio, no se borra ninguno: los sigues viendo y usando, pero para añadir otro necesitas el plan Pro.",
-        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>4 avisos al móvil</b> al mes a tus jugadores y familias, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, <b>1 informe de temporada en PDF al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad, y de la <b>biblioteca de ejercicios con balón</b> los marcados TOP y la sesión ya hecha de iniciación. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
-        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos, entrenos, entrenos en directo con vídeo, avisos al móvil a jugadores y familias (también el recordatorio de la tarde antes) y para ti, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, informes de temporada en PDF, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad, y la biblioteca entera de 63 ejercicios con balón con todas las sesiones ya hechas.",
+        "<b>Plan gratuito</b>, en cada modalidad: 1 equipo, 5 partidos, 5 entrenamientos y hasta 10 jugadores (16 en fútbol 11), que puedes <b>importar desde Excel</b> (gratis), igual que los <b>partidos anteriores</b> a usar la app (cuentan en los 5). Además: tu cuenta en <b>3 dispositivos</b>, <b>3 convocatorias</b> y <b>3 envíos de entreno</b> al mes, <b>4 avisos al móvil</b> al mes a tus jugadores y familias, <b>2 entrenos en directo</b> al mes, el vídeo de una <b>cámara externa</b> (YouTube, Veo…) en el enlace del directo en <b>2 partidos o entrenos al mes</b>, <b>«🎯 Seguir la jugada»</b> (la cámara que se acerca sola a la jugada) en <b>2 partidos o entrenos al mes</b>, la <b>lente 0,5x</b> de la cámara (todo el campo con el móvil fijo) en <b>3 partidos o entrenos al mes</b> (la 1x siempre gratis), enlaces del directo preparados antes del partido en <b>3 partidos al mes</b>, <b>2 vídeos de jugadas</b>, jugadas de la pizarra de <b>3 pasos</b>, <b>3 ejercicios</b> por entreno, <b>5</b> en «Mis ejercicios», <b>3</b> circuitos guardados, <b>3</b> jugadas guardadas en «Mis jugadas», enviar por WhatsApp <b>3 jugadas de la pizarra al mes</b> (guardarlas en el móvil es gratis siempre), <b>3 enlaces de jugadas al mes</b> para otros entrenadores, en el enlace del equipo el próximo partido, <b>2</b> entrenos, <b>2</b> vídeos y el esfuerzo de la <b>última sesión</b>, el <b>anotador del directo en 3 partidos al mes</b> (con los tiros de cada jugador en <b>2</b>), el <b>control de ventanas de cambios en 3 partidos al mes</b> (los cambios de varios a la vez son gratis), <b>3 resúmenes de partido compartidos al mes</b> y <b>3 resúmenes de jugador</b> (verlos es gratis siempre), la ficha del jugador con sus <b>3 últimos partidos</b>, el <b>mapa de calor y el campograma de tiro en 2 partidos al mes</b>, <b>3 campos</b> en «Mis campos» (buscar el campo en el mapa y «Cómo llegar» es gratis siempre), pegar la <b>clasificación de la liga</b> o sus resultados <b>4 días al mes</b> (verla y apuntar a mano es gratis), <b>2 exportaciones a Excel al mes</b>, <b>1 informe de temporada en PDF al mes</b>, el enlace del preparador físico con la <b>semana actual</b>, las 10 estrategias TOP de fútbol sala, las 5 jugadas de ABP TOP en fútbol 7 y 11, las fases del juego de la semana actual, los <b>porteros y los goles por minutos</b> de tus <b>últimos 5 partidos</b>, los ejercicios de <b>prevención y arrancada</b> TOP (9) con la plantilla de prevención de tu modalidad, y de la <b>biblioteca de ejercicios con balón</b> los marcados TOP y la sesión ya hecha de iniciación. El contexto de la carga (edad, días, horario y periodo) es gratis para todos.",
+        "<b>Plan Pro</b>: todo <b>ilimitado</b> (dispositivos, equipos, jugadores (también al importar la plantilla desde Excel), partidos (también al importar los partidos anteriores), entrenos, entrenos en directo con vídeo, avisos al móvil a jugadores y familias (también el recordatorio de la tarde antes) y para ti, cámara externa en el enlace del directo, seguir la jugada con la cámara, lente 0,5x de la cámara, convocatorias, envíos, resúmenes de partido y de cada jugador compartidos, exportaciones a Excel, informes de temporada en PDF, ficha del jugador con todos sus partidos, mapa de calor y campograma de tiro, campos guardados en «Mis campos», vídeos, ejercicios por entreno, «Mis ejercicios», pasos de cada jugada, circuitos, jugadas guardadas, enlaces de jugadas para otros entrenadores, anotador del directo (también los tiros de cada jugador), enlaces del directo preparados antes del partido, y todo lo del enlace del equipo), <b>pizarra limpia</b>, gráfico de carga física (también en el enlace del preparador físico, 6 semanas), emitir vídeo en el Directo, las 34 estrategias de fútbol sala, las 14 jugadas de ABP de fútbol 7 y 11, las fases del juego de las 6 últimas semanas, porteros y goles por minutos de toda la temporada, los 30 ejercicios de prevención y arrancada con todas las plantillas de cada modalidad, y la biblioteca entera de 63 ejercicios con balón con todas las sesiones ya hechas.",
         "<b>Aviso antes de que termine el Pro</b>: si estás en la prueba gratis, has cancelado tu suscripción o el pack de tu club está cancelado, <b>2 días antes</b> te sale un aviso arriba en la app con el día en que termina. Pulsa «Entendido» para quitarlo (vuelve a salir al día siguiente). Al terminar pasas al plan gratuito sin perder nada de lo guardado. Si tu suscripción se renueva sola, no sale ningún aviso porque no termina. Si estás en la prueba gratis, en el aviso tienes el botón «Seguir con Pro», que te lleva directamente al pago, y también te llega un <b>email</b> con el enlace para pagar.",
         "<b>Cuando llegas al tope gratis</b>: al guardar el último jugador, partido o entreno que entra en el plan gratuito (o al usar el último envío del mes de una función con tope), te sale un aviso abajo, una sola vez, junto al «Guardado», con lo que has usado, por ejemplo «Has usado <b>5/5 partidos</b>», y el botón «Ver Pro». Se va solo a los 8 segundos (o con la ✕), así no te tapa ningún botón. Si intentas pasar del tope, la ventana del plan Pro te enseña la misma cuenta con una barra y cómo pasar a Pro. Mientras no lo hayas usado, ahí mismo tienes también el código <b>JV32PLAY</b> (7 días de Pro gratis, sin tarjeta, caduca el <b>31 de diciembre de 2026</b>) con el botón «Probar Pro gratis 7 días», que lo canjea sin tener que escribirlo.",
         "<b>Código promocional</b>: si te han pasado un código, ve a «Mi cuenta › Tengo un código promocional», escríbelo y pulsa «Canjear el código». Tendrás el plan Pro gratis los días que dé el código (por ejemplo, <b>JV32PLAY</b> da 7 días), <b>sin tarjeta</b>. En «Mi cuenta» verás «Pro · modo prueba» y hasta qué día te dura; 2 días antes te sale el aviso y al acabar vuelves solo al plan gratuito sin perder nada. Cada código se puede usar una vez por cuenta y solo si estás en el plan gratuito.",
@@ -13038,6 +13508,42 @@
         {
           t: "¡Listo!",
           p: "Importar es gratis. Plan gratuito: hasta 10 jugadores en fútbol 7 y sala y 16 en fútbol 11. Con Pro, todos los que quieras. La fecha de nacimiento sale en la ficha de cada jugador con su edad.",
+        },
+      ],
+    },
+    ipa: {
+      t: "Importar partidos anteriores",
+      v: "11.123",
+      p: "Pasa a la app los partidos que jugaste antes de usarla, con sus goles, minutos y tarjetas, desde un Excel.",
+      si: () => !viendo,
+      pasos: [
+        {
+          t: "Importar partidos anteriores",
+          p: "Te enseño a pasar a la app los partidos que ya jugaste esta temporada. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "partidos";
+            render();
+          },
+        },
+        {
+          el: '#view [data-ipa="abrir"]',
+          t: "1. «Importar partidos anteriores»",
+          p: "Está en «Partidos», arriba de la lista. Se importan al equipo y la modalidad en los que estás. Mejor si antes tienes tu plantilla en la app.",
+        },
+        {
+          t: "2. Descarga la plantilla",
+          p: "En la hoja «Partidos», una fila por partido: Fecha, Rival, goles a favor y en contra, competición, jornada, goleadores («Hugo 2, Pablo») y asistencias. Si quieres los minutos, titulares y tarjetas de cada uno, rellena también la hoja «Jugadores». Vale tu propio Excel: se reconocen las columnas por su título.",
+        },
+        {
+          t: "3. Vista previa",
+          p: "Antes de guardar ves cada partido: ✅ listo, ⚠️ con aviso (sin resultado o un jugador que no está en tu plantilla), ↩︎ ya estaba en la app y 🔒 no cabe en el plan gratuito. Pulsa «Importar» y listo.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Los partidos importados suman en estadísticas, fichas, informe de temporada y Excel. Importar es gratis; en el plan gratuito cuentan para el tope de 5 partidos. Con Pro, la temporada entera.",
         },
       ],
     },
@@ -14406,7 +14912,7 @@
   }
   /* Mientras se mira a otro entrenador, los botones que cambian datos no hacen nada */
   const VER_BLOQUEA =
-    '[data-action="add-player"],[data-action="edit-player"],[data-action="delete-player"],[data-action="add-match"],[data-action="delete-match"],[data-action="live"],[data-action="save"],[data-teamact],[data-tr="new"],[data-tr="del"],[data-tr="mark"],[data-tr="all"],[data-acct="export"],[data-imp]';
+    '[data-action="add-player"],[data-action="edit-player"],[data-action="delete-player"],[data-action="add-match"],[data-action="delete-match"],[data-action="live"],[data-action="save"],[data-teamact],[data-tr="new"],[data-tr="del"],[data-tr="mark"],[data-tr="all"],[data-acct="export"],[data-imp],[data-ipa]';
   document.addEventListener(
     "click",
     (e) => {
