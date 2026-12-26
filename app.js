@@ -12317,7 +12317,7 @@
         "<b>Cuántos te siguen</b>: en el Directo, debajo del marcador (y en la cámara), ves cuántas personas tienen abierto ahora el enlace del directo, por ejemplo «👁 12 personas están viendo el directo ahora». Cuenta a todos los que lo miran, con vídeo o solo el marcador, y se actualiza cada 15 segundos. Quien sigue el partido desde el enlace también ve cuántos son. Gratis para todos.",
         "<b>La familia en el enlace del directo</b>: mientras ven el vídeo, su pantalla tampoco se apaga. Si giran el móvil, el vídeo se pone en grande en toda la pantalla, con el marcador dentro. Si se les corta la conexión, el vídeo vuelve solo.",
         "<b>Si te llaman mientras grabas o emites</b>: no se corta nada. La grabación y el vídeo en directo siguen; mientras dura la llamada la cámara o el sonido pueden quedarse en pausa y sale el aviso «Cámara o sonido en pausa», y la familia ve «Pausa» con el marcador al día. Tu conversación no se graba ni se oye en el directo. Al colgar, la cámara y el sonido vuelven solos (no cierres la cámara). Si contestas y sales de la app, vuelve a ella al colgar. <b>Si sales de la app grabando</b> (por ejemplo a WhatsApp a mandar el enlace): el móvil para la cámara mientras estás fuera, así que la grabación se pausa sola esos segundos y sigue sola al volver; el vídeo guardado no tiene cortes ni el cartel «Pausa» (la familia del directo sí ve «Pausa» ese rato). Mientras, en la cámara pone «⏸ Sin imagen: sigue sola». <b>Avisos del móvil</b> (por ejemplo el de batería baja al 20 % en iPhone, o una alarma): cortan un momento el micrófono, pero la grabación sigue; ese momento queda en silencio y el sonido vuelve solo en el mismo vídeo. Para un partido entero, conecta el móvil a una batería externa. Para que no te interrumpan, pon el móvil en modo «No molestar» o en modo avión con wifi durante el partido (en modo avión solo puedes emitir con wifi).",
-        "<b>🎥 Mis vídeos: el vídeo se guarda solo</b>: mientras grabas (con «● Grabar» o al emitir el directo, en el partido o en el entreno), el vídeo se va guardando en tu móvil, sin subirlo a internet. Al pulsar <b>«Parar»</b>, al cortar el directo o si el anotador para la grabación, <b>ya está guardado</b> en <b>«Mis vídeos»</b>, sin tocar nada: lo ves en <b>Inicio › Mis vídeos</b> o en <b>Mi cuenta › 🎥 Mis vídeos</b>. Si la app se cierra grabando (se apaga la pantalla, una llamada, se queda sin batería), lo grabado hasta ese momento también se queda ahí y al volver a abrir la app te sale «🎥 Tu vídeo está a salvo». <b>En Android</b>, además, se baja solo a <b>Descargas</b> y lo ves en la galería (lo quitas en «Mis vídeos» si no lo quieres). <b>En iPhone y iPad</b> el sistema no deja que ninguna app meta un vídeo en Fotos sin que tú lo pulses: desde «Mis vídeos» pulsa «Guardar en Fotos» y elige «Guardar vídeo» cuando quieras. En «Mis vídeos» también puedes verlo (▶ Ver), compartirlo y borrarlo; ocupan espacio en el móvil, así que borra los que ya tengas en la galería. Plan gratuito: «Mis vídeos» guarda <b>3 vídeos</b> (los de más se quedan 7 días); con Pro, sin límite.",
+        "<b>🎥 Mis vídeos: el vídeo se guarda solo</b>: mientras grabas (con «● Grabar» o al emitir el directo, en el partido o en el entreno), el vídeo se va guardando en tu móvil, sin subirlo a internet. Al pulsar <b>«Parar»</b>, al cortar el directo o si el anotador para la grabación, <b>ya está guardado</b> en <b>«Mis vídeos»</b>, sin tocar nada: lo ves en <b>Inicio › Mis vídeos</b> o en <b>Mi cuenta › 🎥 Mis vídeos</b>. Si la app se cierra grabando (se apaga la pantalla, una llamada, se queda sin batería), lo grabado hasta ese momento también se queda ahí y al volver a abrir la app te sale «🎥 Tu vídeo está a salvo» (o lo ves ya en «Mis vídeos»). Funciona en todos los iPhone y iPad, también en los que Safari no deja guardar el vídeo de la forma normal. <b>¿No encuentras el vídeo?</b> Míralo en <b>Inicio › 🎥 Mis vídeos</b> del mismo móvil con el que grabaste: en iPhone no está en Fotos hasta que pulsas «Guardar en Fotos». <b>En Android</b>, además, se baja solo a <b>Descargas</b> y lo ves en la galería (lo quitas en «Mis vídeos» si no lo quieres). <b>En iPhone y iPad</b> el sistema no deja que ninguna app meta un vídeo en Fotos sin que tú lo pulses: desde «Mis vídeos» pulsa «Guardar en Fotos» y elige «Guardar vídeo» cuando quieras. En «Mis vídeos» también puedes verlo (▶ Ver), compartirlo y borrarlo; ocupan espacio en el móvil, así que borra los que ya tengas en la galería. Plan gratuito: «Mis vídeos» guarda <b>3 vídeos</b> (los de más se quedan 7 días); con Pro, sin límite.",
         "<b>📍 Seguir a un jugador en el vídeo (mapa de calor automático)</b>: en <b>«Mis vídeos»</b>, pulsa <b>«📍 Seguir a un jugador»</b> en un vídeo (o «📂 Usar un vídeo del móvil» para uno de la galería, de Veo o de otra cámara). <b>1.</b> Arrastra los 4 puntos a las esquinas del campo (1 y 2 en la banda de enfrente, 3 y 4 en la tuya; si no se ven, déjalos fuera de la imagen, donde estarían) hasta que las líneas amarillas encajen con las del campo, y elige si se ve todo el campo o una mitad y hacia dónde atacáis. <b>2.</b> Elige el partido y el jugador, busca un momento en que se le vea solo y <b>tócalo</b>: sale un punto con su dorsal. <b>3.</b> Pulsa <b>«▶ Seguirlo»</b>: el vídeo avanza (1x, 2x o 3x) y la app lo sigue sola. Si se cruza con otro o se tapan y no está segura, se para y te pide tocarlo otra vez; si ves que se equivoca, pon el dedo encima de él y llévalo. En el descanso pulsa <b>«⇄ Cambio de campo»</b>. Al terminar, «Ver el mapa»: su mapa de calor, el tiempo en defensa, medio y ataque, por qué carril se mueve y los metros que ha recorrido (aproximados). «Guardar en el partido» y lo verás en su ficha («📍 Dónde se mueve»). Para que salga bien: <b>móvil quieto en trípode</b>, viendo el campo abierto y <b>sin «Seguir la jugada»</b> (si la imagen se mueve o hace zoom, las posiciones no valen). Todo se hace en tu móvil, no se sube nada. Plan gratuito: guardar <b>1 jugador al mes</b> (seguirlo y ver el mapa, siempre); con Pro, sin límite.",
         "Grabar vídeo gasta mucha batería y calienta el móvil. Para un partido entero, conéctalo a una <b>batería externa</b> o al cargador, quita el <b>ahorro de batería</b>, baja el brillo y no lo dejes al sol: si se calienta demasiado o se queda sin batería, el móvil se puede apagar solo.",
         "<b>Enlaces antes del partido</b>: no hace falta esperar a estar en el campo. En «Partidos», debajo de un partido que aún no se ha jugado, pulsa <b>«Preparar enlaces del directo»</b> (o, al editar el partido, «Enlaces del directo»). Ahí mandas por WhatsApp el <b>enlace para la familia</b> y creas y mandas el <b>enlace del anotador</b>. Son los mismos enlaces del Directo: cuando pulses «Empezar partido» se ponen en marcha solos, sin mandar nada más. Si cambias el rival o los convocados, el anotador los ve al momento.",
@@ -18285,6 +18285,7 @@
     c.tipo = r.mimeType || tipo || "video/webm";
     r.ondataavailable = (e) => {
       if (!e.data || !e.data.size) return;
+      r.vgUlt = Date.now();
       /* Si el último trozo llega después de dar la parte por terminada, se añade a esa parte */
       if (r.mfFin) {
         let x = cam === c && c.partes[r.mfIdx];
@@ -18341,7 +18342,12 @@
     if (cam !== c || !v) return clearInterval(c.rotT);
     /* v11.102: algunos móviles solo entregan lo grabado al parar; se pide para que se vaya guardando en «Mis vídeos» */
     try {
-      if (v.state === "recording" && !v.trozos.length && camT(c) > 6000) v.requestData();
+      /* v11.122: y si lleva más de 8 s sin entregar nada (pasa en algunos iPhone), se vuelve a pedir: así, si el
+         móvil cierra la app grabando, en «Mis vídeos» queda casi todo y no solo el principio */
+      if (v.state === "recording" && camT(c) > 6000 && Date.now() - (v.vgUlt || c.t0) > 8000) {
+        v.vgUlt = Date.now();
+        v.requestData();
+      }
     } catch (e) {}
     /* Si el grabador se ha parado solo sin avisar (el móvil cortó algo), se guarda lo grabado como una parte
        y se sigue grabando en otra, en vez de quedarse con «Parar» puesto sin grabar nada */
@@ -18963,15 +18969,38 @@
       me.put(m);
     });
   }
+  /* v11.122: en algunos iPhone Safari no deja guardar el trozo como «Blob» en IndexedDB («Error preparing Blob/File
+     data»): entonces se guarda como bytes (ArrayBuffer), que sí deja siempre. Solo si así tampoco, se da por perdida la copia. */
+  const vgBytes = (b) =>
+    b.arrayBuffer
+      ? b.arrayBuffer()
+      : new Promise((ok, ko) => {
+          let fr = new FileReader();
+          fr.onload = () => ok(fr.result);
+          fr.onerror = () => ko(fr.error);
+          fr.readAsArrayBuffer(b);
+        });
+  function vgGuardaTrozo(id, dur, b, a) {
+    return vgTx("readwrite", (me, tr) => {
+      tr.add(a ? { id, a, t: b.type || "" } : { id, b });
+      let g = me.get(id);
+      g.onsuccess = () => g.result && me.put(Object.assign(g.result, { dur, bytes: (g.result.bytes || 0) + b.size }));
+    });
+  }
   function vgTrozo(c, r, b) {
     if (!r.vid || r.vgMal) return;
     let id = r.vid,
-      dur = camT(c);
-    vgTx("readwrite", (me, tr) => {
-      tr.add({ id, b });
-      let g = me.get(id);
-      g.onsuccess = () => g.result && me.put(Object.assign(g.result, { dur, bytes: (g.result.bytes || 0) + b.size }));
-    }).then((ok) => {
+      dur = camT(c),
+      conBytes = () => vgBytes(b).then((a) => vgGuardaTrozo(id, dur, b, a), () => false);
+    /* En fila por grabación: cada trozo entra después del anterior (el orden importa) y antes del final */
+    r.vgQ = (r.vgQ || Promise.resolve()).then(() => (r.vgAb || window.__vgSinBlob ? conBytes() : vgGuardaTrozo(id, dur, b)))
+      .then((ok) => {
+        if (ok || r.vgAb || r.vgMal) return ok;
+        /* El Blob no ha entrado: a partir de ahora, como bytes */
+        r.vgAb = true;
+        return conBytes();
+      })
+      .then((ok) => {
       if (ok || r.vgMal) return;
       /* Sin espacio o el móvil no deja: lo ya copiado se queda (marcado como incompleto) y el vídeo sigue en memoria como siempre */
       r.vgMal = true;
@@ -18983,7 +19012,8 @@
         c.vgAviso = true;
         note("No queda espacio en el móvil para seguir guardando el vídeo en «Mis vídeos». La grabación sigue: al parar, guárdalo con el botón «Guardar».");
       }
-    });
+    })
+      .catch(() => {});
   }
   /* Fin del vídeo (o de una parte): queda en «Mis vídeos». final: el de verdad (aviso y bajada automática) */
   function vgFin(c, r, dur, final, cortada) {
@@ -18994,10 +19024,10 @@
     try {
       nombre = p ? camArchivo(r.mfIdx).name : "";
     } catch (e) {}
-    vgTx("readwrite", (me) => {
+    (r.vgQ || Promise.resolve()).then(() => vgTx("readwrite", (me) => {
       let g = me.get(id);
       g.onsuccess = () => g.result && me.put(Object.assign(g.result, { fin: true, dur: dur || g.result.dur, nombre: nombre || g.result.nombre, tipo: c.tipo }));
-    }).then(async () => {
+    })).then(async () => {
       let l = await vgMetas(),
         m = l.find((x) => x.id === id);
       if (!m || !m.bytes) return;
@@ -19252,7 +19282,7 @@
           .forEach((m) => {
             let q = tr.index("id").getAll(IDBKeyRange.only(m.id));
             q.onsuccess = () => {
-              let bs = q.result.map((x) => x.b).filter((b) => b && b.size);
+              let bs = q.result.map((x) => x.b || (x.a && new Blob([x.a], { type: x.t || "" }))).filter((b) => b && b.size);
               if (bs.length) out.push(Object.assign({}, m, { f: new File(bs, m.nombre || "video-" + m.id + (/mp4/.test(m.tipo) ? ".mp4" : ".webm"), { type: String(m.tipo || "video/webm").split(";")[0] }) }));
             };
           });
@@ -19284,6 +19314,15 @@
   }
   /* Al abrir la app: lo que se quedó grabando (la app se cerró, se recargó o el móvil se apagó) pasa a «Mis vídeos»
      y se avisa; lo vacío y lo de más del plan gratis que ya caducó se quita. true si ha sacado el aviso. */
+  /* Un vídeo que se quedó a medias (la app se cerró grabando) pasa a «Mis vídeos» con lo grabado */
+  function vgRescata(m) {
+    m.fin = true;
+    m.cortado = true;
+    if (!m.nombre) m.nombre = (m.entreno ? "entreno-" : "partido-") + ymd(new Date(m.t)) + "-" + new Date(m.t).toTimeString().slice(0, 5).replace(":", "h") + (/mp4/.test(m.tipo) ? ".mp4" : ".webm");
+    return vgTx("readwrite", (me) => {
+      me.put(m);
+    });
+  }
   async function vgRevisa() {
     let l = await vgMetas(),
       vivo = (id) => cam && cam.rec && cam.rec.vid === id,
@@ -19305,12 +19344,7 @@
         continue;
       }
       if (!m.fin && m.bytes) {
-        m.fin = true;
-        m.cortado = true;
-        if (!m.nombre) m.nombre = (m.entreno ? "entreno-" : "partido-") + ymd(new Date(m.t)) + "-" + new Date(m.t).toTimeString().slice(0, 5).replace(":", "h") + (/mp4/.test(m.tipo) ? ".mp4" : ".webm");
-        vgTx("readwrite", (me) => {
-          me.put(m);
-        });
+        vgRescata(m);
         if (!m.uid || m.uid === (curUser || "")) rescatados.push(m);
       }
     }
@@ -19666,6 +19700,8 @@
   }
   async function vgPanel() {
     ciOpen("🎥 Mis vídeos", `<p class="muted">Cargando…</p>`);
+    /* v11.122: lo que se quedó grabando y no se terminó (y no es lo que se está grabando ahora) sale ya, sin esperar a reabrir la app */
+    for (let m of await vgMetas()) if (!m.fin && m.bytes && !(cam && ((cam.rec && cam.rec.vid === m.id) || (cam.listoDe && cam.listoDe.vid === m.id))) && Date.now() - m.t > 5000) await vgRescata(m);
     vgLista = await vgCarga();
     vgPinta();
   }
