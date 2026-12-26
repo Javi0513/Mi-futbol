@@ -1,3 +1,5 @@
+/* © 2026 Francisco Javier Casado García (Javi) · Mi Fútbol JV32 · app.monetizaplus.com
+   Todos los derechos reservados. Prohibido copiar, modificar o redistribuir este código sin permiso escrito. Ver LICENSE. */
 /* Biblioteca de estrategias de fútbol sala (balón parado y 5x4) para la pizarra.
    Posiciones en metros de la pista (20 x 40): X de 0 (banda izquierda) a 20,
    Y desde la línea de fondo de la portería que atacamos (0, arriba) hasta 40 (nuestra portería).

@@ -1,3 +1,5 @@
+/* © 2026 Francisco Javier Casado García (Javi) · Mi Fútbol JV32 · app.monetizaplus.com
+   Todos los derechos reservados. Prohibido copiar, modificar o redistribuir este código sin permiso escrito. Ver LICENSE. */
 @font-face {
   font-family: "Barlow Condensed";
   font-style: normal;
@@ -1523,6 +1525,32 @@ label.chk input {
   font-size: 14px;
   color: var(--mut);
   margin: 0;
+}
+.copy-app {
+  text-align: center;
+  font-size: 12px;
+  color: var(--mut);
+  margin: 14px 0 0;
+  line-height: 1.4;
+}
+.copy-app a {
+  color: var(--lime);
+}
+#copiaAviso {
+  position: sticky;
+  top: 0;
+  z-index: 9999;
+  background: #b3261e;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.35;
+  padding: 10px 14px;
+  padding-top: calc(10px + env(safe-area-inset-top));
+  text-align: center;
+}
+#copiaAviso a {
+  color: #fff;
+  text-decoration: underline;
 }
 .legal-links a,
 .legal a,

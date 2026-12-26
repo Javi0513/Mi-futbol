@@ -95,4 +95,4 @@ La app incluye términos de uso y política de privacidad (RGPD), se aceptan al 
 
 ## Licencia
 
-© Francisco Javier Casado García. Todos los derechos reservados. Este repositorio es público para alojar la web; no se concede permiso para copiar, modificar ni redistribuir el código sin autorización.
+© Francisco Javier Casado García. Todos los derechos reservados. Este repositorio es público para alojar la web; no se concede permiso para copiar, modificar ni redistribuir el código sin autorización. Texto completo en [LICENSE](LICENSE). Para avisar de una copia: mifutboljv32@gmail.com.

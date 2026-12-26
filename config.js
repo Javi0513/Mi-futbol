@@ -1,3 +1,5 @@
+/* © 2026 Francisco Javier Casado García (Javi) · Mi Fútbol JV32 · app.monetizaplus.com
+   Todos los derechos reservados. Prohibido copiar, modificar o redistribuir este código sin permiso escrito. Ver LICENSE. */
 window.APP_CONFIG={
   supabaseUrl:'https://zsbygyahqtgxfvofplbl.supabase.co',
   supabaseAnonKey:'sb_publishable_I_YH9i3GbMvPwCoq9zSIFQ_6uXatcPB',

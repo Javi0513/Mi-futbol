@@ -1,3 +1,5 @@
+/* © 2026 Francisco Javier Casado García (Javi) · Mi Fútbol JV32 · app.monetizaplus.com
+   Todos los derechos reservados. Prohibido copiar, modificar o redistribuir este código sin permiso escrito. Ver LICENSE. */
 /* Service worker de Mi Fútbol JV32.
    - La página (index.html), config.js y version.json: primero red, para que las actualizaciones lleguen enseguida;
      si no hay conexión, usa la copia guardada (la app abre sin internet).
@@ -6,7 +8,7 @@
      Antes se volvían a descargar enteros (~2 MB) cada vez que se abría la app.
    - Letras, iconos y librería: primero la copia guardada (no cambian).
    - Las llamadas a Supabase NO se tocan nunca. */
-const VERSION = "11.123";
+const VERSION = "11.124";
 const CACHE = "jv32-" + VERSION;
 const SHELL = [
   "./",
