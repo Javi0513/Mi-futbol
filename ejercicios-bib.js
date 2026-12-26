@@ -1,3 +1,5 @@
+/* © 2026 Francisco Javier Casado García (Javi) · Mi Fútbol JV32 · app.monetizaplus.com
+   Todos los derechos reservados. Prohibido copiar, modificar o redistribuir este código sin permiso escrito. Ver LICENSE. */
 /* Biblioteca de ejercicios con balón y sesiones ya hechas (v11.104).
    Para fútbol 7, fútbol 11 y fútbol sala. Cada ejercicio va a «Añadir ejercicio» del entreno
    como un ejercicio suelto {n, d, t, f}: n nombre, d cómo se hace (máx. 300 letras), t segundos,

@@ -1,3 +1,5 @@
+/* © 2026 Francisco Javier Casado García (Javi) · Mi Fútbol JV32 · app.monetizaplus.com
+   Todos los derechos reservados. Prohibido copiar, modificar o redistribuir este código sin permiso escrito. Ver LICENSE. */
 /* Biblioteca de ABP (acciones a balón parado) para fútbol 7 y fútbol 11 (v11.7).
    Posiciones en metros de un campo de 68 x 105: X de 0 (banda izquierda) a 68,
    Y desde la línea de fondo de la portería que atacamos (0, arriba) hasta 105 (nuestra portería).

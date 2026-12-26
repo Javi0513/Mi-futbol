@@ -1,3 +1,5 @@
+/* © 2026 Francisco Javier Casado García (Javi) · Mi Fútbol JV32 · app.monetizaplus.com
+   Todos los derechos reservados. Prohibido copiar, modificar o redistribuir este código sin permiso escrito. Ver LICENSE. */
 /* v11.70 · Arranque de Mi Fútbol JV32.
    Se carga antes que todo y está escrito a la antigua (ES5) a propósito, para que funcione
    también en tablets y móviles con un Chrome / Android System WebView viejo.
