@@ -2608,7 +2608,7 @@
       tx("JV32", M + 92 + g.measureText("MI FÚTBOL ").width, 92, `800 40px ${fc}`, LIME);
       g.font = `600 28px ${fc}`;
       tx(clipTxt(g, (d.eq + " · " + d.mod).toUpperCase(), 560), W - M, 78, `600 28px ${fc}`, "#a3bdad", "right");
-      tx(o.asis ? "ASISTENCIA A ENTRENOS" : o.ind ? "ANÁLISIS INDIVIDUAL" : "INFORME DE TEMPORADA", W - M, 112, `700 28px ${fc}`, LIME, "right");
+      tx(o.asis ? "ASISTENCIA A ENTRENOS" : o.part ? "FICHA DEL PARTIDO" : o.ind ? "ANÁLISIS INDIVIDUAL" : "INFORME DE TEMPORADA", W - M, 112, `700 28px ${fc}`, LIME, "right");
       g.font = `800 56px ${fc}`;
       tx(clipTxt(g, titulo, W - 2 * M), M, 232, g.font, INK);
       if (sub) {
@@ -2675,6 +2675,7 @@
       /* La primera página dice cuántas más hacen falta: se dibuja una vez antes para saber el total */
       pags[0]();
     } else if (o.ind) indPags(d, pags, { g, W, H, M, fc, fb, DARK, LIME, INK, MUT, LINE, SOFT, RC, tx, cab, tabla, RH });
+    else if (o.part) rsPdfPags(d, pags, { g, W, H, M, fc, fb, DARK, LIME, INK, MUT, LINE, SOFT, RC, tx, cab, tabla, RH });
     else {
     /* --- Página 1: portada con el resumen --- */
     pags.push(() => {
@@ -5542,7 +5543,7 @@
     return `${head}${sec("Goles", goles)}${sec("Minutos jugados", mins)}${sec("Estadísticas de cada jugador", est)}${(() => {
       let L = entries(m).flatMap(locDe);
       return L.length ? mapasHtml(m.modalidad, L, "el equipo", entries(m).map((e) => ({ n: name(e.id), L: locDe(e) }))) : "";
-    })()}${sec("Cambios", cb)}${sec("Tarjetas", tj)}${sec("Faltas acumuladas", fal)}${sec(esc(d.riv) + " (rival)", li(riv))}${rjLista(m)}<h3 class="ci-h3">Compartir</h3><p class="muted">Mándalo a quien quieras aunque no tenga la app: le llega como mensaje o como imagen y le queda guardado en el chat.</p>${envQuedan("rs")}<div class="stack"><a class="primary" data-rsx="wa" href="https://wa.me/?text=${encodeURIComponent(rsTexto(m))}" target="_blank" rel="noopener">${ic("share", 20)}Enviar por WhatsApp</a><button type="button" class="secondary" data-rsx="img">${ic("image", 20)}Imagen del resumen</button>${navigator.share ? '<button type="button" class="secondary" data-rsx="share">Compartir…</button>' : ""}<button type="button" class="secondary" data-rsx="copiar">Copiar el texto</button>${viendo ? "" : `<button type="button" class="secondary" data-rsx="edit">${ic("pencil", 20)}Editar el partido</button>`}</div>`;
+    })()}${sec("Cambios", cb)}${sec("Tarjetas", tj)}${sec("Faltas acumuladas", fal)}${sec(esc(d.riv) + " (rival)", li(riv))}${rjLista(m)}<h3 class="ci-h3">Compartir</h3><p class="muted">Mándalo a quien quieras aunque no tenga la app: le llega como mensaje, como imagen o como PDF y le queda guardado en el chat.</p>${envQuedan("rs")}<div class="stack"><a class="primary" data-rsx="wa" href="https://wa.me/?text=${encodeURIComponent(rsTexto(m))}" target="_blank" rel="noopener">${ic("share", 20)}Enviar por WhatsApp</a><button type="button" class="secondary" data-rsx="pdf">${ic("download", 20)}Ficha del partido en PDF</button><button type="button" class="secondary" data-rsx="img">${ic("image", 20)}Imagen del resumen</button>${navigator.share ? '<button type="button" class="secondary" data-rsx="share">Compartir…</button>' : ""}<button type="button" class="secondary" data-rsx="copiar">Copiar el texto</button>${viendo ? "" : `<button type="button" class="secondary" data-rsx="edit">${ic("pencil", 20)}Editar el partido</button>`}</div>`;
   }
   function rsAbre(id) {
     let m = rsFind(id);
@@ -5732,6 +5733,250 @@
     g.textAlign = "right";
     g.fillText("app.monetizaplus.com", W - 70, H - 50);
     return cv;
+  }
+  /* ===== Ficha del partido en PDF (v11.125) =====
+     Petición de un entrenador: «descargar la ficha de cada partido en un PDF, como el de
+     asistencia». Desde «Ver resumen y estadísticas» › «Ficha del partido en PDF»: resultado,
+     goles con su minuto, convocados con minutos, titulares, capitán, portero y tarjetas, las
+     estadísticas de cada jugador, cambios, tarjetas, faltas acumuladas y lo del rival.
+     Mismo dibujo que el informe y la asistencia (canvas → JPEG → PDF propio, sin librerías:
+     vale en iPhone, iPad antiguo, Android y ordenador). Si no cabe, sigue en otra página.
+     Plan gratuito: cuenta como un resumen compartido (LIM.rs al mes; cada partido cuenta una
+     vez, da igual si lo mandas en texto, imagen o PDF). Pro: ilimitado. */
+  function rsPdfDatos(m) {
+    let d = rsDatos(m),
+      cat = catOf(m.modalidad, teamOf(m));
+    /* En la ficha: primero los titulares y por dorsal */
+    let dor = (id) => Number(dorsal(state.players.find((p) => p.id === id))) || 999;
+    d.js = d.js.slice().sort((a, b) => b.tit - a.tit || dor(a.id) - dor(b.id) || name(a.id).localeCompare(name(b.id), "es"));
+    return Object.assign(d, { m, mod: MN(m.modalidad), cat: cat ? cat[1] : "", fecha: m.fecha, desde: m.fecha, hasta: m.fecha });
+  }
+  window.__rsPdfDatos = (id) => {
+    let m = rsFind(id);
+    return m ? rsPdfDatos(m) : null;
+  };
+  function rsPdfPags(d, pags, k) {
+    const { g, W, M, fc, fb, DARK, INK, MUT, LINE, SOFT, RC, tx, cab, tabla, RH } = k;
+    const YMAX = 1640,
+      Y0 = 320,
+      AM = "#d99a06",
+      ancho = W - 2 * M,
+      titulo = d.eq + (d.r ? ` ${d.r.gf}-${d.r.gc} ` : " vs ") + d.riv,
+      sub = [d.mod, d.jor, fmtDate(d.fecha), d.cat, d.res ? d.res[1] : "Sin resultado"].filter(Boolean).join(" · "),
+      pl = (id) => state.players.find((p) => p.id === id),
+      nom = (id) => name(id),
+      P = [];
+    let cur = null,
+      y = 0;
+    /* Reparte lo que hay que dibujar en páginas: cada cosa sabe su alto antes de dibujarse */
+    const nueva = () => {
+        cur = [];
+        P.push(cur);
+        y = Y0;
+      },
+      sitio = (h) => {
+        if (!cur || (y + h > YMAX && cur.length)) nueva();
+      },
+      pon = (h, fn, junto) => {
+        sitio(h + (junto || 0));
+        let yy = y;
+        cur.push(() => fn(yy));
+        y += h;
+      },
+      lineas = (s, w, f) => {
+        g.font = f;
+        let L = [],
+          lin = "";
+        String(s || "")
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((p) => {
+            let t = lin ? lin + " " + p : p;
+            if (g.measureText(t).width > w && lin) {
+              L.push(lin);
+              lin = p;
+            } else lin = t;
+          });
+        if (lin) L.push(lin);
+        return L;
+      },
+      parrafo = (s, f, c, lh) => {
+        let L = lineas(s, ancho, f || `500 25px ${fb}`);
+        L.forEach((l) => pon(lh || 36, (yy) => tx(l, M, yy + 26, f || `500 25px ${fb}`, c || INK)));
+      },
+      titSec = (t, c) => pon(64, (yy) => tx(t, M, yy + 40, `800 30px ${fc}`, c || INK), 52 + RH * 2),
+      ponTabla = (cols, filas) => {
+        let i = 0;
+        while (i < filas.length) {
+          sitio(52 + RH * Math.min(2, filas.length - i));
+          let n = Math.max(1, Math.floor((YMAX - y - 52) / RH));
+          /* Que no quede una fila sola (el total) en la página siguiente */
+          if (filas.length - i - n === 1 && n > 2) n--;
+          let tro = filas.slice(i, i + n),
+            yy = y;
+          cur.push(() => tabla(yy, cols, tro));
+          y += 52 + tro.length * RH + 24;
+          i += n;
+        }
+      };
+    /* Tarjetas de números */
+    let golesNos = d.r ? d.r.gf : d.js.reduce((s, j) => s + j.gol, 0),
+      K = [
+        ["RESULTADO", d.r ? `${d.r.gf}-${d.r.gc}` : "–"],
+        ["CONVOCADOS", d.js.length],
+        ["TITULARES", d.js.filter((j) => j.tit).length],
+        ["GOLES", golesNos],
+        ["CAMBIOS", d.cb.length],
+        ["TARJETAS", d.tj.length],
+      ];
+    pon(170, (yy) => {
+      let kw = (ancho - (K.length - 1) * 14) / K.length;
+      K.forEach((c, i) => {
+        let xx = M + i * (kw + 14);
+        rr(g, xx, yy, kw, 140, 18);
+        g.fillStyle = i ? SOFT : DARK;
+        g.fill();
+        if (i) {
+          g.strokeStyle = LINE;
+          g.lineWidth = 2;
+          g.stroke();
+        }
+        let col = i ? INK : d.res ? { w: "#2be36a", d: "#fbbf24", l: "#fb7185" }[d.res[0]] : "#2be36a";
+        tx(c[1], xx + kw / 2, yy + 82, `800 ${String(c[1]).length > 4 ? 48 : 60}px ${fc}`, col, "center");
+        g.font = `700 20px ${fc}`;
+        tx(clipTxt(g, c[0], kw - 12), xx + kw / 2, yy + 118, g.font, i ? MUT : "#cfe3d6", "center");
+      });
+    });
+    let info = [d.cap ? "Capitán: " + nom(d.cap) : "", d.gk ? "Portero: " + nom(d.gk) : ""].filter(Boolean).join(" · ");
+    if (info) {
+      parrafo(info, `600 25px ${fb}`, d.res ? RC[d.res[0]] : INK);
+      y += 14;
+    }
+    /* Goles */
+    let goles = d.goles.length
+      ? d.goles.map((z) => `${z.m}' ${z.n}${z.riv && z.n !== d.riv ? " (" + d.riv + ")" : ""}`)
+      : d.js.filter((j) => j.gol).map((j) => nom(j.id) + (j.gol > 1 ? " x" + j.gol : ""));
+    if (goles.length) {
+      titSec("GOLES");
+      parrafo(goles.join("   ·   "), `500 25px ${fb}`, INK, 36);
+      y += 18;
+    }
+    /* Minutos de cada jugador */
+    titSec("CONVOCADOS Y MINUTOS");
+    if (d.js.length) {
+      let cols = [
+        { t: "Nº", w: 70, al: "c" },
+        { t: "Jugador", w: ancho - 32 - 70 - 190 - 130 - 120 - 170 },
+        { t: "Empezó", w: 190, al: "c" },
+        { t: "Minutos", w: 130, al: "r" },
+        { t: "Goles", w: 120, al: "r" },
+        { t: "Tarjetas", w: 170, al: "c" },
+      ];
+      ponTabla(
+        cols,
+        d.js
+          .map((j) => ({
+            c: [
+              dorsal(pl(j.id)) || "–",
+              nom(j.id) + (j.id === d.cap ? " (C)" : "") + (j.id === d.gk ? " (POR)" : ""),
+              j.tit ? "Titular" : "Suplente",
+              j.min + "'",
+              j.gol || "",
+              j.ro ? (j.am ? "Am. + Roja" : "Roja") : j.am ? (j.am > 1 ? "2 Am." : "Amarilla") : "",
+            ],
+            bold: [0, 1, 0, 1, 1],
+            col: [0, 0, j.tit ? RC.w : MUT, 0, RC.w],
+            chip: [0, 0, 0, 0, 0, j.ro ? RC.l : j.am ? AM : 0],
+          }))
+          .concat([{ c: ["", "Total", d.js.filter((j) => j.tit).length + " titulares", d.js.reduce((s, j) => s + j.min, 0) + "'", d.js.reduce((s, j) => s + j.gol, 0) || "", ""], tot: 1 }]),
+      );
+      parrafo("Los minutos salen del Directo o de lo que pusiste al editar el partido. (C) capitán · (POR) portero.", `500 20px ${fb}`, MUT, 30);
+      y += 18;
+    } else parrafo("Este partido no tiene convocados.", `500 25px ${fb}`, MUT);
+    /* Estadísticas de cada jugador */
+    if (d.st.length) {
+      titSec("ESTADÍSTICAS DE CADA JUGADOR");
+      let sw = Math.min(130, Math.floor((ancho - 32 - 70 - 260) / d.st.length)),
+        cols = [{ t: "Nº", w: 70, al: "c" }, { t: "Jugador", w: ancho - 32 - 70 - sw * d.st.length }].concat(d.st.map((s) => ({ t: s[3], w: sw, al: "r" }))),
+        J = d.js.filter((j) => d.st.some((s) => stv(j.e, s[0]) > 0));
+      ponTabla(
+        cols,
+        J.map((j) => ({ c: [dorsal(pl(j.id)) || "–", nom(j.id)].concat(d.st.map((s) => stv(j.e, s[0]) || "")), bold: [0, 1] })).concat([
+          { c: ["", "Total"].concat(d.st.map((s) => J.reduce((t, j) => t + stv(j.e, s[0]), 0))), tot: 1 },
+        ]),
+      );
+      parrafo(d.st.map((s) => s[3] + " = " + s[2].toLowerCase()).join(" · "), `500 20px ${fb}`, MUT, 30);
+      y += 18;
+    }
+    /* Cambios */
+    if (d.cb.length) {
+      titSec("CAMBIOS");
+      let w2 = (ancho - 32 - 130) / 2;
+      ponTabla(
+        [
+          { t: "Minuto", w: 130, al: "c" },
+          { t: "Entra", w: w2 },
+          { t: "Sale", w: w2 },
+        ],
+        d.cb.map((z) => ({ c: [rsMin(z) || "–", z.entra ? dname(z.entra) : "—", z.sale ? dname(z.sale) : "—"], col: [0, RC.w, RC.l], bold: [1] })),
+      );
+    }
+    /* Tarjetas */
+    if (d.tj.length) {
+      titSec("TARJETAS");
+      ponTabla(
+        [
+          { t: "Minuto", w: 130, al: "c" },
+          { t: "Tarjeta", w: 220, al: "c" },
+          { t: "Jugador", w: ancho - 32 - 350 },
+        ],
+        d.tj.map((z) => ({ c: [rsMin(z) || "–", z.c === "r" ? "Roja" : "Amarilla", dname(z.pid)], chip: [0, z.c === "r" ? RC.l : AM], bold: [1] })),
+      );
+    }
+    /* Faltas acumuladas (sala) */
+    if (d.fal) {
+      titSec("FALTAS ACUMULADAS");
+      parrafo(
+        `Nuestras: ${Number(d.fal.n1) || 0} en la 1ª parte y ${Number(d.fal.n2) || 0} en la 2ª · ${d.riv}: ${Number(d.fal.r1) || 0} en la 1ª y ${Number(d.fal.r2) || 0} en la 2ª.`,
+      );
+      y += 18;
+    }
+    /* El rival */
+    if (d.tirR || d.tjR.length || d.cbR.length) {
+      titSec(d.riv.toUpperCase() + " (RIVAL)");
+      let R = [d.tirR ? "Tiros: " + d.tirR : "", ...d.tjR.map((z) => `${z.c === "r" ? "Roja" : "Amarilla"} ${rsMin(z)} ${lvN(z.n, z.d)}`.replace(/\s+/g, " ")), d.cbR.length ? "Cambios: " + d.cbR.length : ""].filter(Boolean);
+      parrafo(R.join("   ·   "));
+    }
+    if (!P.length) nueva();
+    P.forEach((L, i) =>
+      pags.push(() => {
+        cab(i ? titulo + " (sigue)" : titulo, sub);
+        L.forEach((f) => f());
+      }),
+    );
+  }
+  let rsPdfOcupado = false;
+  async function rsPdf(m) {
+    if (rsPdfOcupado || !m) return;
+    rsPdfOcupado = true;
+    note("Preparando la ficha del partido…", true);
+    try {
+      let d = rsPdfDatos(m),
+        jpgs = await infPaginas(d, { part: 1 }),
+        blob = pdfDeJpgs(jpgs, "Ficha del partido · " + d.eq + " - " + d.riv),
+        sl = (s) =>
+          String(s || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]+/gi, "-")
+            .replace(/^-|-$/g, "")
+            .toLowerCase(),
+        fname = `partido-${sl(d.eq) || "equipo"}-vs-${sl(d.riv) || "rival"}-${m.fecha || ymd(new Date())}.pdf`;
+      window.__rsPdf = { paginas: jpgs.length, bytes: blob.size, nombre: fname };
+      if (await bajaArchivo(blob, fname, "Ficha del partido")) note("PDF listo: " + fname, true);
+    } finally {
+      rsPdfOcupado = false;
+    }
   }
   async function rsImgExport(m) {
     note("Preparando imagen…", true);
@@ -6237,6 +6482,7 @@
     valoraMomento("resumen");
     if (k === "wa") return;
     if (k === "img") return m && rsImgExport(m).catch((x) => note(x.message || String(x)));
+    if (k === "pdf") return m && rsPdf(m).catch((x) => note("No se pudo crear el PDF: " + (x.message || x)));
     if (k === "share") {
       try {
         await navigator.share({ text: rsTxt });
@@ -12756,6 +13002,7 @@
         "En <b>Estadísticas de cada jugador</b> tienes una tabla con los robos, pérdidas, tiros a puerta, tiros fuera, paradas, asistencias y faltas de cada convocado (desliza a los lados si no cabe). Se rellena sola desde el Directo y puedes corregirla o apuntarla a mano después del partido. Debajo están las <b>faltas acumuladas</b> de cada parte y, en el apartado del rival, sus <b>tiros</b>.",
         "Puedes sacar una imagen de la alineación para mandarla por WhatsApp.",
         "<b>Ver un partido terminado sin editarlo</b>: en «Partidos», debajo de cada partido, pulsa «Ver resumen y estadísticas». Ves el resultado, los goles (con su minuto si usaste el Directo), los <b>minutos que ha jugado cada uno</b> (★ = titular), las tarjetas, los cambios, las estadísticas de cada jugador y lo del rival. Para cambiar algo, «Editar el partido» o el lápiz.",
+        "<b>📄 Ficha del partido en PDF</b>: en el resumen del partido, abajo en «Compartir», pulsa «Ficha del partido en PDF». Sale un PDF con el mismo diseño que el de asistencia: resultado, goles con su minuto, convocados con sus minutos (titular o suplente, capitán y portero), tarjetas, estadísticas de cada jugador, cambios, faltas acumuladas y lo del rival; si no cabe, sigue en otra página. En el móvil se abre el menú de compartir (WhatsApp, Archivos, imprimir). Plan gratuito: cuenta como un resumen compartido (3 partidos distintos al mes, rehacer el mismo no gasta); con Pro, ilimitado.",
         "<b>Compartir el resumen con quien no tiene la app</b> (un segundo entrenador, el coordinador, la familia): dentro del resumen pulsa «Enviar por WhatsApp» (le llega como mensaje), «Imagen del resumen» (una imagen con el marcador y los minutos) o «Copiar el texto». Así se queda guardado en el chat y lleváis el registro de todos los partidos.",
         "<b>Resumen de la temporada</b>: en «Partidos» (arriba de la lista) o en «Estadísticas › Resultados». Es un mensaje con todos los partidos y sus resultados y los partidos, minutos, goles y tarjetas de cada jugador, listo para mandar por WhatsApp.",
         "<b>Resumen de cada jugador</b>: dentro del resumen del partido, en «Resumen de cada jugador», toca un nombre y verás solo lo suyo en ese partido (minutos, goles, asistencias, tiros, robos, pérdidas, tarjetas y su mapa de calor). Con «Enviar por WhatsApp» o «Imagen del jugador» se lo mandas a su familia.",
@@ -13537,6 +13784,41 @@
         {
           t: "¡Listo!",
           p: "Importar es gratis. Plan gratuito: hasta 10 jugadores en fútbol 7 y sala y 16 en fútbol 11. Con Pro, todos los que quieras. La fecha de nacimiento sale en la ficha de cada jugador con su edad.",
+        },
+      ],
+    },
+    fichapdf: {
+      t: "Ficha del partido en PDF",
+      v: "11.125",
+      p: "Descarga la ficha de cada partido en PDF: resultado, goles, minutos de cada jugador, cambios, tarjetas y estadísticas.",
+      pasos: [
+        {
+          t: "Ficha del partido en PDF",
+          p: "Te enseño a sacar la ficha de un partido en PDF, con el mismo diseño que el PDF de asistencia, para guardarla, imprimirla o mandarla al club o a las familias. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+            if (state.draft) return;
+            state.live = null;
+            state.tab = "partidos";
+            render();
+          },
+        },
+        {
+          el: "#view .rs-b[data-rs]",
+          t: "1. «Ver resumen y estadísticas»",
+          p: "Está debajo de cada partido en «Partidos» (también al tocar un resultado en «Estadísticas»). Si aún no tienes partidos, crea uno con «+ Partido».",
+        },
+        {
+          t: "2. «Ficha del partido en PDF»",
+          p: "Abajo, en «Compartir», pulsa «Ficha del partido en PDF». En el móvil se abre el menú de compartir: mándalo por WhatsApp o guárdalo en Archivos; en el ordenador se descarga.",
+        },
+        {
+          t: "3. Qué lleva",
+          p: "El resultado, los goles con su minuto, los convocados con sus minutos (titular o suplente, capitán y portero), las tarjetas, las estadísticas de cada jugador, los cambios, las faltas acumuladas y lo del rival. Si no cabe, sigue en otra página.",
+        },
+        {
+          t: "¡Listo!",
+          p: "Plan gratuito: cuenta como un resumen compartido (3 partidos distintos al mes, da igual si lo mandas en texto, imagen o PDF, y rehacer el mismo no gasta otro). Con Pro, ilimitado.",
         },
       ],
     },
