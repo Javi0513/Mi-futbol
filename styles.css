@@ -9113,6 +9113,7 @@ html.ligero *::after {
   gap: 6px;
   margin: 0 0 8px;
   width: 100%;
+  flex: 1 1 100%;
 }
 .lv-durfila {
   display: flex;
