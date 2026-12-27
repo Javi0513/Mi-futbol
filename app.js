@@ -727,7 +727,7 @@
         ids = E.map((e) => e.id),
         gk0 = gkOf(al, ids),
         pm = pmOf(m),
-        tot = pm * 2,
+        tot = pm * (Number(al.partes) === 1 ? 1 : 2),
         gm = golMins(m),
         r = al.resultado;
       E.forEach((e) => {
@@ -10386,7 +10386,7 @@
     return (Array.isArray(d.alineacion.ini2) ? d.alineacion.ini2 : []).filter((id) => conv.has(id));
   };
   function mdIni2Html(d) {
-    if (!d.players.length) return "";
+    if (!d.players.length || mdPartes(d, state.editing) === 1) return "";
     let sel = mdIni2(d),
       n = modeCount(),
       conv = d.players.map((x) => x.id).sort((a, b) => name(a).localeCompare(name(b), "es"));
@@ -10450,7 +10450,7 @@
         )
         .join(""),
       rv = esc(d.rival || "Rival");
-    return `<div class="mdata"><h3 style="margin-top:18px">Datos del partido</h3><label class="mdparte">Minutos por parte<input id="mdParte" type="number" min="5" max="60" inputmode="numeric" value="${mdParte(d, state.editing)}"></label><div class="formgrid"><label>Capitán<select id="mdCap">${opt(al.capitan || "", "Sin capitán")}</select></label><label>Portero<select id="mdGk">${opt(gk, "—")}</select></label></div><p class="hint">Si no eliges portero, es el que pongas en la portería (POR).</p><h4>Cambios</h4>${cb || '<p class="muted">Sin cambios.</p>'}${mdVent(d)}<div class="hbtns"><button type="button" class="secondary small" data-mdadd="cambios">${ic("plus", 18)}Añadir cambio</button>${cb ? `<button type="button" class="secondary small" data-mdcalc="1">Calcular minutos</button>` : ""}</div><h4>Tarjetas</h4>${tj || '<p class="muted">Sin tarjetas.</p>'}<div class="hbtns"><button type="button" class="secondary small" data-mdadd="tarjetas">${ic("plus", 18)}Añadir tarjeta</button></div>${mdGoles(d)}${mdStats(d)}<h3 style="margin-top:18px">${rv} (rival)</h3><p class="hint">Del rival se apunta el dorsal y, si quieres, el nombre.</p><label class="mdparte">Tiros del rival<input type="number" min="0" max="999" inputmode="numeric" data-mdr="tir" value="${Number((al.estR || {}).tir) || ""}" placeholder="0"></label><h4>Cambios del rival</h4>${cbR || '<p class="muted">Sin cambios.</p>'}<div class="hbtns"><button type="button" class="secondary small" data-mdadd="cambiosR">${ic("plus", 18)}Añadir cambio del rival</button></div><h4>Tarjetas del rival</h4>${tjR || '<p class="muted">Sin tarjetas.</p>'}<div class="hbtns"><button type="button" class="secondary small" data-mdadd="tarjetasR">${ic("plus", 18)}Añadir tarjeta del rival</button></div></div>`;
+    return `<div class="mdata"><h3 style="margin-top:18px">Datos del partido</h3>${durHtml(mdParte(d, state.editing), mdPartes(d, state.editing), "md")}<div class="formgrid"><label>Capitán<select id="mdCap">${opt(al.capitan || "", "Sin capitán")}</select></label><label>Portero<select id="mdGk">${opt(gk, "—")}</select></label></div><p class="hint">Si no eliges portero, es el que pongas en la portería (POR).</p><h4>Cambios</h4>${cb || '<p class="muted">Sin cambios.</p>'}${mdVent(d)}<div class="hbtns"><button type="button" class="secondary small" data-mdadd="cambios">${ic("plus", 18)}Añadir cambio</button>${cb ? `<button type="button" class="secondary small" data-mdcalc="1">Calcular minutos</button>` : ""}</div><h4>Tarjetas</h4>${tj || '<p class="muted">Sin tarjetas.</p>'}<div class="hbtns"><button type="button" class="secondary small" data-mdadd="tarjetas">${ic("plus", 18)}Añadir tarjeta</button></div>${mdGoles(d)}${mdStats(d)}<h3 style="margin-top:18px">${rv} (rival)</h3><p class="hint">Del rival se apunta el dorsal y, si quieres, el nombre.</p><label class="mdparte">Tiros del rival<input type="number" min="0" max="999" inputmode="numeric" data-mdr="tir" value="${Number((al.estR || {}).tir) || ""}" placeholder="0"></label><h4>Cambios del rival</h4>${cbR || '<p class="muted">Sin cambios.</p>'}<div class="hbtns"><button type="button" class="secondary small" data-mdadd="cambiosR">${ic("plus", 18)}Añadir cambio del rival</button></div><h4>Tarjetas del rival</h4>${tjR || '<p class="muted">Sin tarjetas.</p>'}<div class="hbtns"><button type="button" class="secondary small" data-mdadd="tarjetasR">${ic("plus", 18)}Añadir tarjeta del rival</button></div></div>`;
   }
   /* Ventanas de cambios en el editor del partido: resumen por parte e interruptor */
   function mdVent(d) {
@@ -10590,7 +10590,9 @@
       parteDe(state.mode, m ? teamOf(m) : curTeam())
     );
   };
-  const mdTotal = (id) => mdParte(state.draft, id) * 2;
+  /* Partes del partido (v11.128): 1 = a una parte (torneo) */
+  const mdPartes = (d, id) => (Number(d.alineacion.partes) === 1 ? 1 : d.alineacion.parte ? 2 : lvPartes(id && liveRows[id]));
+  const mdTotal = (id) => mdParte(state.draft, id) * mdPartes(state.draft, id);
   document.addEventListener("click", (e) => {
     let d = state.draft;
     if (!d || state.live || !e.target.closest) return;
@@ -10629,7 +10631,7 @@
     }
     if (c) {
       let i2L = mdIni2(d),
-        mins = calcMin(d.players, mdList(al, "cambios").filter((z) => z.sale || z.entra), mdList(al, "tarjetas"), mdTotal(state.editing), { pm: mdParte(d, state.editing), ini2: i2L });
+        mins = calcMin(d.players, mdList(al, "cambios").filter((z) => z.sale || z.entra), mdList(al, "tarjetas"), mdTotal(state.editing), mdPartes(d, state.editing) === 1 ? null : { pm: mdParte(d, state.editing), ini2: i2L });
       d.players.forEach((p) => (p.minutes = Math.round(mins[p.id] || 0)));
       if (i2L.length && i2L.length !== modeCount()) note(`Minutos calculados, pero en el inicial de la 2ª parte hay ${i2L.length} y deberían ser ${modeCount()}. Revísalo.`);
       else note(`Minutos calculados con los titulares${i2L.length ? ", el inicial de la 2ª parte" : ""}, los cambios y las expulsiones. Puedes retocarlos.`, true);
@@ -12805,7 +12807,7 @@
         "Después del partido apunta los minutos, los goles y el resultado.",
         "En <b>Datos del partido</b> (al crear o editar un partido) eliges el <b>capitán</b> y el <b>portero</b>. El capitán lleva una «C» y el portero sale de otro color en el campo y en la imagen. Si no eliges portero, es el que pongas en la portería (POR).",
         "<b>Minuto de los goles</b>: si no llevaste el partido en el Directo, al editarlo escribe en «Minuto de los goles» los minutos de vuestros goles y de los del rival, separados por comas (por ejemplo 12, 34, 78). Sirven para «¿En qué minutos marcamos?» y para los goles encajados de cada portero, en Estadísticas. Con el Directo se apuntan solos.",
-        "En «Datos del partido» también están los <b>minutos por parte</b> de ese partido (salen de la categoría o del Directo). «Calcular minutos» los usa.",
+        "En «Datos del partido» también están los <b>minutos por parte</b> y las <b>partes</b> de ese partido (salen de la categoría o del Directo). Para un torneo, toca «2×15'» o «30' 1 parte» (o pon «1 parte (sin descanso)»). «Calcular minutos» los usa.",
         "Ahí mismo apuntas los <b>cambios</b> (minuto, quién sale y quién entra, con su dorsal) y las <b>tarjetas</b> amarillas y rojas. «Calcular minutos» rellena los minutos de cada jugador con los titulares, los cambios y las expulsiones.",
         "<b>Inicial de la 2ª parte</b> (debajo de «Inicial»): si en el descanso saliste con otro 7 (u otro once), toca a los que <b>empezaron la 2ª parte</b>, aunque no sean los que acabaron la 1ª, y pulsa «Calcular minutos». La app cuenta los minutos de cada uno con ellos y no hace falta apuntar los cambios del descanso uno a uno. Los cambios de la 2ª parte se apuntan como siempre. Gratis para todos.",
         "Más abajo está el apartado del <b>rival</b>: sus cambios (dorsal que sale y dorsal que entra) y sus tarjetas (dorsal y nombre opcional), cada uno con su minuto.",
@@ -12848,6 +12850,7 @@
         "<b>Del rival</b>: al pulsar «🔄 Cambio», «Amarilla» o «Roja», elige arriba el nombre del rival. Pon el dorsal (en las tarjetas, también el nombre si quieres) y pulsa «Apuntar». Salen marcados con el nombre del rival.",
         "<b>⚽ Saque inicial</b>: debajo del reloj, en «¿Quién hace el saque inicial?», toca tu equipo o el rival. Se ve en tu Directo, en el enlace del anotador (que también lo puede elegir) y en el de la familia. En el descanso y en la 2ª parte te recuerda que la 2ª parte la saca el otro equipo. Si te equivocas, toca el otro; si tocas otra vez el marcado, se quita. Fútbol 7, fútbol 11 y sala. Gratis para todos.",
         "Los <b>minutos por parte</b> salen de la categoría del equipo. Si un día se juega con otra duración, cámbialos antes de pulsar «Empezar partido».",
+        "<b>🏆 Partidos de torneo (30 minutos y otros)</b>: antes de pulsar «Empezar partido» elige la duración. Toca un botón de «Torneo» (<b>2×15'</b>, <b>30' 1 parte</b>, 2×10', 20' 1 parte, 25' 1 parte) o pon tú los minutos por parte y, en «Partes», <b>2 partes</b> o <b>1 parte (sin descanso)</b>. En un partido a una parte no hay descanso: el botón es «Terminar partido» directamente, y los minutos de cada jugador se cuentan sobre esos 30 minutos (no sobre 60). Al llegar al tiempo, debajo del reloj sale <b>«⏱ Tiempo cumplido»</b> y el móvil vibra (si puede), para que cierres la parte o el partido a su hora. La duración se guarda en el partido y la ve el anotador (que también termina el partido sin descanso) y el enlace de la familia. También se cambia luego en «Editar partido › Datos del partido». Sirve en fútbol 7, fútbol 11 y sala, y es gratis para todos.",
         "Debajo eliges el <b>capitán</b> y el <b>portero</b>. Al pulsar «Terminar partido», los minutos de cada jugador se calculan solos con los cambios.",
         "<b>Estadísticas en directo</b>: elige arriba qué quieres apuntar (<b>Robo</b>, <b>Pérdida</b>, <b>Tiro a puerta</b>, <b>Tiro fuera</b>, <b>Parada</b>, <b>Asistencia</b> o <b>Falta</b>) y toca al jugador. El número de cada jugador sube al momento. Primero salen los que están en el campo y debajo el banquillo.",
         "<b>Faltas acumuladas</b>: cada «Falta» de un jugador tuyo y cada «Falta del rival» suman a las faltas de esa parte, que salen debajo del reloj (también en el enlace para la familia). En <b>fútbol sala</b>, al llegar a 5 faltas en una parte se pone en rojo y te avisa de que la siguiente es <b>doble penalti</b>. En la 2ª parte empiezan de cero.",
@@ -13238,6 +13241,32 @@
     ftBorrador = true;
   }
   const FTUT = {
+    torneo: {
+      t: "Partidos de torneo",
+      v: "11.128",
+      p: "Partidos de 30 minutos (2×15' o a una parte) con los minutos bien contados.",
+      pasos: [
+        {
+          t: "Partidos de torneo",
+          p: "Te enseño dónde se elige la duración. No se cambia nada mientras miras.",
+          go: () => {
+            $("info").classList.add("hidden");
+          },
+        },
+        {
+          t: "1. Antes de «Empezar partido»",
+          p: "En el Directo, antes de empezar, tienes «Minutos por parte», «Partes» y los botones de «Torneo»: 2×15', 30' 1 parte, 2×10', 20' 1 parte y 25' 1 parte. Toca el que se juega.",
+        },
+        {
+          t: "2. A una parte, sin descanso",
+          p: "Si es a una parte, el botón del reloj es «Terminar partido» directamente y los minutos de cada jugador se cuentan sobre esos minutos. Al llegar al tiempo sale «⏱ Tiempo cumplido» y el móvil vibra.",
+        },
+        {
+          t: "3. Después del partido",
+          p: "En «Editar partido › Datos del partido» puedes cambiar la duración y pulsar «Calcular minutos». Gratis para todos.",
+        },
+      ],
+    },
     ligero: {
       t: "Modo ligero",
       v: "11.119",
@@ -15470,6 +15499,14 @@
       let v = parseInt(e.target.value);
       if (v >= 5 && v <= 60) d.alineacion.parte = v;
       else e.target.value = mdParte(d, state.editing);
+      let t = document.querySelector(".mdata .lv-durtot b");
+      if (t) t.textContent = durTxt(mdParte(d, state.editing), mdPartes(d, state.editing));
+    }
+    if (e.target.id === "mdPartes") {
+      d.alineacion.parte = mdParte(d, state.editing);
+      if (e.target.value === "1") d.alineacion.partes = 1;
+      else delete d.alineacion.partes;
+      render();
     }
     if (e.target.id === "mdCap" || e.target.id === "mdGk") {
       let k = e.target.id === "mdCap" ? "capitan" : "portero";
@@ -15858,6 +15895,7 @@
           lvSqCol = true;
           x._sqS = x.saque || null;
         }
+        if ("partes" in x) lvPtCol = true;
         liveRows[x.partido_id] = x;
       });
     } catch (e) {
@@ -15899,7 +15937,7 @@
   function liveMin(x) {
     if (x.estado === "pre") return 0;
     if (x.estado === "DES") return x.parte_min;
-    if (x.estado === "FIN") return x.parte_min * 2;
+    if (x.estado === "FIN") return x.parte_min * lvPartes(x);
     return (
       Math.floor(liveElapsed(x, serverNow()) / 60000) +
       1 +
@@ -15952,7 +15990,8 @@
     return !!x && Object.prototype.hasOwnProperty.call(x, "saque");
   }
   var lvSqCol = false,
-    lvSqNo = false;
+    lvSqNo = false,
+    lvPtCol = false;
   function lvSaqueHtml(x, edit) {
     if (!lvSqOn(x)) return "";
     let s = x.saque === "n" || x.saque === "r" ? x.saque : "",
@@ -15977,9 +16016,12 @@
       return /^https:\/\/[^\s"'<>]+$/.test(s.url || "") ? `<a href="${esc(s.url)}" target="_blank" rel="noopener sponsored" title="${esc(s.nombre || "")}">${img}</a>` : `<span title="${esc(s.nombre || "")}">${img}</span>`;
     }).join("")}</div></div>`;
   }
+  /* «Tiempo cumplido»: la parte (o el partido a una parte) ya ha llegado a sus minutos */
+  const lvCumple = (x, now) => (x.estado === "1T" || x.estado === "2T") && Number(x.parte_min) > 0 && liveElapsed(x, now) >= x.parte_min * 60000;
+  const lvCumpleTxt = (x) => "⏱ Tiempo cumplido · " + (x.estado === "1T" && lvPartes(x) === 2 ? "toca descanso" : "toca terminar el partido");
   function liveBoard(x, now, own, edit) {
     let c = liveClock(x, now);
-    return `<div class="lv-board"><div class="lv-team">${own ? `<input id="lvTeam" value="${esc(x.equipo)}" maxlength="60" aria-label="Nombre de tu equipo" title="Toca para cambiar el nombre de tu equipo">` : `<span>${esc(x.equipo)}</span>`}</div><div class="lv-score" role="img" aria-label="Marcador ${x.gf} a ${x.gc}"><b>${x.gf}</b><i>-</i><b>${x.gc}</b></div><div class="lv-team"><span>${esc(x.rival)}</span></div></div><div class="lv-clock${x.desde ? " run" : ""}"><span class="lv-st">${x.estado === "1T" || x.estado === "2T" ? "● " + LIVE_EST[x.estado] : x.estado === "pre" ? LIVE_EST.pre : ""}</span><b data-lvmin>${c[0]}</b><small data-lvss>${c[1]}</small></div>${lvSaqueHtml(x, edit)}${liveFalBoard(x)}`;
+    return `<div class="lv-board"><div class="lv-team">${own ? `<input id="lvTeam" value="${esc(x.equipo)}" maxlength="60" aria-label="Nombre de tu equipo" title="Toca para cambiar el nombre de tu equipo">` : `<span>${esc(x.equipo)}</span>`}</div><div class="lv-score" role="img" aria-label="Marcador ${x.gf} a ${x.gc}"><b>${x.gf}</b><i>-</i><b>${x.gc}</b></div><div class="lv-team"><span>${esc(x.rival)}</span></div></div><div class="lv-clock${x.desde ? " run" : ""}"><span class="lv-st">${x.estado === "1T" || x.estado === "2T" ? "● " + (x.estado === "1T" && lvPartes(x) === 1 ? "Parte única" : LIVE_EST[x.estado]) : x.estado === "pre" ? LIVE_EST.pre : ""}</span><b data-lvmin>${c[0]}</b><small data-lvss>${c[1]}</small><span class="lv-cumple" data-lvcum${lvCumple(x, now) ? "" : " hidden"}>${lvCumpleTxt(x)}</span></div>${lvSaqueHtml(x, edit)}${liveFalBoard(x)}`;
   }
   /* Faltas acumuladas por parte (t "fa" en los eventos; r:1 = del rival; p = parte) */
   function liveFal(x) {
@@ -15989,7 +16031,26 @@
     });
     return f;
   }
-  const lvParte = (x) => (x.estado === "2T" || x.estado === "FIN" ? 2 : 1);
+  /* v11.128: partidos de torneo. Partes del partido: 2 (normal) o 1 (parte única, p. ej. 30' seguidos).
+     Va en directos.partes (supabase-partes.sql) y en el partido (alineacion.partes). Sin la columna en el
+     servidor, el entrenador lo sigue teniendo por el partido. */
+  function lvPartes(x) {
+    if (!x) return 2;
+    if (Number(x.partes) === 1) return 1;
+    if (Number(x.partes) === 2) return 2;
+    let m = Array.isArray(state.matches) && state.matches.find((z) => z.id === x.partido_id);
+    return m && m.alineacion && Number(m.alineacion.partes) === 1 ? 1 : 2;
+  }
+  /* Duraciones típicas de torneo: [minutos por parte, partes] */
+  const DUR_TORNEO = [[15, 2], [30, 1], [10, 2], [20, 1], [25, 1]];
+  const durTxt = (pm, pt) => (pt === 1 ? `${pm}' a una parte` : `${pm * 2}' (2×${pm}')`);
+  /* Elegir duración (Directo antes de empezar y editor del partido) */
+  function durHtml(pm, pt, pre, cat) {
+    return `<div class="lv-durbox"><div class="lv-durfila"><label class="lv-dur">Minutos por parte${cat ? ` <small>(${esc(cat)})</small>` : ""}<input id="${pre === "md" ? "mdParte" : pre + "Dur"}" type="number" min="5" max="60" inputmode="numeric" value="${pm}"></label><label class="lv-dur">Partes<select id="${pre}Partes"><option value="2"${pt === 2 ? " selected" : ""}>2 partes</option><option value="1"${pt === 1 ? " selected" : ""}>1 parte (sin descanso)</option></select></label></div><p class="muted lv-durtot">Duración: <b>${durTxt(pm, pt)}</b></p><div class="lv-durchips" role="group" aria-label="Duraciones de torneo"><span class="muted">Torneo:</span>${DUR_TORNEO.map(
+      (d) => `<button type="button" class="chip${d[0] === pm && d[1] === pt ? " on" : ""}" data-dur="${d[0]}" data-durp="${d[1]}" data-durpre="${pre}" aria-pressed="${d[0] === pm && d[1] === pt}">${d[1] === 1 ? d[0] + "' 1 parte" : "2×" + d[0] + "'"}</button>`,
+    ).join("")}</div></div>`;
+  }
+  const lvParte = (x) => (x.estado === "2T" || (x.estado === "FIN" && lvPartes(x) === 2) ? 2 : 1);
   function liveFalBoard(x) {
     let f = liveFal(x),
       h = lvParte(x),
@@ -16152,7 +16213,7 @@
     let pm = Number(x.parte_min) || 45;
     if (x.estado === "pre") return 0;
     if (x.estado === "DES") return pm;
-    if (x.estado === "FIN") return pm * 2;
+    if (x.estado === "FIN") return pm * lvPartes(x);
     return liveElapsed(x, serverNow()) / 60000 + (x.estado === "2T" ? pm : 0);
   }
   function lvMinutos(jug, evs, x) {
@@ -16169,7 +16230,7 @@
     lvMinCtx = { jug, x };
     /* En la 1ª parte (también en su prolongación) no se corta en el minuto de la parte */
     let al = (state.matches.find((z) => z.id === x.partido_id) || {}).alineacion || {};
-    return calcMin(jug, cam, tar, lvAhora(x), x.estado === "1T" || x.estado === "pre" ? null : { pm, ini2: al.ini2 });
+    return calcMin(jug, cam, tar, lvAhora(x), x.estado === "1T" || x.estado === "pre" || lvPartes(x) === 1 ? null : { pm, ini2: al.ini2 });
   }
   /* v11.109: momento exacto (en minutos de partido, con segundos) de un cambio o tarjeta hecho en vivo,
      para que el que entra cuente desde ese segundo y no desde el minuto redondeado */
@@ -16205,13 +16266,13 @@
         `<button class="${cl}" data-live="${k}">${t}</button>`,
       ctl =
         st === "pre"
-          ? `<label class="lv-dur">Minutos por parte${(() => { let c = catOf(m.modalidad, teamOf(m)); return c ? ` <small>(${esc(c[1])})</small>` : ""; })()}<input id="lvDur" type="number" min="5" max="60" inputmode="numeric" value="${x.parte_min}"></label>` +
+          ? durHtml(Number(x.parte_min) || 30, lvPartes(x), "lv", (catOf(m.modalidad, teamOf(m)) || [])[1]) +
             B("start", "Empezar partido", "primary")
           : st === "1T" || st === "2T"
             ? B(run ? "pause" : "resume", run ? "Pausar" : "Reanudar") +
               B(
-                st === "1T" ? "half" : "end",
-                st === "1T" ? "Descanso" : "Terminar partido",
+                st === "1T" && lvPartes(x) === 2 ? "half" : "end",
+                st === "1T" && lvPartes(x) === 2 ? "Descanso" : "Terminar partido",
                 "primary",
               )
             : st === "DES"
@@ -16363,7 +16424,7 @@
     return { 1: [...g[1].values()], 2: [...g[2].values()] };
   }
   const lvSubs = (x) => (Array.isArray(x.eventos) ? x.eventos : []).filter((e) => e.t === "s" && !e.r),
-    lvParteV = (x) => (x.estado === "DES" ? 0 : x.estado === "2T" || x.estado === "FIN" ? 2 : 1);
+    lvParteV = (x) => (x.estado === "DES" ? 0 : x.estado === "2T" || (x.estado === "FIN" && lvPartes(x) === 2) ? 2 : 1);
   /* Plan gratuito: control de ventanas en LIM.vt partidos al mes (Pro, ilimitado) */
   const ventPuedeVer = (id) => esPro() || (envLee().vt || []).includes(id) || envUsados("vt") < LIM.vt;
   function ventPanel(m, x) {
@@ -16405,6 +16466,8 @@
       else if (q === 2) pie = `<p class="lv-vw s">Después de la próxima ventana solo te quedará una en la ${h}ª parte.</p>`;
       else if (q <= 0) pie = `<p class="lv-vw">Ya has usado las ${n} ventanas de la ${h}ª parte.</p>`;
     }
+    /* Partido a una parte (torneo): sin descanso ni 2ª parte */
+    if (lvPartes(x) === 1) return `<div class="lv-vent">${sw}${fila(1)}${x.estado === "FIN" ? '<p class="hint"><b>En diferido</b>: con el partido terminado puedes apuntar cada ventana con su minuto.</p>' : pie}</div>`;
     return `<div class="lv-vent">${sw}${fila(1)}${dsF}${fila(2)}${pie}</div>`;
   }
   /* Cambio de varios a la vez: state.lvSub = {o: [salen], i: [entran]} en el orden tocado */
@@ -16617,6 +16680,10 @@
       return x;
     }
     x = liveRows[id] = (r.data && r.data[0]) || row;
+    if ("partes" in x) lvPtCol = true;
+    /* Duración elegida para este partido (torneo): se pone al crear el directo */
+    if (Number(m.alineacion && m.alineacion.parte) >= 5) x.parte_min = Number(m.alineacion.parte);
+    if (m.alineacion && Number(m.alineacion.partes) === 1) x.partes = 1;
     x._seen = new Set((Array.isArray(x.eventos) ? x.eventos : []).map((e) => e.id));
     x._clk = liveClk(x);
     if (lvSqOn(x)) {
@@ -16675,9 +16742,20 @@
       x.rival = String(m.rival || "").slice(0, 100);
       ch = true;
     }
-    /* Antes de empezar, la duración sigue a la categoría del equipo */
-    if (x.estado === "pre" && catOf(m.modalidad, teamOf(m)) && x.parte_min !== pm) {
+    /* Antes de empezar, la duración sigue a la elegida para el partido (torneo) o, si no, a la categoría */
+    let al = m.alineacion || {};
+    if (x.estado === "pre" && Number(al.parte) >= 5) {
+      if (x.parte_min !== Number(al.parte)) {
+        x.parte_min = Number(al.parte);
+        ch = true;
+      }
+    } else if (x.estado === "pre" && catOf(m.modalidad, teamOf(m)) && x.parte_min !== pm) {
       x.parte_min = pm;
+      ch = true;
+    }
+    let pt = Number(al.partes) === 1 ? 1 : 2;
+    if (x.estado === "pre" && Number(x.partes) !== pt && (pt === 1 || Number(x.partes) === 1)) {
+      x.partes = pt;
       ch = true;
     }
     if (ch) liveSave(x);
@@ -16708,6 +16786,40 @@
     render();
     window.scrollTo(0, 0);
   }
+  /* v11.128: guarda la duración (minutos por parte y partes) en el directo y en el partido */
+  function lvDurGuarda(x, pm, pt) {
+    x.parte_min = pm;
+    x.partes = pt === 1 ? 1 : 2;
+    let m = state.matches.find((z) => z.id === x.partido_id);
+    if (!m) return;
+    if (!m.alineacion || typeof m.alineacion !== "object") m.alineacion = {};
+    let al = m.alineacion;
+    if (Number(al.parte) === pm && (Number(al.partes) === 1) === (pt === 1)) return;
+    al.parte = pm;
+    if (pt === 1) al.partes = 1;
+    else delete al.partes;
+    pendMarcaM(m, true);
+    pendPartido(m);
+  }
+  /* Botones de duración de torneo (2×15', 30' a una parte...) en el Directo y en el editor */
+  document.addEventListener("click", (e) => {
+    let b = e.target.closest && e.target.closest("[data-dur]");
+    if (!b) return;
+    let pm = Number(b.dataset.dur),
+      pt = Number(b.dataset.durp) === 1 ? 1 : 2;
+    if (b.dataset.durpre === "lv") {
+      let x = state.live && liveRows[state.live];
+      if (!x || x.estado !== "pre") return;
+      lvDurGuarda(x, pm, pt);
+      liveSave(x);
+    } else if (state.draft) {
+      state.draft.alineacion.parte = pm;
+      if (pt === 1) state.draft.alineacion.partes = 1;
+      else delete state.draft.alineacion.partes;
+    } else return;
+    note("Duración del partido: " + durTxt(pm, pt) + ".", true);
+    render();
+  });
   /* Guarda en orden (una petición detrás de otra) para que no se pisen */
   function liveSave(x, after, reenvio) {
     /* Primero se apunta en el móvil (v11.90): sin cobertura se queda pendiente de enviar */
@@ -16732,6 +16844,7 @@
             desde: x.desde,
             eventos: x.eventos,
             ...(lvSqCol && !lvSqNo ? { saque: x.saque === "n" || x.saque === "r" ? x.saque : null } : {}),
+            ...(lvPtCol ? { partes: lvPartes(x) } : {}),
           }),
           r,
           ch = [],
@@ -16881,6 +16994,7 @@
       x.acum_ms = Number(s.acum_ms) || 0;
       x.desde = s.desde || null;
       if (Number(s.parte_min)) x.parte_min = Number(s.parte_min);
+      if (Number(s.partes) === 1 || Number(s.partes) === 2) x.partes = Number(s.partes);
       x._clk = sc;
       x._cambio = x._clkSrv = true;
     }
@@ -16970,6 +17084,8 @@
     liveGolSync(x, m, pid, d, r0);
     anTirSync(x, m);
     if (Number(x.parte_min)) m.alineacion.parte = Number(x.parte_min);
+    if (lvPartes(x) === 1) m.alineacion.partes = 1;
+    else delete m.alineacion.partes;
     /* Cambios y tarjetas del Directo al partido (lo apuntado a mano después se respeta) */
     let al = m.alineacion,
       ev = Array.isArray(x.eventos) ? x.eventos : [],
@@ -17006,7 +17122,7 @@
     al.lvH = liveHuella(x);
     /* Al terminar, los minutos de cada jugador salen solos de los cambios */
     if (fin && (ev.some((z) => ["s", "a", "r"].includes(z.t) && !z.r) || entries(m).every((z) => !Number(z.minutes)))) {
-      let mins = calcMin(entries(m), mdList(al, "cambios"), mdList(al, "tarjetas"), (Number(x.parte_min) || 30) * 2, { pm: Number(x.parte_min) || 30, ini2: al.ini2 });
+      let mins = calcMin(entries(m), mdList(al, "cambios"), mdList(al, "tarjetas"), (Number(x.parte_min) || 30) * lvPartes(x), lvPartes(x) === 1 ? null : { pm: Number(x.parte_min) || 30, ini2: al.ini2 });
       entries(m).forEach((z) => (z.minutes = Math.round(mins[z.id] || 0)));
     }
     let sq = pendMarcaM(m),
@@ -17577,6 +17693,7 @@
       if (k === "start") {
         let d = parseInt(($("lvDur") || {}).value);
         if (d >= 5 && d <= 60) x.parte_min = d;
+        lvDurGuarda(x, x.parte_min, ($("lvPartes") || {}).value === "1" ? 1 : lvPartes(x));
         x.estado = "1T";
         x.acum_ms = 0;
         liveStart(x);
@@ -17597,7 +17714,7 @@
         x.estado = "FIN";
         if (x.gf > x.gc) valoraMomento("victoria");
       }
-      if (k === "reopen") x.estado = "2T";
+      if (k === "reopen") x.estado = lvPartes(x) === 1 ? "1T" : "2T";
       if (k === "m-" || k === "m+") {
         let run = !!x.desde;
         livePause(x);
@@ -17645,21 +17762,34 @@
       render();
     }
     if (e.target.id === "lvSubMin") state.lvSubMin = e.target.value;
-    if (e.target.id === "lvDur") {
-      let d = parseInt(e.target.value);
-      if (d >= 5 && d <= 60) {
-        x.parte_min = d;
-        liveSave(x);
-      }
+    if (e.target.id === "lvDur" || e.target.id === "lvPartes") {
+      let d = parseInt(($("lvDur") || {}).value);
+      if (!(d >= 5 && d <= 60)) d = Number(x.parte_min) || 30;
+      lvDurGuarda(x, d, ($("lvPartes") || {}).value === "1" ? 1 : 2);
+      liveSave(x);
+      render();
     }
   });
   setInterval(() => {
     let x = state.live ? liveRows[state.live] : pubRow;
     if (!x || !x.desde) return;
-    let c = liveClock(x, serverNow());
+    let c = liveClock(x, serverNow()),
+      cu = lvCumple(x, serverNow());
     document
       .querySelectorAll("[data-lvmin]")
       .forEach((n) => (n.textContent = c[0]));
+    document.querySelectorAll("[data-lvcum]").forEach((n) => {
+      if (n.hidden === !cu) return;
+      n.hidden = !cu;
+      n.textContent = lvCumpleTxt(x);
+      /* Aviso (una vez por parte) al entrenador: vibra si el móvil puede */
+      if (cu && state.live && x._cum !== x.estado) {
+        x._cum = x.estado;
+        try {
+          navigator.vibrate && navigator.vibrate([300, 150, 300]);
+        } catch (z) {}
+      }
+    });
     document
       .querySelectorAll("[data-lvss]")
       .forEach((n) => (n.textContent = c[1]));
@@ -22247,7 +22377,7 @@
         st === "pre"
           ? R("start", "Empezar partido", "primary")
           : st === "1T" || st === "2T"
-            ? R(run ? "pause" : "resume", run ? "Pausar" : "Reanudar") + (st === "1T" ? R("half", "Descanso", "primary") : R("end", "Terminar partido", "primary"))
+            ? R(run ? "pause" : "resume", run ? "Pausar" : "Reanudar") + (st === "1T" && lvPartes(x) === 2 ? R("half", "Descanso", "primary") : R("end", "Terminar partido", "primary"))
             : st === "DES"
               ? R("start2", "Empezar 2ª parte", "primary")
               : "";
@@ -22262,7 +22392,7 @@
     }<div class="lv-ctl an-fal">${B("fan", `Falta nuestra <b>${f["n" + h]}</b>`)}${B("far", `Falta del rival <b>${f["r" + h]}</b>`)}</div><div class="lv-ctl lv-more">${B("sub", x.estado === "DES" ? "🔄 Cambio del descanso" : "🔄 Cambio")}${B("a", '<i class="tj a"></i>Amarilla')}${B("r", '<i class="tj r"></i>Roja')}</div>${
       x.estado === "DES"
         ? '<p class="hint">Descanso: los cambios que apuntes ahora no gastan ventana.</p>'
-        : x.estado === "2T" || x.estado === "FIN"
+        : x.estado === "2T" || (x.estado === "FIN" && lvPartes(x) === 2)
           ? `<div class="lv-ctl">${B("subds", "🔄 Cambio del descanso (no gasta ventana)")}</div>`
           : ""
     }${anPickHtml()}${

@@ -9107,3 +9107,65 @@ html.ligero *::after {
   color: var(--on-lime);
   border-color: var(--lime);
 }
+/* v11.126 duración del partido (torneo: 2×15', 30' a una parte...) */
+.lv-durbox {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  width: 100%;
+}
+.lv-durfila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.lv-dur select {
+  min-height: 40px;
+}
+.lv-durtot {
+  margin: 0;
+  font-size: 14px;
+}
+.lv-durchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.lv-durchips .chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+}
+.lv-durchips .chip.on {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--on-lime);
+}
+.lv-clock {
+  flex-wrap: wrap;
+}
+.lv-cumple {
+  display: block;
+  flex: 1 0 100%;
+  text-align: center;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--draw);
+  animation: lvcum 1s ease-in-out infinite alternate;
+}
+.lv-cumple[hidden] {
+  display: none;
+}
+@keyframes lvcum {
+  from { opacity: 1; }
+  to { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv-cumple { animation: none; }
+}
