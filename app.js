@@ -405,28 +405,53 @@
     mdList = (al, k) =>
       (al && Array.isArray(al[k]) ? al[k] : []).filter((z) => z && typeof z === "object"),
     rid = () => Math.random().toString(36).slice(2, 10);
-  /* Minutos jugados según titulares, cambios y expulsiones (roja o 2ª amarilla). */
-  function calcMin(players, cambios, tarjetas, total) {
+  /* Minutos jugados según titulares, cambios y expulsiones (roja o 2ª amarilla).
+     v11.125: con o.pm (minutos por parte) se ordena por 1ª parte, descanso y 2ª parte (los cambios de la
+     prolongación de la 1ª parte ya no se cuentan después de los del descanso) y, con o.ini2, el once
+     (o el 7) que empieza la 2ª parte es el que marque el entrenador, aunque no sea el que acabó la 1ª. */
+  function calcMin(players, cambios, tarjetas, total, o) {
     let on = {},
       out = {},
       am = {},
-      ev = [];
+      ev = [],
+      pm = o && Number(o.pm) > 0 ? Number(o.pm) : 0,
+      ini2 = o && Array.isArray(o.ini2) ? o.ini2.filter((id) => players.some((p) => p.id === id)) : [],
+      fase = (z, sub) => (!pm ? 0 : z.ds ? 1 : z.p === 1 ? 0 : z.p === 2 ? 2 : Number(z.m) > pm ? 2 : sub && Number(z.m) === pm ? 1 : 0);
+    if (!pm || total < pm) ini2 = [];
     players.forEach((p) => {
       out[p.id] = 0;
       if (p.starter) on[p.id] = 0;
     });
-    cambios.forEach((c) => ev.push({ m: Number(c.m) || 0, s: c.sale, e: c.entra }));
+    cambios.forEach((c, i) => ev.push({ m: Number(c.m) || 0, s: c.sale, e: c.entra, f: fase(c, 1), i }));
     tarjetas
       .slice()
-      .sort((a, b) => (Number(a.m) || 0) - (Number(b.m) || 0))
-      .forEach((t) => {
+      .sort((a, b) => fase(a) - fase(b) || (Number(a.m) || 0) - (Number(b.m) || 0))
+      .forEach((t, i) => {
         if (t.c === "a") am[t.pid] = (am[t.pid] || 0) + 1;
-        if (t.c === "r" || am[t.pid] === 2) ev.push({ m: Number(t.m) || 0, s: t.pid, x: 1 });
+        if (t.c === "r" || am[t.pid] === 2) ev.push({ m: Number(t.m) || 0, s: t.pid, x: 1, f: fase(t), i: 1000 + i });
       });
-    ev.sort((a, b) => a.m - b.m);
-    let fuera = {};
+    ev.sort((a, b) => a.f - b.f || a.m - b.m || a.i - b.i);
+    let fuera = {},
+      dos = false,
+      empieza2 = () => {
+        /* Al empezar la 2ª parte: salen los que no están en el 7 de la 2ª parte y entran los que sí */
+        dos = true;
+        if (!ini2.length) return;
+        Object.keys(on).forEach((id) => {
+          if (!ini2.includes(id)) {
+            out[id] += pm - on[id];
+            delete on[id];
+          }
+        });
+        ini2.forEach((id) => {
+          if (!(id in on) && !fuera[id]) on[id] = pm;
+        });
+      };
     ev.forEach((e) => {
+      if (ini2.length && e.f === 1) return; /* el 7 de la 2ª parte ya dice cómo quedó tras el descanso */
+      if (e.f === 2 && !dos) empieza2();
       let m = Math.min(total, Math.max(0, e.m));
+      if (pm) m = e.f === 0 ? Math.min(m, pm) : e.f === 1 ? Math.min(total, pm) : Math.max(Math.min(pm, total), m);
       if (e.s in on) {
         out[e.s] += m - on[e.s];
         delete on[e.s];
@@ -434,7 +459,8 @@
       if (e.x) fuera[e.s] = 1;
       if (e.e && e.e in out && !(e.e in on) && !fuera[e.e]) on[e.e] = m;
     });
-    Object.keys(on).forEach((id) => (out[id] += total - on[id]));
+    if (!dos && pm && total > pm) empieza2();
+    Object.keys(on).forEach((id) => (out[id] += Math.max(0, total - on[id])));
     return out;
   }
   /* Estadísticas de cada jugador en el partido (v11.2). Van en su ficha de convocado:
@@ -5734,7 +5760,7 @@
     g.fillText("app.monetizaplus.com", W - 70, H - 50);
     return cv;
   }
-  /* ===== Ficha del partido en PDF (v11.125) =====
+  /* ===== Ficha del partido en PDF (v11.127) =====
      Petición de un entrenador: «descargar la ficha de cada partido en un PDF, como el de
      asistencia». Desde «Ver resumen y estadísticas» › «Ficha del partido en PDF»: resultado,
      goles con su minuto, convocados con minutos, titulares, capitán, portero y tarjetas, las
@@ -10595,8 +10621,24 @@
             : "")
         : '<span class="muted">Toca una posición para elegir jugador, o arrástralo desde arriba.</span>'
     }</div></div>
-<div><h3>Convocatoria</h3><div style="height:8px"></div><div class="checkline muted"><span>Jugador</span><span>Conv.</span><span>Inicial</span><span>Min.</span><span>Goles</span></div>${choices || '<div class="blank">Añade primero jugadores en Plantilla.</div>'}<h3 style="margin-top:18px">Inicial</h3><div style="margin-top:6px">${start.map((x) => `<span class="badge">${esc(name(x.id))}</span>`).join("") || '<span class="muted">Selecciona titulares.</span>'}</div>${mdEditor(d, gk)}</div></div>
+<div><h3>Convocatoria</h3><div style="height:8px"></div><div class="checkline muted"><span>Jugador</span><span>Conv.</span><span>Inicial</span><span>Min.</span><span>Goles</span></div>${choices || '<div class="blank">Añade primero jugadores en Plantilla.</div>'}<h3 style="margin-top:18px">Inicial</h3><div style="margin-top:6px">${start.map((x) => `<span class="badge">${esc(name(x.id))}</span>`).join("") || '<span class="muted">Selecciona titulares.</span>'}</div>${mdIni2Html(d)}${mdEditor(d, gk)}</div></div>
 <div class="savebar"><button class="primary" data-action="save" ${state.busy ? "disabled" : ""}>${ic("check", 20)}Guardar partido</button><button class="secondary" data-action="cancel">Cancelar</button></div></section>`;
+  }
+  /* Inicial de la 2ª parte (v11.125, idea de un entrenador de fútbol 7): en el descanso se puede salir con
+     otro 7 (u otro once) distinto del que acabó la 1ª parte. Se marca aquí y los minutos se cuentan con él,
+     sin tener que apuntar los cambios del descanso uno a uno. al.ini2 = [ids]. Gratis para todos. */
+  const mdIni2 = (d) => {
+    let conv = new Set(d.players.map((x) => x.id));
+    return (Array.isArray(d.alineacion.ini2) ? d.alineacion.ini2 : []).filter((id) => conv.has(id));
+  };
+  function mdIni2Html(d) {
+    if (!d.players.length) return "";
+    let sel = mdIni2(d),
+      n = modeCount(),
+      conv = d.players.map((x) => x.id).sort((a, b) => name(a).localeCompare(name(b), "es"));
+    return `<h3 style="margin-top:18px" id="ini2T">Inicial de la 2ª parte <small class="muted">(opcional)</small></h3><p class="hint">Si en el descanso cambiaste a varios, toca a los ${n} que <b>empezaron la 2ª parte</b>. Los minutos se cuentan con ellos aunque no sean los que acabaron la 1ª, sin apuntar los cambios del descanso uno a uno. Los cambios de la 2ª parte se apuntan como siempre. Luego pulsa «Calcular minutos».</p><div class="slotmenu ini2" role="group" aria-labelledby="ini2T">${conv
+      .map((id) => `<button type="button" class="${sel.includes(id) ? "selected" : ""}" data-ini2="${esc(id)}" aria-pressed="${sel.includes(id)}">${esc(dname(id))}</button>`)
+      .join("")}</div><p class="muted" data-ini2n>${sel.length ? `${sel.length} de ${n} marcados${sel.length !== n ? ` · ${sel.length < n ? "faltan" : "sobran"} ${Math.abs(n - sel.length)}` : " ✓"}` : "Sin marcar: la 2ª parte empieza con los que acabaron la 1ª y los cambios del descanso."}</p><div class="hbtns"><button type="button" class="secondary small" data-mdcalc="1">Calcular minutos</button>${sel.length ? '<button type="button" class="secondary small" data-ini2="__no">Quitar el inicial de la 2ª parte</button>' : ""}</div>`;
   }
   /* Minuto de los goles (v11.64): si el partido se llevó en Directo vienen de ahí; si no, se apuntan aquí. */
   function mdGoles(d) {
@@ -10800,10 +10842,20 @@
     if (!d || state.live || !e.target.closest) return;
     let a = e.target.closest("[data-mdadd]"),
       r = e.target.closest("[data-mddel]"),
-      c = e.target.closest("[data-mdcalc]");
-    if (!a && !r && !c) return;
+      c = e.target.closest("[data-mdcalc]"),
+      i2 = e.target.closest("[data-ini2]");
+    if (!a && !r && !c && !i2) return;
     if (viendo) return note(SOLO_VER);
     let al = d.alineacion;
+    if (i2) {
+      let id = i2.dataset.ini2,
+        L = mdIni2(d);
+      if (id === "__no") L = [];
+      else if (L.includes(id)) L = L.filter((z) => z !== id);
+      else L.push(id);
+      if (L.length) al.ini2 = L;
+      else delete al.ini2;
+    }
     if (a) {
       let k = a.dataset.mdadd;
       al[k] = mdList(al, k);
@@ -10822,9 +10874,11 @@
       al[k].splice(Number(r.dataset.i), 1);
     }
     if (c) {
-      let mins = calcMin(d.players, mdList(al, "cambios").filter((z) => z.sale || z.entra), mdList(al, "tarjetas"), mdTotal(state.editing));
+      let i2L = mdIni2(d),
+        mins = calcMin(d.players, mdList(al, "cambios").filter((z) => z.sale || z.entra), mdList(al, "tarjetas"), mdTotal(state.editing), { pm: mdParte(d, state.editing), ini2: i2L });
       d.players.forEach((p) => (p.minutes = Math.round(mins[p.id] || 0)));
-      note("Minutos calculados con los titulares, los cambios y las expulsiones. Puedes retocarlos.", true);
+      if (i2L.length && i2L.length !== modeCount()) note(`Minutos calculados, pero en el inicial de la 2ª parte hay ${i2L.length} y deberían ser ${modeCount()}. Revísalo.`);
+      else note(`Minutos calculados con los titulares${i2L.length ? ", el inicial de la 2ª parte" : ""}, los cambios y las expulsiones. Puedes retocarlos.`, true);
     }
     render();
   });
@@ -11623,6 +11677,8 @@
       ["capitan", "portero"].forEach((k) => {
         if (al[k] && !conv.has(al[k])) delete al[k];
       });
+      if (Array.isArray(al.ini2)) al.ini2 = al.ini2.filter((id) => conv.has(id));
+      if (!Array.isArray(al.ini2) || !al.ini2.length) delete al.ini2;
     }
     let starters = new Set(d.players.filter((x) => x.starter).map((x) => x.id));
     d.alineacion.slots = Object.fromEntries(
@@ -12997,6 +13053,7 @@
         "<b>Minuto de los goles</b>: si no llevaste el partido en el Directo, al editarlo escribe en «Minuto de los goles» los minutos de vuestros goles y de los del rival, separados por comas (por ejemplo 12, 34, 78). Sirven para «¿En qué minutos marcamos?» y para los goles encajados de cada portero, en Estadísticas. Con el Directo se apuntan solos.",
         "En «Datos del partido» también están los <b>minutos por parte</b> de ese partido (salen de la categoría o del Directo). «Calcular minutos» los usa.",
         "Ahí mismo apuntas los <b>cambios</b> (minuto, quién sale y quién entra, con su dorsal) y las <b>tarjetas</b> amarillas y rojas. «Calcular minutos» rellena los minutos de cada jugador con los titulares, los cambios y las expulsiones.",
+        "<b>Inicial de la 2ª parte</b> (debajo de «Inicial»): si en el descanso saliste con otro 7 (u otro once), toca a los que <b>empezaron la 2ª parte</b>, aunque no sean los que acabaron la 1ª, y pulsa «Calcular minutos». La app cuenta los minutos de cada uno con ellos y no hace falta apuntar los cambios del descanso uno a uno. Los cambios de la 2ª parte se apuntan como siempre. Gratis para todos.",
         "Más abajo está el apartado del <b>rival</b>: sus cambios (dorsal que sale y dorsal que entra) y sus tarjetas (dorsal y nombre opcional), cada uno con su minuto.",
         "Los cambios y tarjetas que apuntes en el Directo aparecen solos aquí. Si el partido va con <b>ventanas de cambios</b>, debajo de los cambios ves cuántas ventanas has usado en cada parte (los cambios del mismo minuto cuentan como una sola ventana) y puedes quitarlas o ponerlas con la casilla. Las tarjetas de cada jugador salen en su ficha de Plantilla y en Estadísticas.",
         "En <b>Estadísticas de cada jugador</b> tienes una tabla con los robos, pérdidas, tiros a puerta, tiros fuera, paradas, asistencias y faltas de cada convocado (desliza a los lados si no cabe). Se rellena sola desde el Directo y puedes corregirla o apuntarla a mano después del partido. Debajo están las <b>faltas acumuladas</b> de cada parte y, en el apartado del rival, sus <b>tiros</b>.",
@@ -13055,7 +13112,7 @@
         "<b>Cuántos te siguen</b>: en el Directo, debajo del marcador (y en la cámara), ves cuántas personas tienen abierto ahora el enlace del directo, por ejemplo «👁 12 personas están viendo el directo ahora». Cuenta a todos los que lo miran, con vídeo o solo el marcador, y se actualiza cada 15 segundos. Quien sigue el partido desde el enlace también ve cuántos son. Gratis para todos.",
         "<b>La familia en el enlace del directo</b>: mientras ven el vídeo, su pantalla tampoco se apaga. Si giran el móvil, el vídeo se pone en grande en toda la pantalla, con el marcador dentro. Si se les corta la conexión, el vídeo vuelve solo.",
         "<b>Si te llaman mientras grabas o emites</b>: no se corta nada. La grabación y el vídeo en directo siguen; mientras dura la llamada la cámara o el sonido pueden quedarse en pausa y sale el aviso «Cámara o sonido en pausa», y la familia ve «Pausa» con el marcador al día. Tu conversación no se graba ni se oye en el directo. Al colgar, la cámara y el sonido vuelven solos (no cierres la cámara). Si contestas y sales de la app, vuelve a ella al colgar. <b>Si sales de la app grabando</b> (por ejemplo a WhatsApp a mandar el enlace): el móvil para la cámara mientras estás fuera, así que la grabación se pausa sola esos segundos y sigue sola al volver; el vídeo guardado no tiene cortes ni el cartel «Pausa» (la familia del directo sí ve «Pausa» ese rato). Mientras, en la cámara pone «⏸ Sin imagen: sigue sola». <b>Avisos del móvil</b> (por ejemplo el de batería baja al 20 % en iPhone, o una alarma): cortan un momento el micrófono, pero la grabación sigue; ese momento queda en silencio y el sonido vuelve solo en el mismo vídeo. Para un partido entero, conecta el móvil a una batería externa. Para que no te interrumpan, pon el móvil en modo «No molestar» o en modo avión con wifi durante el partido (en modo avión solo puedes emitir con wifi).",
-        "<b>🎥 Mis vídeos: el vídeo se guarda solo</b>: mientras grabas (con «● Grabar» o al emitir el directo, en el partido o en el entreno), el vídeo se va guardando en tu móvil, sin subirlo a internet. Al pulsar <b>«Parar»</b>, al cortar el directo o si el anotador para la grabación, <b>ya está guardado</b> en <b>«Mis vídeos»</b>, sin tocar nada: lo ves en <b>Inicio › Mis vídeos</b> o en <b>Mi cuenta › 🎥 Mis vídeos</b>. Si la app se cierra grabando (se apaga la pantalla, una llamada, se queda sin batería), lo grabado hasta ese momento también se queda ahí y al volver a abrir la app te sale «🎥 Tu vídeo está a salvo» (o lo ves ya en «Mis vídeos»). Funciona en todos los iPhone y iPad, también en los que Safari no deja guardar el vídeo de la forma normal. <b>¿No encuentras el vídeo?</b> Míralo en <b>Inicio › 🎥 Mis vídeos</b> del mismo móvil con el que grabaste: en iPhone no está en Fotos hasta que pulsas «Guardar en Fotos». <b>En Android</b>, además, se baja solo a <b>Descargas</b> y lo ves en la galería (lo quitas en «Mis vídeos» si no lo quieres). <b>En iPhone y iPad</b> el sistema no deja que ninguna app meta un vídeo en Fotos sin que tú lo pulses: desde «Mis vídeos» pulsa «Guardar en Fotos» y elige «Guardar vídeo» cuando quieras. En «Mis vídeos» también puedes verlo (▶ Ver), compartirlo y borrarlo; ocupan espacio en el móvil, así que borra los que ya tengas en la galería. Plan gratuito: «Mis vídeos» guarda <b>3 vídeos</b> (los de más se quedan 7 días); con Pro, sin límite.",
+        "<b>🎥 Mis vídeos: el vídeo se guarda solo</b>: mientras grabas (con «● Grabar» o al emitir el directo, en el partido o en el entreno), el vídeo se va guardando en tu móvil, sin subirlo a internet. Al pulsar <b>«Parar»</b>, al cortar el directo o si el anotador para la grabación, <b>ya está guardado</b> en <b>«Mis vídeos»</b>, sin tocar nada: lo ves en <b>Inicio › Mis vídeos</b> o en <b>Mi cuenta › 🎥 Mis vídeos</b>. Si la app se cierra grabando (se apaga la pantalla, una llamada, se queda sin batería), lo grabado hasta ese momento también se queda ahí y al volver a abrir la app te sale «🎥 Tu vídeo está a salvo» (o lo ves ya en «Mis vídeos»). Funciona en todos los iPhone y iPad, también en los que Safari no deja guardar el vídeo de la forma normal. <b>Partidos enteros en iPhone y iPad</b>: lo que ya está guardado en «Mis vídeos» deja de ocupar memoria mientras grabas, así Safari no cierra la app aunque grabes los dos tiempos seguidos; al pulsar «Parar» sale unos segundos «⏳ Preparando el vídeo…». En «Mis vídeos» cada vídeo se prepara al tocarlo: si tarda un poco, sale «✅ Vídeo preparado» y pulsas otra vez «Guardar en Fotos». <b>¿No encuentras el vídeo?</b> Míralo en <b>Inicio › 🎥 Mis vídeos</b> del mismo móvil con el que grabaste: en iPhone no está en Fotos hasta que pulsas «Guardar en Fotos». <b>En Android</b>, además, se baja solo a <b>Descargas</b> y lo ves en la galería (lo quitas en «Mis vídeos» si no lo quieres). <b>En iPhone y iPad</b> el sistema no deja que ninguna app meta un vídeo en Fotos sin que tú lo pulses: desde «Mis vídeos» pulsa «Guardar en Fotos» y elige «Guardar vídeo» cuando quieras. En «Mis vídeos» también puedes verlo (▶ Ver), compartirlo y borrarlo; ocupan espacio en el móvil, así que borra los que ya tengas en la galería. Plan gratuito: «Mis vídeos» guarda <b>3 vídeos</b> (los de más se quedan 7 días); con Pro, sin límite.",
         "<b>📍 Seguir a un jugador en el vídeo (mapa de calor automático)</b>: en <b>«Mis vídeos»</b>, pulsa <b>«📍 Seguir a un jugador»</b> en un vídeo (o «📂 Usar un vídeo del móvil» para uno de la galería, de Veo o de otra cámara). <b>1.</b> Arrastra los 4 puntos a las esquinas del campo (1 y 2 en la banda de enfrente, 3 y 4 en la tuya; si no se ven, déjalos fuera de la imagen, donde estarían) hasta que las líneas amarillas encajen con las del campo, y elige si se ve todo el campo o una mitad y hacia dónde atacáis. <b>2.</b> Elige el partido y el jugador, busca un momento en que se le vea solo y <b>tócalo</b>: sale un punto con su dorsal. <b>3.</b> Pulsa <b>«▶ Seguirlo»</b>: el vídeo avanza (1x, 2x o 3x) y la app lo sigue sola. Si se cruza con otro o se tapan y no está segura, se para y te pide tocarlo otra vez; si ves que se equivoca, pon el dedo encima de él y llévalo. En el descanso pulsa <b>«⇄ Cambio de campo»</b>. Al terminar, «Ver el mapa»: su mapa de calor, el tiempo en defensa, medio y ataque, por qué carril se mueve y los metros que ha recorrido (aproximados). «Guardar en el partido» y lo verás en su ficha («📍 Dónde se mueve»). Para que salga bien: <b>móvil quieto en trípode</b>, viendo el campo abierto y <b>sin «Seguir la jugada»</b> (si la imagen se mueve o hace zoom, las posiciones no valen). Todo se hace en tu móvil, no se sube nada. Plan gratuito: guardar <b>1 jugador al mes</b> (seguirlo y ver el mapa, siempre); con Pro, sin límite.",
         "Grabar vídeo gasta mucha batería y calienta el móvil. Para un partido entero, conéctalo a una <b>batería externa</b> o al cargador, quita el <b>ahorro de batería</b>, baja el brillo y no lo dejes al sol: si se calienta demasiado o se queda sin batería, el móvil se puede apagar solo.",
         "<b>Enlaces antes del partido</b>: no hace falta esperar a estar en el campo. En «Partidos», debajo de un partido que aún no se ha jugado, pulsa <b>«Preparar enlaces del directo»</b> (o, al editar el partido, «Enlaces del directo»). Ahí mandas por WhatsApp el <b>enlace para la familia</b> y creas y mandas el <b>enlace del anotador</b>. Son los mismos enlaces del Directo: cuando pulses «Empezar partido» se ponen en marcha solos, sin mandar nada más. Si cambias el rival o los convocados, el anotador los ve al momento.",
@@ -13789,7 +13846,7 @@
     },
     fichapdf: {
       t: "Ficha del partido en PDF",
-      v: "11.125",
+      v: "11.127",
       p: "Descarga la ficha de cada partido en PDF: resultado, goles, minutos de cada jugador, cambios, tarjetas y estadísticas.",
       pasos: [
         {
@@ -16386,12 +16443,15 @@
       tar = [];
     lvOrden(Array.isArray(evs) ? evs : [], pm).forEach((e) => {
       if (e.r) return;
-      let t = e.ds ? pm : e.ms >= 0 ? e.ms / 60000 : Number(e.m) || 0;
-      if (e.t === "s") cam.push({ m: t, sale: e.pid, entra: e.pin });
-      if (e.t === "a" || e.t === "r") tar.push({ m: t, pid: e.pid, c: e.t });
+      let t = e.ds ? pm : e.ms >= 0 ? e.ms / 60000 : Number(e.m) || 0,
+        f = { ...(e.ds ? { ds: 1 } : {}), ...(e.p ? { p: e.p } : {}) };
+      if (e.t === "s") cam.push({ m: t, sale: e.pid, entra: e.pin, ...f });
+      if (e.t === "a" || e.t === "r") tar.push({ m: t, pid: e.pid, c: e.t, ...f });
     });
     lvMinCtx = { jug, x };
-    return calcMin(jug, cam, tar, lvAhora(x));
+    /* En la 1ª parte (también en su prolongación) no se corta en el minuto de la parte */
+    let al = (state.matches.find((z) => z.id === x.partido_id) || {}).alineacion || {};
+    return calcMin(jug, cam, tar, lvAhora(x), x.estado === "1T" || x.estado === "pre" ? null : { pm, ini2: al.ini2 });
   }
   /* v11.109: momento exacto (en minutos de partido, con segundos) de un cambio o tarjeta hecho en vivo,
      para que el que entra cuente desde ese segundo y no desde el minuto redondeado */
@@ -17203,7 +17263,7 @@
       .concat(ev.filter((z) => z.t === "s" && !z.r && !hay.has(z.id)).map((z) => ({ id: z.id, m: Number(z.m) || 0, sale: z.pid || "", entra: z.pin || "", lv: 1, ...(z.v ? { v: z.v } : {}), ...(z.p ? { p: z.p } : {}), ...(z.ds ? { ds: 1 } : {}) })))
       .sort(byMin);
     al.tarjetas = mano("tarjetas")
-      .concat(ev.filter((z) => (z.t === "a" || z.t === "r") && !z.r && !hay.has(z.id)).map((z) => ({ id: z.id, m: Number(z.m) || 0, pid: z.pid || "", c: z.t, lv: 1 })))
+      .concat(ev.filter((z) => (z.t === "a" || z.t === "r") && !z.r && !hay.has(z.id)).map((z) => ({ id: z.id, m: Number(z.m) || 0, pid: z.pid || "", c: z.t, lv: 1, ...(z.p ? { p: z.p } : {}) })))
       .sort(byMin);
     /* Del rival no hay plantilla: se guarda el dorsal (y el nombre si lo pones) */
     al.cambiosR = mano("cambiosR")
@@ -17228,7 +17288,7 @@
     al.lvH = liveHuella(x);
     /* Al terminar, los minutos de cada jugador salen solos de los cambios */
     if (fin && (ev.some((z) => ["s", "a", "r"].includes(z.t) && !z.r) || entries(m).every((z) => !Number(z.minutes)))) {
-      let mins = calcMin(entries(m), mdList(al, "cambios"), mdList(al, "tarjetas"), (Number(x.parte_min) || 30) * 2);
+      let mins = calcMin(entries(m), mdList(al, "cambios"), mdList(al, "tarjetas"), (Number(x.parte_min) || 30) * 2, { pm: Number(x.parte_min) || 30, ini2: al.ini2 });
       entries(m).forEach((z) => (z.minutes = Math.round(mins[z.id] || 0)));
     }
     let sq = pendMarcaM(m),
@@ -17279,6 +17339,8 @@
     if (!Array.isArray(x.eventos)) x.eventos = [];
     if (lvCount(x) >= 80) return note("Demasiadas jugadas apuntadas en este partido.");
     let e = { id: rid(), m: liveMin(x), t };
+    /* v11.125: la parte, para que un cambio en la prolongación de la 1ª no cuente como de la 2ª */
+    if (x.estado === "1T" || x.estado === "2T") e.p = lvParte(x);
     lvMs(e, x);
     liveWho(e, pid);
     if (pin) liveWho(e, pin, "i");
@@ -19098,6 +19160,8 @@
       return null;
     }
     r.trozos = [];
+    /* v11.126: en iPhone/iPad, cada trozo ya guardado en «Mis vídeos» se suelta de la memoria (ver vgTrozo) */
+    r.vgLig = vgLigero() && !window.__mfParteMs;
     r.mfIdx = c.nParte++;
     c.tipo = r.mimeType || tipo || "video/webm";
     r.ondataavailable = (e) => {
@@ -19115,7 +19179,7 @@
         return;
       }
       r.trozos.push(e.data);
-      vgTrozo(c, r, e.data);
+      vgTrozo(c, r, e.data, r.trozos.length - 1);
     };
     r.onerror = () => {
       if (c.rec === r) c.cortada = true;
@@ -19219,6 +19283,26 @@
   }
   const camPartes = (c) => (c.partes || []).map((x, i) => x && ((x.i = i), x)).filter(Boolean),
     camTodoOk = (c) => camPartes(c).every((x) => x.ok);
+  /* v11.126: el vídeo entero de una grabación «ligera»: los trozos ya guardados en «Mis vídeos» (los primeros
+     r.vgN, en orden) más los que aún están en memoria. Se espera a que se guarde lo que estaba en fila. */
+  async function camBlobDe(c, r) {
+    let q, bs;
+    for (let i = 0; i < 5; i++) {
+      do {
+        q = r.vgQ;
+        await q;
+      } while (q !== r.vgQ);
+      bs = await vgTrozosDe(r.vid);
+      if (q === r.vgQ) break;
+    }
+    let n = r.vgN || 0,
+      resto = r.trozos.slice(n).filter(Boolean);
+    /* Si no se ha podido leer lo guardado, al menos lo que queda en memoria (lo de antes sigue en «Mis vídeos») */
+    if (!bs || bs.length < n) bs = [];
+    else bs = bs.slice(0, n);
+    let todo = bs.concat(resto);
+    return todo.length ? new Blob(todo, { type: c.tipo }) : null;
+  }
   /* Fin de la grabación (aviso «parado» del móvil, o el reloj de camPara si no llega) */
   function camFinRec(c, r) {
     if (r.mfFin) return;
@@ -19227,10 +19311,20 @@
     clearInterval(c.rotT);
     c.paraT = 0;
     if (!c.parando) c.cortada = true;
+    let total = camT(c);
+    /* v11.126: si parte del vídeo ya no está en la memoria (está a salvo en «Mis vídeos»), se monta desde ahí.
+       Mientras, sigue «⏳ Preparando el vídeo…» (unos segundos como mucho) */
+    if (r.vgLibre) {
+      c.parando = true;
+      if (cam === c) camBotones();
+      return camBlobDe(c, r).then((b) => camFinRec2(c, r, total, b));
+    }
+    camFinRec2(c, r, total, r.trozos.length ? new Blob(r.trozos, { type: c.tipo }) : null);
+  }
+  function camFinRec2(c, r, total, b) {
     c.parando = false;
     c.sinSonido = false;
-    let total = camT(c);
-    if (r.trozos.length) camMp4(c, (c.partes[r.mfIdx] = { b: new Blob(r.trozos, { type: c.tipo }), dur: total - (c.parteDesde || 0), ok: false }));
+    if (b && b.size) camMp4(c, (c.partes[r.mfIdx] = { b, dur: total - (c.parteDesde || 0), ok: false }));
     r.trozos = [];
     let ps = camPartes(c);
     c.listo = ps.length ? ps[ps.length - 1].b : null;
@@ -19804,13 +19898,28 @@
       g.onsuccess = () => g.result && me.put(Object.assign(g.result, { dur, bytes: (g.result.bytes || 0) + b.size }));
     });
   }
-  function vgTrozo(c, r, b) {
+  /* v11.126: en iPhone/iPad (o en pruebas con __vgLigero) la grabación va «ligera»: un partido entero son
+     cientos de MB y, si se queda todo en la memoria, Safari puede cerrar la app grabando (el vídeo se perdía o
+     se cortaba). Cada trozo que ya está guardado en «Mis vídeos» se suelta de la memoria y, al parar, el vídeo
+     se monta desde ahí (camBlobDe). Android/ordenador: como siempre. */
+  const vgLigero = () => luzIOS || !!window.__vgLigero;
+  /* Trozos guardados de un vídeo, en orden, como Blob (null si no se ha podido leer) */
+  function vgTrozosDe(id) {
+    return vgTx("readonly", (me, tr) => {
+      let out = [],
+        q = tr.index("id").getAll(IDBKeyRange.only(id));
+      q.onsuccess = () => out.push(...q.result.map((x) => x.b || (x.a && new Blob([x.a], { type: x.t || "" }))).filter((x) => x && x.size));
+      return out;
+    }).then((l) => (Array.isArray(l) ? l : null));
+  }
+  function vgTrozo(c, r, b, i) {
     if (!r.vid || r.vgMal) return;
     let id = r.vid,
       dur = camT(c),
       conBytes = () => vgBytes(b).then((a) => vgGuardaTrozo(id, dur, b, a), () => false);
     /* En fila por grabación: cada trozo entra después del anterior (el orden importa) y antes del final */
-    r.vgQ = (r.vgQ || Promise.resolve()).then(() => (r.vgAb || window.__vgSinBlob ? conBytes() : vgGuardaTrozo(id, dur, b)))
+    r.vgQ = (r.vgQ || Promise.resolve())
+      .then(() => (r.vgMal ? false : r.vgAb || window.__vgSinBlob ? conBytes() : vgGuardaTrozo(id, dur, b)))
       .then((ok) => {
         if (ok || r.vgAb || r.vgMal) return ok;
         /* El Blob no ha entrado: a partir de ahora, como bytes */
@@ -19818,18 +19927,27 @@
         return conBytes();
       })
       .then((ok) => {
-      if (ok || r.vgMal) return;
-      /* Sin espacio o el móvil no deja: lo ya copiado se queda (marcado como incompleto) y el vídeo sigue en memoria como siempre */
-      r.vgMal = true;
-      vgTx("readwrite", (me) => {
-        let g = me.get(id);
-        g.onsuccess = () => g.result && me.put(Object.assign(g.result, { parcial: true }));
-      });
-      if (cam === c && !c.vgAviso) {
-        c.vgAviso = true;
-        note("No queda espacio en el móvil para seguir guardando el vídeo en «Mis vídeos». La grabación sigue: al parar, guárdalo con el botón «Guardar».");
-      }
-    })
+        if (r.vgMal) return;
+        if (ok) {
+          /* Guardado: lo guardado son siempre los r.vgN primeros trozos; en iPhone se suelta de la memoria */
+          r.vgN = (r.vgN || 0) + 1;
+          if (r.vgLig && i != null && r.trozos[i] === b) {
+            r.trozos[i] = null;
+            r.vgLibre = true;
+          }
+          return;
+        }
+        /* Sin espacio o el móvil no deja: lo ya copiado se queda (marcado como incompleto) y el resto sigue en memoria */
+        r.vgMal = true;
+        vgTx("readwrite", (me) => {
+          let g = me.get(id);
+          g.onsuccess = () => g.result && me.put(Object.assign(g.result, { parcial: true }));
+        });
+        if (cam === c && !c.vgAviso) {
+          c.vgAviso = true;
+          note("No queda espacio en el móvil para seguir guardando el vídeo en «Mis vídeos». La grabación sigue: al parar, guárdalo con el botón «Guardar».");
+        }
+      })
       .catch(() => {});
   }
   /* Fin del vídeo (o de una parte): queda en «Mis vídeos». final: el de verdad (aviso y bajada automática) */
@@ -20087,38 +20205,35 @@
       };
     });
   }
-  const vgMp4 = {};
-  /* Los vídeos de esta cuenta (con su archivo montado), del más nuevo al más viejo */
+  let vgMp4 = {};
+  /* Los vídeos de esta cuenta, del más nuevo al más viejo. v11.126: solo la lista (sin el vídeo): montar todos
+     los vídeos a la vez podía llenar la memoria del iPhone (en algunos, cada vídeo se guarda como bytes y se
+     carga entero) y la app se cerraba al abrir «Mis vídeos». Cada vídeo se monta al tocarlo (vgArchivo). */
   function vgCarga() {
-    return vgTx("readonly", (me, tr) => {
-      let out = [],
-        g = me.getAll();
-      g.onsuccess = () =>
-        g.result
-          .filter((m) => m.fin && (!m.uid || m.uid === (curUser || "")))
-          .forEach((m) => {
-            let q = tr.index("id").getAll(IDBKeyRange.only(m.id));
-            q.onsuccess = () => {
-              let bs = q.result.map((x) => x.b || (x.a && new Blob([x.a], { type: x.t || "" }))).filter((b) => b && b.size);
-              if (bs.length) out.push(Object.assign({}, m, { f: new File(bs, m.nombre || "video-" + m.id + (/mp4/.test(m.tipo) ? ".mp4" : ".webm"), { type: String(m.tipo || "video/webm").split(";")[0] }) }));
-            };
-          });
-      return out;
-    }).then(async (l) => {
-      l = Array.isArray(l) ? l : [];
-      /* v11.107: duración real en el MP4 (para que WhatsApp mande el vídeo entero) */
-      for (let m of l) {
-        let k = vgMp4[m.id];
-        if (k && k.n === m.f.size) m.f = k.f;
-        else {
-          let nb = await mp4Arregla(m.f),
-            f = nb === m.f ? m.f : new File([nb], m.f.name, { type: m.f.type });
-          vgMp4[m.id] = { n: m.f.size, f };
-          m.f = f;
-        }
-      }
-      return l.sort((a, b) => b.t - a.t);
+    return vgMetas().then((l) => l.filter((m) => m.fin && m.bytes && (!m.uid || m.uid === (curUser || ""))).map((m) => Object.assign({}, m, { f: null })).sort((a, b) => b.t - a.t));
+  }
+  /* El archivo de un vídeo de «Mis vídeos» (solo uno en memoria a la vez) */
+  async function vgArchivo(v) {
+    if (v.f) return v.f;
+    vgLista.forEach((x) => {
+      if (x !== v) x.f = null;
     });
+    let k = vgMp4[v.id];
+    vgMp4 = {};
+    let bs = await vgTrozosDe(v.id);
+    if (!bs || !bs.length) return null;
+    let f = new File(bs, v.nombre || "video-" + v.id + (/mp4/.test(v.tipo) ? ".mp4" : ".webm"), { type: String(v.tipo || "video/webm").split(";")[0] });
+    /* v11.107: duración real en el MP4 (para que WhatsApp mande el vídeo entero) */
+    if (k && k.n === f.size) f = k.f;
+    else {
+      let nb = await mp4Arregla(f),
+        n = f.size;
+      if (nb !== f) f = new File([nb], f.name, { type: f.type });
+      k = { n, f };
+    }
+    vgMp4[v.id] = k;
+    v.f = f;
+    return f;
   }
   async function vgCuenta() {
     let l = await vgMetas(),
@@ -20540,7 +20655,7 @@
     h += l
       .map((v) => {
         let d = new Date(v.t),
-          mb = Math.max(1, Math.round(v.f.size / 1048576));
+          mb = Math.max(1, Math.round((v.f ? v.f.size : v.bytes) / 1048576));
         return `<div class="vg-v"><p><b>${v.entreno ? "🏃 Entreno" : "⚽ Partido"}</b> · ${esc(d.toLocaleDateString("es-ES", { day: "numeric", month: "long" }))} a las ${esc(d.toTimeString().slice(0, 5))} · ${esc(camHora(v.dur || 0))} · ${mb} MB${v.pasado ? " · <b>✓ En tu móvil</b>" : ""}</p>${v.cortado || v.parcial ? `<p class="muted">${v.parcial ? "Se llenó el espacio: aquí está hasta ese momento." : "La app se cerró grabando: aquí está hasta ese momento."}</p>` : ""}${
           v.extra ? `<p class="pro-fin">Plan gratuito: este se borra de la app el <b>${esc(fechaLarga(ymd(new Date(v.extra))))}</b>. Pásalo a tu galería antes.</p>` : ""
         }<div class="btools"><button type="button" class="secondary small" data-vg="ver" data-id="${esc(v.id)}">▶ Ver</button>${
@@ -20573,6 +20688,25 @@
     let v = vgLista.find((x) => x.id === b.dataset.id);
     if (!v) return;
     let k = b.dataset.vg;
+    /* v11.126: el vídeo se monta al tocarlo (no todos a la vez al abrir «Mis vídeos») */
+    if (!v.f && k !== "del") {
+      if (b.disabled) return;
+      let t0 = Date.now(),
+        tx = b.innerHTML;
+      b.disabled = true;
+      b.textContent = "⏳ Preparando…";
+      $("infoBody")
+        .querySelectorAll("[data-vg-player]")
+        .forEach((x) => {
+          if (x.dataset.vgPlayer !== v.id) x.innerHTML = "";
+        });
+      let f = await vgArchivo(v).catch(() => null);
+      b.disabled = false;
+      b.innerHTML = tx;
+      if (!f) return note("No se ha podido abrir este vídeo. Cierra «Mis vídeos» y vuelve a entrar; si sigue igual, escríbenos a mifutboljv32@gmail.com.");
+      /* En iPhone, si ha tardado, Safari ya no deja abrir «Compartir» sin otro toque */
+      if (luzIOS && (k === "share" || k === "save") && Date.now() - t0 > 700) return note("✅ Vídeo preparado. Pulsa otra vez «" + (k === "share" ? "Guardar en Fotos" : "Guardar en Archivos") + "».", true);
+    }
     if (k === "seg") return segAbre(v.f, { id: v.id, t: v.t });
     if (k === "ver") {
       let box = $("infoBody").querySelector(`[data-vg-player="${CSS.escape(v.id)}"]`);
@@ -20597,6 +20731,7 @@
         return vgPinta();
       } catch (er) {
         if (er && er.name === "AbortError") return;
+        if (er && er.name === "NotAllowedError" && luzIOS) return note("✅ Vídeo preparado. Pulsa otra vez «Guardar en Fotos».", true);
       }
     }
     vgDescarga(v.f);
