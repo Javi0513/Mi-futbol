@@ -9101,3 +9101,9 @@ html.ligero *::after {
   max-width: 100%;
   object-fit: contain;
 }
+/* v11.125 Inicial de la 2ª parte (editor del partido) */
+.slotmenu.ini2 button.selected {
+  background: var(--lime);
+  color: var(--on-lime);
+  border-color: var(--lime);
+}
