@@ -60,6 +60,7 @@ with sync_playwright() as p:
     check('y las de la v11.48 (si te llaman no se corta nada)',all(w in body for w in ('Si te llaman, no se corta nada','Cámara o sonido en pausa','No molestar')))
     check('y las de la v11.49 (mapa de calor después del partido)',all(w in body for w in ('Mapa de calor también después del partido','Dónde fue cada acción','2 partidos al mes')))
     check('v11.128: partidos de torneo de 30 minutos, con su tutorial',all(w in body for w in ('Partidos de torneo de 30 minutos','30\' 1 parte','Tiempo cumplido')) and pg.locator('#infoBody [data-ftut=torneo]').count()>=1)
+    check('v11.126: partido entero con el iPhone sin perder el vídeo',all(w in body for w in ('Graba el partido entero con el iPhone','Preparando el vídeo','Mis vídeos')))
     check('v11.125: inicial de la 2ª parte y minutos bien contados',all(w in body for w in ('otro 7','Inicial de la 2ª parte','Calcular minutos')))
     check('v11.123: importar partidos anteriores',all(w in body for w in ('Importa los partidos que jugaste antes','Importar partidos anteriores','hoja «Jugadores»')))
     check('v11.122: el vídeo se guarda siempre en iPhone',all(w in body for w in ('se guarda siempre, también en iPhone','Mis vídeos','Guardar en Fotos')))
