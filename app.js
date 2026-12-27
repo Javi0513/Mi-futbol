@@ -405,28 +405,53 @@
     mdList = (al, k) =>
       (al && Array.isArray(al[k]) ? al[k] : []).filter((z) => z && typeof z === "object"),
     rid = () => Math.random().toString(36).slice(2, 10);
-  /* Minutos jugados según titulares, cambios y expulsiones (roja o 2ª amarilla). */
-  function calcMin(players, cambios, tarjetas, total) {
+  /* Minutos jugados según titulares, cambios y expulsiones (roja o 2ª amarilla).
+     v11.125: con o.pm (minutos por parte) se ordena por 1ª parte, descanso y 2ª parte (los cambios de la
+     prolongación de la 1ª parte ya no se cuentan después de los del descanso) y, con o.ini2, el once
+     (o el 7) que empieza la 2ª parte es el que marque el entrenador, aunque no sea el que acabó la 1ª. */
+  function calcMin(players, cambios, tarjetas, total, o) {
     let on = {},
       out = {},
       am = {},
-      ev = [];
+      ev = [],
+      pm = o && Number(o.pm) > 0 ? Number(o.pm) : 0,
+      ini2 = o && Array.isArray(o.ini2) ? o.ini2.filter((id) => players.some((p) => p.id === id)) : [],
+      fase = (z, sub) => (!pm ? 0 : z.ds ? 1 : z.p === 1 ? 0 : z.p === 2 ? 2 : Number(z.m) > pm ? 2 : sub && Number(z.m) === pm ? 1 : 0);
+    if (!pm || total < pm) ini2 = [];
     players.forEach((p) => {
       out[p.id] = 0;
       if (p.starter) on[p.id] = 0;
     });
-    cambios.forEach((c) => ev.push({ m: Number(c.m) || 0, s: c.sale, e: c.entra }));
+    cambios.forEach((c, i) => ev.push({ m: Number(c.m) || 0, s: c.sale, e: c.entra, f: fase(c, 1), i }));
     tarjetas
       .slice()
-      .sort((a, b) => (Number(a.m) || 0) - (Number(b.m) || 0))
-      .forEach((t) => {
+      .sort((a, b) => fase(a) - fase(b) || (Number(a.m) || 0) - (Number(b.m) || 0))
+      .forEach((t, i) => {
         if (t.c === "a") am[t.pid] = (am[t.pid] || 0) + 1;
-        if (t.c === "r" || am[t.pid] === 2) ev.push({ m: Number(t.m) || 0, s: t.pid, x: 1 });
+        if (t.c === "r" || am[t.pid] === 2) ev.push({ m: Number(t.m) || 0, s: t.pid, x: 1, f: fase(t), i: 1000 + i });
       });
-    ev.sort((a, b) => a.m - b.m);
-    let fuera = {};
+    ev.sort((a, b) => a.f - b.f || a.m - b.m || a.i - b.i);
+    let fuera = {},
+      dos = false,
+      empieza2 = () => {
+        /* Al empezar la 2ª parte: salen los que no están en el 7 de la 2ª parte y entran los que sí */
+        dos = true;
+        if (!ini2.length) return;
+        Object.keys(on).forEach((id) => {
+          if (!ini2.includes(id)) {
+            out[id] += pm - on[id];
+            delete on[id];
+          }
+        });
+        ini2.forEach((id) => {
+          if (!(id in on) && !fuera[id]) on[id] = pm;
+        });
+      };
     ev.forEach((e) => {
+      if (ini2.length && e.f === 1) return; /* el 7 de la 2ª parte ya dice cómo quedó tras el descanso */
+      if (e.f === 2 && !dos) empieza2();
       let m = Math.min(total, Math.max(0, e.m));
+      if (pm) m = e.f === 0 ? Math.min(m, pm) : e.f === 1 ? Math.min(total, pm) : Math.max(Math.min(pm, total), m);
       if (e.s in on) {
         out[e.s] += m - on[e.s];
         delete on[e.s];
@@ -434,7 +459,8 @@
       if (e.x) fuera[e.s] = 1;
       if (e.e && e.e in out && !(e.e in on) && !fuera[e.e]) on[e.e] = m;
     });
-    Object.keys(on).forEach((id) => (out[id] += total - on[id]));
+    if (!dos && pm && total > pm) empieza2();
+    Object.keys(on).forEach((id) => (out[id] += Math.max(0, total - on[id])));
     return out;
   }
   /* Estadísticas de cada jugador en el partido (v11.2). Van en su ficha de convocado:
@@ -10349,8 +10375,24 @@
             : "")
         : '<span class="muted">Toca una posición para elegir jugador, o arrástralo desde arriba.</span>'
     }</div></div>
-<div><h3>Convocatoria</h3><div style="height:8px"></div><div class="checkline muted"><span>Jugador</span><span>Conv.</span><span>Inicial</span><span>Min.</span><span>Goles</span></div>${choices || '<div class="blank">Añade primero jugadores en Plantilla.</div>'}<h3 style="margin-top:18px">Inicial</h3><div style="margin-top:6px">${start.map((x) => `<span class="badge">${esc(name(x.id))}</span>`).join("") || '<span class="muted">Selecciona titulares.</span>'}</div>${mdEditor(d, gk)}</div></div>
+<div><h3>Convocatoria</h3><div style="height:8px"></div><div class="checkline muted"><span>Jugador</span><span>Conv.</span><span>Inicial</span><span>Min.</span><span>Goles</span></div>${choices || '<div class="blank">Añade primero jugadores en Plantilla.</div>'}<h3 style="margin-top:18px">Inicial</h3><div style="margin-top:6px">${start.map((x) => `<span class="badge">${esc(name(x.id))}</span>`).join("") || '<span class="muted">Selecciona titulares.</span>'}</div>${mdIni2Html(d)}${mdEditor(d, gk)}</div></div>
 <div class="savebar"><button class="primary" data-action="save" ${state.busy ? "disabled" : ""}>${ic("check", 20)}Guardar partido</button><button class="secondary" data-action="cancel">Cancelar</button></div></section>`;
+  }
+  /* Inicial de la 2ª parte (v11.125, idea de un entrenador de fútbol 7): en el descanso se puede salir con
+     otro 7 (u otro once) distinto del que acabó la 1ª parte. Se marca aquí y los minutos se cuentan con él,
+     sin tener que apuntar los cambios del descanso uno a uno. al.ini2 = [ids]. Gratis para todos. */
+  const mdIni2 = (d) => {
+    let conv = new Set(d.players.map((x) => x.id));
+    return (Array.isArray(d.alineacion.ini2) ? d.alineacion.ini2 : []).filter((id) => conv.has(id));
+  };
+  function mdIni2Html(d) {
+    if (!d.players.length) return "";
+    let sel = mdIni2(d),
+      n = modeCount(),
+      conv = d.players.map((x) => x.id).sort((a, b) => name(a).localeCompare(name(b), "es"));
+    return `<h3 style="margin-top:18px" id="ini2T">Inicial de la 2ª parte <small class="muted">(opcional)</small></h3><p class="hint">Si en el descanso cambiaste a varios, toca a los ${n} que <b>empezaron la 2ª parte</b>. Los minutos se cuentan con ellos aunque no sean los que acabaron la 1ª, sin apuntar los cambios del descanso uno a uno. Los cambios de la 2ª parte se apuntan como siempre. Luego pulsa «Calcular minutos».</p><div class="slotmenu ini2" role="group" aria-labelledby="ini2T">${conv
+      .map((id) => `<button type="button" class="${sel.includes(id) ? "selected" : ""}" data-ini2="${esc(id)}" aria-pressed="${sel.includes(id)}">${esc(dname(id))}</button>`)
+      .join("")}</div><p class="muted" data-ini2n>${sel.length ? `${sel.length} de ${n} marcados${sel.length !== n ? ` · ${sel.length < n ? "faltan" : "sobran"} ${Math.abs(n - sel.length)}` : " ✓"}` : "Sin marcar: la 2ª parte empieza con los que acabaron la 1ª y los cambios del descanso."}</p><div class="hbtns"><button type="button" class="secondary small" data-mdcalc="1">Calcular minutos</button>${sel.length ? '<button type="button" class="secondary small" data-ini2="__no">Quitar el inicial de la 2ª parte</button>' : ""}</div>`;
   }
   /* Minuto de los goles (v11.64): si el partido se llevó en Directo vienen de ahí; si no, se apuntan aquí. */
   function mdGoles(d) {
@@ -10554,10 +10596,20 @@
     if (!d || state.live || !e.target.closest) return;
     let a = e.target.closest("[data-mdadd]"),
       r = e.target.closest("[data-mddel]"),
-      c = e.target.closest("[data-mdcalc]");
-    if (!a && !r && !c) return;
+      c = e.target.closest("[data-mdcalc]"),
+      i2 = e.target.closest("[data-ini2]");
+    if (!a && !r && !c && !i2) return;
     if (viendo) return note(SOLO_VER);
     let al = d.alineacion;
+    if (i2) {
+      let id = i2.dataset.ini2,
+        L = mdIni2(d);
+      if (id === "__no") L = [];
+      else if (L.includes(id)) L = L.filter((z) => z !== id);
+      else L.push(id);
+      if (L.length) al.ini2 = L;
+      else delete al.ini2;
+    }
     if (a) {
       let k = a.dataset.mdadd;
       al[k] = mdList(al, k);
@@ -10576,9 +10628,11 @@
       al[k].splice(Number(r.dataset.i), 1);
     }
     if (c) {
-      let mins = calcMin(d.players, mdList(al, "cambios").filter((z) => z.sale || z.entra), mdList(al, "tarjetas"), mdTotal(state.editing));
+      let i2L = mdIni2(d),
+        mins = calcMin(d.players, mdList(al, "cambios").filter((z) => z.sale || z.entra), mdList(al, "tarjetas"), mdTotal(state.editing), { pm: mdParte(d, state.editing), ini2: i2L });
       d.players.forEach((p) => (p.minutes = Math.round(mins[p.id] || 0)));
-      note("Minutos calculados con los titulares, los cambios y las expulsiones. Puedes retocarlos.", true);
+      if (i2L.length && i2L.length !== modeCount()) note(`Minutos calculados, pero en el inicial de la 2ª parte hay ${i2L.length} y deberían ser ${modeCount()}. Revísalo.`);
+      else note(`Minutos calculados con los titulares${i2L.length ? ", el inicial de la 2ª parte" : ""}, los cambios y las expulsiones. Puedes retocarlos.`, true);
     }
     render();
   });
@@ -11377,6 +11431,8 @@
       ["capitan", "portero"].forEach((k) => {
         if (al[k] && !conv.has(al[k])) delete al[k];
       });
+      if (Array.isArray(al.ini2)) al.ini2 = al.ini2.filter((id) => conv.has(id));
+      if (!Array.isArray(al.ini2) || !al.ini2.length) delete al.ini2;
     }
     let starters = new Set(d.players.filter((x) => x.starter).map((x) => x.id));
     d.alineacion.slots = Object.fromEntries(
@@ -12751,6 +12807,7 @@
         "<b>Minuto de los goles</b>: si no llevaste el partido en el Directo, al editarlo escribe en «Minuto de los goles» los minutos de vuestros goles y de los del rival, separados por comas (por ejemplo 12, 34, 78). Sirven para «¿En qué minutos marcamos?» y para los goles encajados de cada portero, en Estadísticas. Con el Directo se apuntan solos.",
         "En «Datos del partido» también están los <b>minutos por parte</b> de ese partido (salen de la categoría o del Directo). «Calcular minutos» los usa.",
         "Ahí mismo apuntas los <b>cambios</b> (minuto, quién sale y quién entra, con su dorsal) y las <b>tarjetas</b> amarillas y rojas. «Calcular minutos» rellena los minutos de cada jugador con los titulares, los cambios y las expulsiones.",
+        "<b>Inicial de la 2ª parte</b> (debajo de «Inicial»): si en el descanso saliste con otro 7 (u otro once), toca a los que <b>empezaron la 2ª parte</b>, aunque no sean los que acabaron la 1ª, y pulsa «Calcular minutos». La app cuenta los minutos de cada uno con ellos y no hace falta apuntar los cambios del descanso uno a uno. Los cambios de la 2ª parte se apuntan como siempre. Gratis para todos.",
         "Más abajo está el apartado del <b>rival</b>: sus cambios (dorsal que sale y dorsal que entra) y sus tarjetas (dorsal y nombre opcional), cada uno con su minuto.",
         "Los cambios y tarjetas que apuntes en el Directo aparecen solos aquí. Si el partido va con <b>ventanas de cambios</b>, debajo de los cambios ves cuántas ventanas has usado en cada parte (los cambios del mismo minuto cuentan como una sola ventana) y puedes quitarlas o ponerlas con la casilla. Las tarjetas de cada jugador salen en su ficha de Plantilla y en Estadísticas.",
         "En <b>Estadísticas de cada jugador</b> tienes una tabla con los robos, pérdidas, tiros a puerta, tiros fuera, paradas, asistencias y faltas de cada convocado (desliza a los lados si no cabe). Se rellena sola desde el Directo y puedes corregirla o apuntarla a mano después del partido. Debajo están las <b>faltas acumuladas</b> de cada parte y, en el apartado del rival, sus <b>tiros</b>.",
@@ -16104,12 +16161,15 @@
       tar = [];
     lvOrden(Array.isArray(evs) ? evs : [], pm).forEach((e) => {
       if (e.r) return;
-      let t = e.ds ? pm : e.ms >= 0 ? e.ms / 60000 : Number(e.m) || 0;
-      if (e.t === "s") cam.push({ m: t, sale: e.pid, entra: e.pin });
-      if (e.t === "a" || e.t === "r") tar.push({ m: t, pid: e.pid, c: e.t });
+      let t = e.ds ? pm : e.ms >= 0 ? e.ms / 60000 : Number(e.m) || 0,
+        f = { ...(e.ds ? { ds: 1 } : {}), ...(e.p ? { p: e.p } : {}) };
+      if (e.t === "s") cam.push({ m: t, sale: e.pid, entra: e.pin, ...f });
+      if (e.t === "a" || e.t === "r") tar.push({ m: t, pid: e.pid, c: e.t, ...f });
     });
     lvMinCtx = { jug, x };
-    return calcMin(jug, cam, tar, lvAhora(x));
+    /* En la 1ª parte (también en su prolongación) no se corta en el minuto de la parte */
+    let al = (state.matches.find((z) => z.id === x.partido_id) || {}).alineacion || {};
+    return calcMin(jug, cam, tar, lvAhora(x), x.estado === "1T" || x.estado === "pre" ? null : { pm, ini2: al.ini2 });
   }
   /* v11.109: momento exacto (en minutos de partido, con segundos) de un cambio o tarjeta hecho en vivo,
      para que el que entra cuente desde ese segundo y no desde el minuto redondeado */
@@ -16921,7 +16981,7 @@
       .concat(ev.filter((z) => z.t === "s" && !z.r && !hay.has(z.id)).map((z) => ({ id: z.id, m: Number(z.m) || 0, sale: z.pid || "", entra: z.pin || "", lv: 1, ...(z.v ? { v: z.v } : {}), ...(z.p ? { p: z.p } : {}), ...(z.ds ? { ds: 1 } : {}) })))
       .sort(byMin);
     al.tarjetas = mano("tarjetas")
-      .concat(ev.filter((z) => (z.t === "a" || z.t === "r") && !z.r && !hay.has(z.id)).map((z) => ({ id: z.id, m: Number(z.m) || 0, pid: z.pid || "", c: z.t, lv: 1 })))
+      .concat(ev.filter((z) => (z.t === "a" || z.t === "r") && !z.r && !hay.has(z.id)).map((z) => ({ id: z.id, m: Number(z.m) || 0, pid: z.pid || "", c: z.t, lv: 1, ...(z.p ? { p: z.p } : {}) })))
       .sort(byMin);
     /* Del rival no hay plantilla: se guarda el dorsal (y el nombre si lo pones) */
     al.cambiosR = mano("cambiosR")
@@ -16946,7 +17006,7 @@
     al.lvH = liveHuella(x);
     /* Al terminar, los minutos de cada jugador salen solos de los cambios */
     if (fin && (ev.some((z) => ["s", "a", "r"].includes(z.t) && !z.r) || entries(m).every((z) => !Number(z.minutes)))) {
-      let mins = calcMin(entries(m), mdList(al, "cambios"), mdList(al, "tarjetas"), (Number(x.parte_min) || 30) * 2);
+      let mins = calcMin(entries(m), mdList(al, "cambios"), mdList(al, "tarjetas"), (Number(x.parte_min) || 30) * 2, { pm: Number(x.parte_min) || 30, ini2: al.ini2 });
       entries(m).forEach((z) => (z.minutes = Math.round(mins[z.id] || 0)));
     }
     let sq = pendMarcaM(m),
@@ -16997,6 +17057,8 @@
     if (!Array.isArray(x.eventos)) x.eventos = [];
     if (lvCount(x) >= 80) return note("Demasiadas jugadas apuntadas en este partido.");
     let e = { id: rid(), m: liveMin(x), t };
+    /* v11.125: la parte, para que un cambio en la prolongación de la 1ª no cuente como de la 2ª */
+    if (x.estado === "1T" || x.estado === "2T") e.p = lvParte(x);
     lvMs(e, x);
     liveWho(e, pid);
     if (pin) liveWho(e, pin, "i");
