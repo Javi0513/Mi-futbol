@@ -7580,6 +7580,33 @@ body.intro-on {
   .pub-gira {
     display: none;
   }
+  /* v11.129: logo del patrocinador abajo a la derecha, por encima de los controles del vídeo */
+  .pub-vid:not(.hidden) .pub-vid-spon {
+    display: block;
+    position: fixed;
+    right: 10px;
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: 52px;
+    z-index: 301;
+    padding: 4px 7px;
+    border-radius: 8px;
+    background: #fff;
+    opacity: 0.92;
+    pointer-events: none;
+  }
+}
+.pub-vid-spon {
+  display: none;
+}
+.pub-vid-spon img {
+  display: none;
+  height: 28px;
+  width: auto;
+  max-width: 96px;
+  object-fit: contain;
+}
+.pub-vid-spon img.on {
+  display: block;
 }
 /* Espectadores del directo (v11.51) */
 .lv-viendo {

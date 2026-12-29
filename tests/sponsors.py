@@ -88,6 +88,17 @@ with sync_playwright() as p:
     pub.wait_for_timeout(10800)
     check('no se vuelven a pintar cada 10 s (no parpadean)',pub.locator('#pubSpon img[data-marca="1"]').count()==1)
     pub.screenshot(path=OUT+'/spon_familias.png',full_page=False)
+    # v11.129: móvil girado con vídeo: logo pequeño abajo a la derecha
+    vid=lambda pg:pg.evaluate("document.querySelector('#pubVid').classList.remove('hidden')")
+    spon_vis=lambda pg:pg.locator('.pub-vid-spon').is_visible()
+    vid(pub)
+    check('en vertical no sale el logo sobre el vídeo',not spon_vis(pub))
+    pub.set_viewport_size({'width':844,'height':390});pub.wait_for_timeout(300)
+    r=pub.evaluate("(()=>{let q=s=>document.querySelector(s).getBoundingClientRect(),a=q('.pub-vid-spon');return{x:a.left,y:a.top,r:a.right,b:a.bottom,z:+getComputedStyle(document.querySelector('.pub-vid-spon')).zIndex}})()")
+    check('girado sale pequeño abajo a la derecha, encima del vídeo',spon_vis(pub) and r['x']>600 and r['y']>250 and r['r']<=844 and r['b']<=345 and r['r']-r['x']<=115 and r['z']>300,r)
+    check('solo se ve uno a la vez (se turnan)',pub.locator('.pub-vid-spon img:visible').count()==1)
+    pub.wait_for_timeout(8300)
+    check('a los 8 s cambia al siguiente',pub.evaluate("[...document.querySelectorAll('.pub-vid-spon img')].findIndex(i=>i.classList.contains('on'))")!=0)
     # 3) Aviso a todos: novedad y guía
     pg.click('#acct');pg.click('#info [data-acct=novedades]');pg.wait_for_timeout(400)
     t=pg.locator('#infoBody').inner_text()

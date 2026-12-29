@@ -12857,7 +12857,7 @@
     {
       t: "🤝 Patrocinadores de la app",
       p: [
-        "Para seguir ampliando la app, Mi Fútbol JV32 busca <b>patrocinadores</b>: negocios que quieran apoyar el fútbol base. Sus logos salen en la <b>pantalla del Directo</b>, la tuya y la del <b>enlace que ven las familias</b>, en un recuadro pequeño debajo del marcador («Gracias a nuestros patrocinadores») que no tapa nada. Si tocan un logo se abre la web de ese negocio.",
+        "Para seguir ampliando la app, Mi Fútbol JV32 busca <b>patrocinadores</b>: negocios que quieran apoyar el fútbol base. Sus logos salen en la <b>pantalla del Directo</b>, la tuya y la del <b>enlace que ven las familias</b>, en un recuadro pequeño debajo del marcador («Gracias a nuestros patrocinadores») que no tapa nada. Si tocan un logo se abre la web de ese negocio. Cuando la familia ve el vídeo con el <b>móvil girado</b>, sale un logo pequeño abajo a la derecha (si hay varios, se turnan).",
         "Para ti no cambia nada: la app sigue igual, el plan gratuito sigue siendo gratis y el Pro mantiene su precio. Mientras no haya patrocinadores, el recuadro no sale.",
         "¿Tienes un negocio o conoces alguno que quiera aparecer? Escríbenos a <b>mifutboljv32@gmail.com</b> o llama al <b>670 495 859</b>.",
       ],
@@ -16290,8 +16290,26 @@
   /* v11.120: logos de los patrocinadores en la pantalla del Directo (entrenador y enlace de las familias).
      Se ponen en config.js › sponsors: [{nombre, logo, url}]. El logo es un archivo subido junto a la app.
      Sin patrocinadores no sale nada (ni un hueco vacío). */
+  const sponList = () => ((window.APP_CONFIG || {}).sponsors || []).filter((s) => s && typeof s.logo === "string" && /^[\w.\-\/]+$/.test(s.logo) && !/\.\./.test(s.logo));
+  /* v11.129: con el móvil girado el vídeo tapa el recuadro: logo pequeño en una esquina (si hay varios, se turnan) */
+  function sponVideo(box) {
+    let L = sponList();
+    if (!box || !L.length) return;
+    let d = document.createElement("div");
+    d.className = "pub-vid-spon";
+    d.innerHTML = L.map((s, i) => `<img src="${esc(s.logo)}" alt="${esc(s.nombre || "Patrocinador")}"${i ? "" : ' class="on"'}>`).join("");
+    box.appendChild(d);
+    if (L.length > 1) {
+      let i = 0;
+      setInterval(() => {
+        d.children[i].classList.remove("on");
+        i = (i + 1) % L.length;
+        d.children[i].classList.add("on");
+      }, 8000);
+    }
+  }
   function sponHtml() {
-    let L = ((window.APP_CONFIG || {}).sponsors || []).filter((s) => s && typeof s.logo === "string" && /^[\w.\-\/]+$/.test(s.logo) && !/\.\./.test(s.logo));
+    let L = sponList();
     if (!L.length) return "";
     return `<div class="spon" aria-label="Patrocinadores"><p class="spon-t">Gracias a nuestros patrocinadores</p><div class="spon-l">${L.map((s) => {
       let img = `<img src="${esc(s.logo)}" alt="${esc(s.nombre || "Patrocinador")}">`;
@@ -22151,6 +22169,7 @@
       v.play().catch(() => {});
       b.remove();
     });
+    sponVideo($("pubVid"));
     pubLoad();
     setInterval(() => {
       if (document.visibilityState === "visible") pubLoad();
