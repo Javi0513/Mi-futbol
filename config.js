@@ -17,7 +17,11 @@ window.APP_CONFIG={
   // Para añadir uno: sube su logo a la app (por ejemplo «sponsor-bar-pepe.png») y añade una línea así dentro de [ ]:
   //   {nombre:'Bar Pepe', logo:'sponsor-bar-pepe.png', url:'https://www.barpepe.es'},
   // «url» es opcional (al tocar el logo se abre su web). Si la lista está vacía no sale nada en el Directo.
-  sponsors:[],
+  // «anuncio» es opcional: texto de la tarjeta «Publicidad» que ve en Inicio quien está en el plan gratuito.
+  sponsors:[
+    {nombre:'El Placer de Ser Libres',logo:'patrocinador-psl.png',url:'https://elplacerdeserlibres.com',
+     anuncio:'Equipaciones deportivas personalizadas para clubes, peñas y grupos. Marca de Granada.'}
+  ],
   proUrl:'https://buy.stripe.com/00w4gz4S06fBaMC2NAcbC00',
   // Pro mensual (v11.18): 4,99 €/mes, misma suscripción y mismo webhook que el anual
   proUrlMes:'https://buy.stripe.com/fZu14n5W4fQbaMCewicbC09',

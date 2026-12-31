@@ -44,7 +44,7 @@ def page(b,seed,extra=''):
     pg.route('**/supabase.js',lambda r:r.fulfill(content_type='application/javascript',body=FAKE))
     pg.add_init_script('window.__seed='+json.dumps(seed)+';'+extra)
     if SPON is not None:
-        cfg=open(os.path.join(APP,'config.js'),encoding='utf-8').read()+';window.APP_CONFIG.sponsors='+json.dumps(SPON)+';'
+        cfg=open(os.path.join(APP,'config.js'),encoding='utf-8').read()+';window.APP_CONFIG.sponsors='+json.dumps(SPON)+';window.APP_CONFIG.noInicio=false;'
         pg.route('**/config.js',lambda r:r.fulfill(content_type='application/javascript',body=cfg))
     return pg
 def login(pg):
@@ -52,7 +52,7 @@ def login(pg):
 D=lambda pg,js:pg.evaluate('(()=>{let d=(window.__db.directos||[])[0];return '+js+'})()')
 M=lambda pg:pg.evaluate("(()=>{let m=window.__db.futbol_personal_partidos[0];return{r:JSON.parse(m.alineacion).resultado,g:Object.fromEntries(JSON.parse(m.participaciones).map(x=>[x.id,x.goals]))}})()")
 wait=lambda pg,js:pg.wait_for_function('(()=>{let d=(window.__db.directos||[])[0];return '+js+'})()',timeout=4000)
-SPON=None
+SPON=[]
 # Prueba v11.120: logos de los patrocinadores en el Directo (entrenador y enlace de las familias)
 with sync_playwright() as p:
     b=p.chromium.launch()
@@ -68,12 +68,12 @@ with sync_playwright() as p:
     SPON=[{'nombre':'Bar Pepe','logo':'icon-192.png','url':'https://www.barpepe.es'},{'nombre':'Frutería Ana','logo':'favicon.png'},{'nombre':'Malo','logo':'https://evil.example/x.png'},{'nombre':'Ruta','logo':'../x.png'},{'nombre':'XSS','logo':'icon-512.png','url':'javascript:alert(1)'}]
     pg=page(b,SEED);login(pg)
     pg.click('[data-tab=partidos]');pg.click('[data-action=live][data-id=m1]');pg.wait_for_selector('.lv-board')
-    check('tu Directo enseña los logos debajo del marcador',pg.locator('.live .spon img').count()==3 and pg.evaluate("(()=>{let b=document.querySelector('.lv-board'),s=document.querySelector('.spon');return !!(b.compareDocumentPosition(s)&Node.DOCUMENT_POSITION_FOLLOWING)})()"),pg.locator('.spon img').count())
-    check('con su texto «Gracias a nuestros patrocinadores»','patrocinadores' in pg.locator('.spon-t').inner_text().lower())
-    check('los logos de fuera o con rutas raras no salen',pg.locator('.spon img[src*="evil"],.spon img[src*=".."]').count()==0)
-    check('el logo con web abre su web en otra pestaña',pg.locator('.spon a[href="https://www.barpepe.es"][target=_blank][rel*=noopener]').count()==1)
-    check('un enlace javascript: no se convierte en enlace',pg.locator('.spon a[href^=javascript]').count()==0)
-    pg.wait_for_function("[...document.querySelectorAll('.spon img')].every(i=>i.complete&&i.naturalWidth>0)",timeout=4000)
+    check('tu Directo enseña los logos debajo del marcador',pg.locator('.live .spon img').count()==3 and pg.evaluate("(()=>{let b=document.querySelector('.lv-board'),s=document.querySelector('.live .spon');return !!(b.compareDocumentPosition(s)&Node.DOCUMENT_POSITION_FOLLOWING)})()"),pg.locator('.live .spon img').count())
+    check('con su texto «Gracias a nuestros patrocinadores»','patrocinadores' in pg.locator('.live .spon-t').inner_text().lower())
+    check('los logos de fuera o con rutas raras no salen',pg.locator('.live .spon img[src*="evil"],.live .spon img[src*=".."]').count()==0)
+    check('el logo con web abre su web en otra pestaña',pg.locator('.live .spon a[href="https://www.barpepe.es"][target=_blank][rel*=noopener]').count()==1)
+    check('un enlace javascript: no se convierte en enlace',pg.locator('.live .spon a[href^=javascript]').count()==0)
+    pg.wait_for_function("[...document.querySelectorAll('.live .spon img')].every(i=>i.complete&&i.naturalWidth>0)",timeout=4000)
     check('los logos cargan (sin bloqueo de la CSP)',True)
     pg.click('[data-live=start]');wait(pg,"d.estado==='1T'")
     pg.click('[data-live=gf]');pg.wait_for_selector('.lv-pick');pg.click('.lv-pick [data-scorer="p2"]');wait(pg,"d.gf===1")
@@ -99,6 +99,40 @@ with sync_playwright() as p:
     check('solo se ve uno a la vez (se turnan)',pub.locator('.pub-vid-spon img:visible').count()==1)
     pub.wait_for_timeout(8300)
     check('a los 8 s cambia al siguiente',pub.evaluate("[...document.querySelectorAll('.pub-vid-spon img')].findIndex(i=>i.classList.contains('on'))")!=0)
+    # v11.129: pantalla de acceso y animación de inicio
+    acc=page(b,SEED,'window.__probarIntro=true;');acc.goto(URL);acc.wait_for_selector('#intro')
+    check('la animación de inicio lleva el patrocinador',acc.locator('#intro .in-spon img').count()==3)
+    acc.wait_for_timeout(1600);acc.screenshot(path=OUT+'/spon_intro.png')
+    acc.wait_for_selector('#intro',state='detached',timeout=5000)
+    check('la pantalla de entrar y crear cuenta lo enseña debajo del formulario',acc.locator('#login .panel + .spon img').count()==3)
+    acc.click('[data-am=signup]')
+    check('también en «Crear cuenta»',acc.locator('#login .spon').is_visible())
+    acc.context.close()
+    SPON=[]
+    acc=page(b,SEED,'window.__probarIntro=true;');acc.goto(URL);acc.wait_for_selector('#intro')
+    check('sin patrocinadores no sale nada al abrir ni al crear cuenta',acc.locator('.in-spon, #login .spon').count()==0)
+    acc.context.close()
+    # v11.129: Inicio (anuncio en gratis, logo discreto en Pro), enlaces y config real
+    real=open(os.path.join(REPO,'config.js'),encoding='utf-8').read()
+    check('config.js trae a El Placer de Ser Libres y su logo está en la app',all(w in real for w in ("nombre:'El Placer de Ser Libres'","logo:'patrocinador-psl.png'")) and os.path.isfile(os.path.join(REPO,'patrocinador-psl.png')))
+    SPON=[{'nombre':'El Placer de Ser Libres','logo':'patrocinador-psl.png','url':'https://elplacerdeserlibres.com','anuncio':'Equipaciones deportivas personalizadas.'}]
+    g=page(b,SEED);login(g);g.click('[data-tab=inicio]');g.wait_for_selector('.ini-anun')
+    check('en plan gratis sale el anuncio marcado «Publicidad»',g.locator('.ini-anun').inner_text().lower().startswith('publicidad') and g.locator('.ini-anun a[href="https://elplacerdeserlibres.com"]').count()==1)
+    check('con anuncio no se repite el recuadro del logo',g.locator('.ini .spon').count()==0)
+    g.wait_for_function("document.querySelector('.ini-anun img').naturalWidth>0",timeout=4000)
+    g.locator('.ini-anun').scroll_into_view_if_needed();g.screenshot(path=OUT+'/spon_anuncio.png')
+    g.click('.ini-anun-x');g.wait_for_timeout(200)
+    check('la ✕ lo quita y queda el logo discreto',g.locator('.ini-anun').count()==0 and g.locator('.ini .spon img').count()==1)
+    g.context.close()
+    g=page(b,dict(SEED,perfiles=[{'id':'u1','plan':'pro'}]));login(g);g.click('[data-tab=inicio]');g.wait_for_selector('.ini .spon')
+    check('con Pro no hay anuncio, solo el logo',g.locator('.ini-anun').count()==0)
+    g.context.close()
+    g=page(b,SEED);g.goto(URL+'?equipo=00000000-0000-0000-0000-000000000000');g.wait_for_selector('#pub .spon img')
+    check('el enlace del equipo lleva el logo',True)
+    g.goto(URL+'?anotar=00000000-0000-0000-0000-000000000000');g.wait_for_selector('#pub .spon img')
+    check('y el del anotador',True)
+    g.context.close()
+    SPON=[{'nombre':'Bar Pepe','logo':'icon-192.png'}]
     # 3) Aviso a todos: novedad y guía
     pg.click('#acct');pg.click('#info [data-acct=novedades]');pg.wait_for_timeout(400)
     t=pg.locator('#infoBody').inner_text()

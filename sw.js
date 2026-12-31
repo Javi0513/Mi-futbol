@@ -27,6 +27,7 @@ const SHELL = [
   "favicon.png",
   "apple-touch-icon.png",
   "icon-192.png",
+  "patrocinador-psl.png",
   "icon-512.png",
   "icon-maskable-512.png",
   "barlow-400.woff2",
