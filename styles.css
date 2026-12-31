@@ -7179,6 +7179,96 @@ img.ini-esc {
 body.intro-on {
   overflow: hidden;
 }
+/* v11.129: patrocinador en la animación de inicio y en la pantalla de acceso */
+.in-spon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  opacity: 0;
+  -webkit-animation: inSube 0.35s var(--ease) 0.95s forwards;
+  animation: inSube 0.35s var(--ease) 0.95s forwards;
+}
+.in-spon p {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.in-spon span {
+  display: inline-block;
+  margin: 3px 5px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fff;
+  vertical-align: middle;
+}
+.in-spon img {
+  display: block;
+  height: 36px;
+  max-width: 130px;
+  object-fit: contain;
+}
+#intro.corta .in-spon {
+  opacity: 1;
+}
+/* v11.129: tarjeta de publicidad en Inicio (solo plan gratuito) */
+.ini-anun-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--mut);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.ini-anun-x {
+  background: none;
+  border: 0;
+  color: var(--mut);
+  font-size: 16px;
+  padding: 6px 10px;
+  min-width: 40px;
+  min-height: 36px;
+}
+.ini-anun-in {
+  display: flex;
+  align-items: center;
+  margin: 6px 0 10px;
+}
+.ini-anun-logo {
+  flex: 0 0 auto;
+  margin-right: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+}
+.ini-anun-logo img {
+  display: block;
+  width: 96px;
+  height: auto;
+}
+.ini-anun-in p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.ini-anun a.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.login > .spon {
+  width: 100%;
+  max-width: 420px;
+}
 /* el acceso entra suave después */
 .login.login-in > * {
   animation: iniUp 0.45s var(--ease) both;
@@ -7580,6 +7670,33 @@ body.intro-on {
   .pub-gira {
     display: none;
   }
+  /* v11.129: logo del patrocinador abajo a la derecha, por encima de los controles del vídeo */
+  .pub-vid:not(.hidden) .pub-vid-spon {
+    display: block;
+    position: fixed;
+    right: 10px;
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: 52px;
+    z-index: 301;
+    padding: 4px 7px;
+    border-radius: 8px;
+    background: #fff;
+    opacity: 0.92;
+    pointer-events: none;
+  }
+}
+.pub-vid-spon {
+  display: none;
+}
+.pub-vid-spon img {
+  display: none;
+  height: 28px;
+  width: auto;
+  max-width: 96px;
+  object-fit: contain;
+}
+.pub-vid-spon img.on {
+  display: block;
 }
 /* Espectadores del directo (v11.51) */
 .lv-viendo {

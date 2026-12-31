@@ -59,6 +59,7 @@ with sync_playwright() as p:
     check('y las de la v11.45 (campo desde la federación)',all(tiene(body,x) for x in de('11.45')))
     check('y las de la v11.48 (si te llaman no se corta nada)',all(w in body for w in ('Si te llaman, no se corta nada','Cámara o sonido en pausa','No molestar')))
     check('y las de la v11.49 (mapa de calor después del partido)',all(w in body for w in ('Mapa de calor también después del partido','Dónde fue cada acción','2 partidos al mes')))
+    check('v11.129: primer patrocinador y publicidad en el plan gratuito',all(w in body for w in ('Ya tenemos patrocinador','El Placer de Ser Libres','Publicidad','Con Pro o plan de club no hay anuncios')))
     check('v11.128: partidos de torneo de 30 minutos, con su tutorial',all(w in body for w in ('Partidos de torneo de 30 minutos','30\' 1 parte','Tiempo cumplido')) and pg.locator('#infoBody [data-ftut=torneo]').count()>=1)
     check('v11.127: ficha de cada partido en PDF, con su tutorial',all(w in body for w in ('La ficha de cada partido, en PDF','Ficha del partido en PDF','3 partidos al mes')) and pg.locator('#infoBody [data-ftut=fichapdf]').count()>=1)
     check('v11.126: partido entero con el iPhone sin perder el vídeo',all(w in body for w in ('Graba el partido entero con el iPhone','Preparando el vídeo','Mis vídeos')))

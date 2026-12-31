@@ -8,7 +8,7 @@
      Antes se volvían a descargar enteros (~2 MB) cada vez que se abría la app.
    - Letras, iconos y librería: primero la copia guardada (no cambian).
    - Las llamadas a Supabase NO se tocan nunca. */
-const VERSION = "11.128";
+const VERSION = "11.129";
 const CACHE = "jv32-" + VERSION;
 const SHELL = [
   "./",
@@ -27,6 +27,7 @@ const SHELL = [
   "favicon.png",
   "apple-touch-icon.png",
   "icon-192.png",
+  "patrocinador-psl.png",
   "icon-512.png",
   "icon-maskable-512.png",
   "barlow-400.woff2",
